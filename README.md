@@ -7,7 +7,8 @@ Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e m
 - A imagem estática e a música são extraídas durante a compilação e ficam dentro do APK. O aplicativo não precisa baixá-las da internet para exibi-las ou reproduzi-las.
 - O botão de câmera salva somente a imagem estática original, sem as bordas pretas e sem os botões da interface, em `Pictures/Bittergiggle`.
 - O botão de download da tela principal salva a trilha sonora em `Downloads/Bittergiggle`, mantendo a extensão de áudio correta.
-- Downloads de arquivos nas páginas e imagens pressionadas por alguns instantes são salvos em `Downloads/BG Downloads`.
+- Downloads de arquivos nas páginas são salvos em `Downloads/BG Downloads`.
+- Ao pressionar uma imagem por alguns instantes, abre uma tela própria do Bittergiggle com prévia e botões grandes `SALVAR IMAGEM` e `CANCELAR`; o salvamento não depende da janela padrão do Android.
 - O botão `⬇` na barra do navegador mostra o andamento dos downloads e permite consultar os arquivos iniciados na sessão.
 - O botão de links abre um menu com as páginas e perfis oficiais de Fuchsia The Jellyfish.
 - As páginas abrem dentro do aplicativo com Android WebView e AndroidX WebKit 1.15.0. Arquivos iniciados por links de download HTTPS são enviados ao Gerenciador de Downloads do Android.
