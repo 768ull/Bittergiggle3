@@ -118,4 +118,4 @@ Isso significa que a infraestrutura de compilação já tem uma base comprovada,
 
 ## Conclusão
 
-O workflow do `Bittergiggle3` agora segue a combinação de JDK, Gradle, SDK, variante APK, tarefas Gradle e verificações observadas nas compilações completas bem-sucedidas. A infraestrutura foi alinhada ao histórico, mantendo as mudanças de código 1.4.6. Isso reduz o risco de repetir erros de configuração anteriores, mas a confirmação final só virá quando o token de leitura do repositório privado estiver cadastrado e o primeiro build 1.4.6 terminar com sucesso.
+O workflow do `Bittergiggle3` segue a combinação de JDK, Gradle, SDK, variante APK, tarefas Gradle e verificações observadas nas compilações completas bem-sucedidas, mantendo as mudanças de código 1.4.6. A primeira versão do workflow dependia de um token para acessar o repositório privado antigo; essa dependência foi removida. A versão atual usa os quatro pacotes já incluídos neste repositório e recebe os dois keystores originais por segredos criptografados do GitHub Actions. A confirmação final depende de configurar esses quatro segredos e concluir uma compilação 1.4.6 com sucesso.
