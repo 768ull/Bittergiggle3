@@ -1411,11 +1411,10 @@ public final class MainActivity extends Activity {
                     );
                 }
                 description = "Download em andamento. Toque para ver o progresso.";
-            } else if (hasSuccessfulLatestCreatorDownload()) {
-                creatorWebDownloadsIcon.setText("✓");
-                creatorWebDownloadsProgress.setText("OK");
-                description = "Download concluído. Toque para ver os downloads recentes.";
             } else {
+                // Once every transfer is complete, restore the idle download
+                // icon and clear the temporary progress label. The download
+                // history remains available in the panel for every file type.
                 creatorWebDownloadsIcon.setText("↓");
                 creatorWebDownloadsProgress.setText("");
                 description = "Ver downloads recentes";
@@ -1423,12 +1422,6 @@ public final class MainActivity extends Activity {
             creatorWebDownloadsButton.setContentDescription(description);
         }
         rebuildCreatorDownloadPanelRows();
-    }
-
-    private boolean hasSuccessfulLatestCreatorDownload() {
-        CreatorDownloadItem latest = null;
-        for (CreatorDownloadItem item : creatorDownloads.values()) latest = item;
-        return latest != null && latest.status == DownloadManager.STATUS_SUCCESSFUL;
     }
 
     private void showCreatorDownloadPanel() {
