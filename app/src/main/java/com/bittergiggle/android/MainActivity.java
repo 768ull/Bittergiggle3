@@ -5,8 +5,10 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.DownloadManager;
+import android.app.AlertDialog;
 import android.Manifest;
 import android.content.ContentValues;
+import android.database.Cursor;
 import android.content.pm.PackageManager;
 import android.content.pm.PackageInfo;
 import android.graphics.Bitmap;
@@ -29,6 +31,8 @@ import android.media.MediaPlayer;
 import android.media.PlaybackParams;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -43,6 +47,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.URLUtil;
+import android.webkit.MimeTypeMap;
 import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
@@ -63,6 +68,9 @@ import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public final class MainActivity extends Activity {
     private static final long EXIT_ANIMATION_DURATION_MS = 1400L;
@@ -72,6 +80,26 @@ public final class MainActivity extends Activity {
     private static final int ACTION_DOWNLOAD_AUDIO = 2;
     private static final int REQUEST_WRITE_STORAGE = 640;
     private static final int ACTION_DOWNLOAD_WEB_FILE = 3;
+    private static final int MAX_TRACKED_CREATOR_DOWNLOADS = 12;
+
+    private static final class CreatorDownloadItem {
+        final long id;
+        final String filename;
+        int status = DownloadManager.STATUS_PENDING;
+        int progress;
+        String message = "Na fila";
+
+        CreatorDownloadItem(long id, String filename) {
+            this.id = id;
+            this.filename = filename;
+        }
+
+        boolean isActive() {
+            return status == DownloadManager.STATUS_PENDING
+                    || status == DownloadManager.STATUS_RUNNING
+                    || status == DownloadManager.STATUS_PAUSED;
+        }
+    }
 
     private static final String[][] CREATOR_LINKS = {
             {"Devlog original (versão AMP)", "Publicação em que o criador conta como Bittergiggle chegou ao PS3.", "https://itch.io/devlog/946470/oh-no-the-giggle-has-claimed-thy-third-station-of-play.amp"},
@@ -109,6 +137,20 @@ public final class MainActivity extends Activity {
     private WebView creatorWebView;
     private ProgressBar creatorWebProgress;
     private TextView creatorWebTitle;
+    private Button creatorWebDownloadsButton;
+    private FrameLayout creatorDownloadPanelOverlay;
+    private LinearLayout creatorDownloadPanelRows;
+    private final Map<Long, CreatorDownloadItem> creatorDownloads = new LinkedHashMap<>();
+    private final Handler creatorDownloadHandler = new Handler(Looper.getMainLooper());
+    private final Runnable creatorDownloadPoller = new Runnable() {
+        @Override
+        public void run() {
+            updateCreatorDownloadStatuses();
+            if (hasActiveCreatorDownloads()) {
+                creatorDownloadHandler.postDelayed(this, 650L);
+            }
+        }
+    };
     private int pendingMediaAction;
     private String pendingDownloadUrl;
     private String pendingDownloadUserAgent;
@@ -955,6 +997,10 @@ public final class MainActivity extends Activity {
         titleStack.addView(address, addressParams);
         toolbar.addView(titleStack, new LinearLayout.LayoutParams(0, dp(52), 1f));
 
+        creatorWebDownloadsButton = createMediaButton("⬇", "Ver downloads e andamento");
+        toolbar.addView(creatorWebDownloadsButton, new LinearLayout.LayoutParams(dp(46), dp(44)));
+        creatorWebDownloadsButton.setOnClickListener(view -> showCreatorDownloadPanel());
+
         Button reloadButton = createMediaButton("↻", "Recarregar página");
         toolbar.addView(reloadButton, new LinearLayout.LayoutParams(dp(40), dp(44)));
         reloadButton.setOnClickListener(view -> {
@@ -1065,6 +1111,17 @@ public final class MainActivity extends Activity {
         });
         creatorWebView.setDownloadListener((downloadUrl, userAgent, disposition, mimeType, length) ->
                 requestCreatorWebDownload(downloadUrl, userAgent, disposition, mimeType));
+        creatorWebView.setOnLongClickListener(view -> {
+            WebView.HitTestResult hit = ((WebView) view).getHitTestResult();
+            if (hit == null || hit.getExtra() == null) return false;
+            int hitType = hit.getType();
+            if (hitType == WebView.HitTestResult.IMAGE_TYPE
+                    || hitType == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) {
+                showCreatorImageDownloadDialog(hit.getExtra());
+                return true;
+            }
+            return false;
+        });
 
         content.addView(creatorWebView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
@@ -1086,6 +1143,11 @@ public final class MainActivity extends Activity {
         rootLayout.addView(overlay, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
         ));
+        updateCreatorDownloadStatuses();
+        if (hasActiveCreatorDownloads()) {
+            creatorDownloadHandler.removeCallbacks(creatorDownloadPoller);
+            creatorDownloadHandler.postDelayed(creatorDownloadPoller, 250L);
+        }
         creatorWebView.loadUrl(url);
     }
 
@@ -1094,10 +1156,12 @@ public final class MainActivity extends Activity {
     }
 
     private void closeCreatorBrowser(boolean clearPageBeforeDestroy) {
+        dismissCreatorDownloadPanel();
         WebView old = creatorWebView;
         creatorWebView = null;
         creatorWebProgress = null;
         creatorWebTitle = null;
+        creatorWebDownloadsButton = null;
         if (creatorBrowserOverlay != null) {
             if (rootLayout != null && creatorBrowserOverlay.getParent() == rootLayout) {
                 rootLayout.removeView(creatorBrowserOverlay);
@@ -1159,8 +1223,24 @@ public final class MainActivity extends Activity {
             }
             String cookie = CookieManager.getInstance().getCookie(pendingDownloadUrl);
             if (cookie != null && !cookie.isEmpty()) request.addRequestHeader("Cookie", cookie);
-            manager.enqueue(request);
-            Toast.makeText(this, "Download iniciado. Confira a notificação do Android.", Toast.LENGTH_LONG).show();
+            request.setDestinationInExternalPublicDir(
+                    Environment.DIRECTORY_DOWNLOADS,
+                    "BG Downloads/" + filename
+            );
+            long downloadId = manager.enqueue(request);
+            creatorDownloads.put(downloadId, new CreatorDownloadItem(downloadId, filename));
+            while (creatorDownloads.size() > MAX_TRACKED_CREATOR_DOWNLOADS) {
+                Long oldestId = creatorDownloads.keySet().iterator().next();
+                creatorDownloads.remove(oldestId);
+            }
+            updateCreatorDownloadStatuses();
+            creatorDownloadHandler.removeCallbacks(creatorDownloadPoller);
+            if (hasActiveCreatorDownloads()) {
+                creatorDownloadHandler.postDelayed(creatorDownloadPoller, 300L);
+            }
+            Toast.makeText(this,
+                    "Download iniciado em Downloads/BG Downloads. Acompanhe pelo botão ⬇.",
+                    Toast.LENGTH_LONG).show();
         } catch (Exception error) {
             android.util.Log.e("Bittergiggle", "Falha ao iniciar download pelo WebView.", error);
             Toast.makeText(this, "Não foi possível iniciar o download.", Toast.LENGTH_SHORT).show();
@@ -1172,9 +1252,239 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void showCreatorImageDownloadDialog(String imageUrl) {
+        if (imageUrl == null || imageUrl.trim().isEmpty()) return;
+        if (!imageUrl.toLowerCase(Locale.ROOT).startsWith("https://")) {
+            Toast.makeText(this, "Esta imagem não usa um endereço HTTPS seguro.",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String extension = MimeTypeMap.getFileExtensionFromUrl(imageUrl);
+        String imageMimeType = extension == null || extension.isEmpty()
+                ? "image/jpeg"
+                : MimeTypeMap.getSingleton().getMimeTypeFromExtension(
+                        extension.toLowerCase(Locale.ROOT));
+        if (imageMimeType == null) imageMimeType = "image/jpeg";
+        final String finalMimeType = imageMimeType;
+        String filename = URLUtil.guessFileName(imageUrl, null, finalMimeType);
+        new AlertDialog.Builder(this)
+                .setTitle("Baixar imagem?")
+                .setMessage(filename + "\n\nA imagem será salva em Downloads/BG Downloads.")
+                .setPositiveButton("Baixar imagem", (dialog, which) -> {
+                    String userAgent = creatorWebView != null
+                            ? creatorWebView.getSettings().getUserAgentString() : null;
+                    requestCreatorWebDownload(imageUrl, userAgent, null, finalMimeType);
+                })
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
+    private boolean hasActiveCreatorDownloads() {
+        for (CreatorDownloadItem item : creatorDownloads.values()) {
+            if (item.isActive()) return true;
+        }
+        return false;
+    }
+
+    private void updateCreatorDownloadStatuses() {
+        DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+        if (manager != null) {
+            for (CreatorDownloadItem item : creatorDownloads.values()) {
+                try (Cursor cursor = manager.query(
+                        new DownloadManager.Query().setFilterById(item.id))) {
+                    if (cursor == null || !cursor.moveToFirst()) {
+                        item.message = "Não encontrado no gerenciador";
+                        continue;
+                    }
+                    item.status = cursor.getInt(
+                            cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                    long downloaded = cursor.getLong(
+                            cursor.getColumnIndexOrThrow(
+                                    DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
+                    long total = cursor.getLong(
+                            cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+                    item.progress = total > 0
+                            ? (int) Math.min(100L, downloaded * 100L / total) : 0;
+                    if (item.status == DownloadManager.STATUS_PENDING) {
+                        item.message = "Aguardando início";
+                    } else if (item.status == DownloadManager.STATUS_RUNNING) {
+                        item.message = total > 0
+                                ? "Baixando · " + item.progress + "%"
+                                : "Baixando…";
+                    } else if (item.status == DownloadManager.STATUS_PAUSED) {
+                        item.message = "Pausado";
+                    } else if (item.status == DownloadManager.STATUS_SUCCESSFUL) {
+                        item.progress = 100;
+                        item.message = "Concluído";
+                    } else if (item.status == DownloadManager.STATUS_FAILED) {
+                        int reason = cursor.getInt(
+                                cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));
+                        item.message = "Falhou (código " + reason + ")";
+                    } else {
+                        item.message = "Status desconhecido";
+                    }
+                } catch (Exception error) {
+                    android.util.Log.w("Bittergiggle",
+                            "Não foi possível atualizar o download " + item.id, error);
+                }
+            }
+        }
+
+        if (creatorWebDownloadsButton != null) {
+            CreatorDownloadItem activeItem = null;
+            int activeCount = 0;
+            for (CreatorDownloadItem item : creatorDownloads.values()) {
+                if (item.isActive()) {
+                    activeCount++;
+                    if (activeItem == null) activeItem = item;
+                }
+            }
+            if (activeCount > 1) {
+                creatorWebDownloadsButton.setText("⬇ " + activeCount);
+            } else if (activeItem != null && activeItem.status == DownloadManager.STATUS_RUNNING
+                    && activeItem.progress > 0) {
+                creatorWebDownloadsButton.setText("⬇ " + activeItem.progress + "%");
+            } else if (!creatorDownloads.isEmpty()
+                    && creatorDownloads.values().stream().reduce((first, second) -> second)
+                    .map(item -> item.status == DownloadManager.STATUS_SUCCESSFUL).orElse(false)) {
+                creatorWebDownloadsButton.setText("⬇✓");
+            } else {
+                creatorWebDownloadsButton.setText("⬇");
+            }
+            creatorWebDownloadsButton.setContentDescription(
+                    activeCount > 0
+                            ? "Downloads em andamento: " + activeCount + ". Toque para ver o progresso."
+                            : "Ver downloads recentes"
+            );
+        }
+        rebuildCreatorDownloadPanelRows();
+    }
+
+    private void showCreatorDownloadPanel() {
+        if (creatorDownloadPanelOverlay != null || rootLayout == null) return;
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.argb(168, 0, 0, 0));
+        overlay.setClickable(true);
+        overlay.setFocusable(true);
+        overlay.setOnClickListener(view -> dismissCreatorDownloadPanel());
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(12), dp(10), dp(12), dp(10));
+        panel.setBackground(new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.rgb(31, 43, 34), Color.rgb(12, 17, 14)}
+        ));
+        panel.setElevation(dp(14));
+        panel.setClickable(true);
+        panel.setOnClickListener(view -> { /* consume taps inside the panel */ });
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView heading = new TextView(this);
+        heading.setText("⬇ Downloads");
+        heading.setTextColor(Color.WHITE);
+        heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        heading.setTypeface(Typeface.DEFAULT_BOLD);
+        header.addView(heading, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        Button close = createMediaButton("×", "Fechar downloads");
+        header.addView(close, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        close.setOnClickListener(view -> dismissCreatorDownloadPanel());
+        panel.addView(header);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(true);
+        scroll.setFillViewport(false);
+        creatorDownloadPanelRows = new LinearLayout(this);
+        creatorDownloadPanelRows.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(creatorDownloadPanelRows, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT
+        ));
+        panel.addView(scroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ));
+
+        TextView folder = new TextView(this);
+        folder.setText("Pasta: Downloads/BG Downloads");
+        folder.setTextColor(Color.rgb(195, 207, 197));
+        folder.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        folder.setPadding(dp(4), dp(8), dp(4), 0);
+        panel.addView(folder);
+
+        int width = Math.min(dp(430), Math.max(dp(250), rootLayout.getWidth() - dp(28)));
+        int height = Math.min(dp(300), Math.max(dp(190), rootLayout.getHeight() - dp(28)));
+        overlay.addView(panel, new FrameLayout.LayoutParams(width, height, Gravity.CENTER));
+        creatorDownloadPanelOverlay = overlay;
+        rootLayout.addView(overlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+        rebuildCreatorDownloadPanelRows();
+    }
+
+    private void rebuildCreatorDownloadPanelRows() {
+        if (creatorDownloadPanelRows == null) return;
+        creatorDownloadPanelRows.removeAllViews();
+        if (creatorDownloads.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText("Nenhum download iniciado nesta sessão.");
+            empty.setTextColor(Color.WHITE);
+            empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            empty.setPadding(dp(6), dp(14), dp(6), dp(14));
+            creatorDownloadPanelRows.addView(empty);
+            return;
+        }
+        ArrayList<CreatorDownloadItem> items =
+                new ArrayList<>(creatorDownloads.values());
+        for (int i = items.size() - 1; i >= 0; i--) {
+            CreatorDownloadItem item = items.get(i);
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setPadding(dp(7), dp(8), dp(7), dp(8));
+            TextView name = new TextView(this);
+            name.setText(item.filename);
+            name.setTextColor(Color.WHITE);
+            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            name.setMaxLines(2);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            row.addView(name);
+            TextView status = new TextView(this);
+            status.setText(item.message);
+            status.setTextColor(Color.rgb(194, 211, 197));
+            status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+            LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            statusParams.topMargin = dp(3);
+            row.addView(status, statusParams);
+            if (item.isActive() || item.status == DownloadManager.STATUS_SUCCESSFUL) {
+                ProgressBar progress = new ProgressBar(this, null,
+                        android.R.attr.progressBarStyleHorizontal);
+                progress.setMax(100);
+                progress.setProgress(item.progress);
+                LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, dp(5));
+                progressParams.topMargin = dp(5);
+                row.addView(progress, progressParams);
+            }
+            creatorDownloadPanelRows.addView(row, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ));
+        }
+    }
+
+    private void dismissCreatorDownloadPanel() {
+        if (creatorDownloadPanelOverlay != null) {
+            if (rootLayout != null && creatorDownloadPanelOverlay.getParent() == rootLayout) {
+                rootLayout.removeView(creatorDownloadPanelOverlay);
+            }
+            creatorDownloadPanelOverlay = null;
+            creatorDownloadPanelRows = null;
+        }
+    }
+
     private void beginExitSequence() {
         if (isClosing) return;
         isClosing = true;
+        dismissCreatorDownloadPanel();
         dismissPlaybackSpeedMenu();
 
         if (exitButton != null) {
@@ -1297,6 +1607,10 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (creatorDownloadPanelOverlay != null) {
+            dismissCreatorDownloadPanel();
+            return;
+        }
         if (creatorWebView != null) {
             if (creatorWebView.canGoBack()) creatorWebView.goBack();
             else closeCreatorBrowser();
