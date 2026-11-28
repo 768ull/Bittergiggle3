@@ -92,11 +92,11 @@ jobs:
       - name: Restore original APK update key from repository Actions secrets
         shell: bash
         env:
-          APK_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          APK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
-          for name in APK_KEYSTORE_BASE64 APK_KEYSTORE_PASSWORD; do
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD; do
             if [[ -z "${!name:-}" ]]; then
               echo "::error::Missing repository Actions secret: $name. This is the original Android APK update-signing key, not a Google Play API credential. See ACTIONS-SECRETS-SETUP.md."
               exit 1
@@ -106,17 +106,17 @@ jobs:
           key_dir="$RUNNER_TEMP/bittergiggle-signing"
           mkdir -p "$key_dir"
           chmod 700 "$key_dir"
-          printf '%s' "$APK_KEYSTORE_BASE64" | base64 --decode > "$key_dir/bittergiggle-release.p12"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$key_dir/bittergiggle-release.p12"
           test -s "$key_dir/bittergiggle-release.p12"
           chmod 600 "$key_dir/bittergiggle-release.p12"
-          echo "::add-mask::$APK_KEYSTORE_PASSWORD"
-          keytool -list -keystore "$key_dir/bittergiggle-release.p12" -storetype PKCS12 -storepass "$APK_KEYSTORE_PASSWORD" -alias bittergiggle-release >/dev/null
-          apk_key_sha="$(keytool -exportcert -keystore "$key_dir/bittergiggle-release.p12" -storetype PKCS12 -storepass "$APK_KEYSTORE_PASSWORD" -alias bittergiggle-release | sha256sum | awk '{print $1}')"
+          echo "::add-mask::$ANDROID_KEYSTORE_PASSWORD"
+          keytool -list -keystore "$key_dir/bittergiggle-release.p12" -storetype PKCS12 -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias bittergiggle-release >/dev/null
+          apk_key_sha="$(keytool -exportcert -keystore "$key_dir/bittergiggle-release.p12" -storetype PKCS12 -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias bittergiggle-release | sha256sum | awk '{print $1}')"
           expected_apk_key_sha="bbce40fd0aa0ca559a1dc5c59d7ba61c5fb933179d156c95ea00ba0aae050bcc"
           [[ "$apk_key_sha" == "$expected_apk_key_sha" ]] || { echo "::error::APK update certificate mismatch; refusing to build."; exit 1; }
           {
             echo "ANDROID_KEYSTORE_FILE=$key_dir/bittergiggle-release.p12"
-            echo "ANDROID_KEYSTORE_PASSWORD=$APK_KEYSTORE_PASSWORD"
+            echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
           } >> "$GITHUB_ENV"
           echo "The original APK update-signing key and certificate were verified."
 
