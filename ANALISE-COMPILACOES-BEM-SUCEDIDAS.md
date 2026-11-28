@@ -77,13 +77,13 @@ As execuções completas recentes seguiram esta ordem:
 4. Extração do ícone quadrado original do PS Vita em `sce_sys/icon0.png`.
 5. Geração dos ícones Android legacy e adaptativos para as densidades mdpi, hdpi, xhdpi, xxhdpi e xxxhdpi, sem adicionar margem ou cortar a imagem.
 6. Instalação do Android SDK 36 e Build Tools 36.0.0.
-7. Restauração das duas chaves persistentes, em diretórios temporários separados.
+7. Restauração da chave original de atualização do APK em diretório temporário.
 8. Instalação do Gradle 9.8.2.
 9. Compilação do APK com `:app:assembleDebug`.
 10. Verificação do tamanho, pacote, assinatura e arquivo V4.
-11. Compilação do AAB com `:app:bundlePlay`.
-12. Verificação do AAB e do certificado de upload.
-13. Publicação dos arquivos e checksums.
+11. Publicação do APK, do sidecar V4 e dos checksums.
+
+As etapas do AAB e da chave de upload acima pertencem ao histórico da execução #45, não ao workflow atual do Bittergiggle3.
 
 ## 4. O que foi alinhado no Bittergiggle3
 
@@ -93,9 +93,9 @@ O workflow de `Bittergiggle3` foi atualizado para seguir as partes comprovadas p
 - Gradle 9.8.2.
 - Android SDK 36 e Build Tools 36.0.0.
 - APK padrão usando `:app:assembleDebug`, o mesmo tipo de variante usado nas compilações completas bem-sucedidas.
-- AAB separado usando `:app:bundlePlay`.
+- A etapa histórica do AAB foi removida do workflow atual, pois a solicitação é gerar somente o APK para instalação direta.
 - Validação do certificado do APK contra o fingerprint original.
-- Validação do certificado do AAB contra o fingerprint de upload separado.
+- A chave de upload da Google Play não é solicitada nem usada na compilação atual.
 - Verificação de V1/V2/V3 e presença do sidecar V4.
 - Limpeza dos arquivos temporários e dos pacotes-fonte copiados para o runner.
 
@@ -105,8 +105,8 @@ O código Android 1.4.6 atual foi mantido; não substituí o `MainActivity.java`
 
 - A execução #45 comprovou a ferramenta e o processo para a versão 1.4.4. Ela não comprova ainda que o código 1.4.6 compile; essa confirmação depende de executar o novo workflow.
 - A variante `debug` foi usada historicamente para preservar o tamanho do APK acima de 2.000.000 bytes. Ela é assinada com a chave original de atualização, mas a configuração padrão de uma variante Debug pode manter o manifesto depurável. Não alterei esse comportamento sem uma compilação e validação próprias.
-- A chave de upload só deve ser aceita se corresponder ao certificado registrado no Play Console. O fingerprint observado no AAB da execução #45 coincide com o fingerprint esperado no workflow de referência.
-- As chaves privadas continuam nos backups do repositório privado original. Nenhuma chave foi adicionada ao repositório público `Bittergiggle3`.
+- A chave de upload só seria necessária se o projeto voltasse a gerar um AAB para o Play Console. O workflow atual não a exige.
+- A chave original de atualização do APK continua privada e precisa ser cadastrada nos dois segredos `ANDROID_KEYSTORE_BASE64` e `ANDROID_KEYSTORE_PASSWORD`; os arquivos privados não são adicionados ao repositório público.
 
 ## 6. Diferenças do código 1.4.6 em relação ao último build comprovado
 
@@ -118,4 +118,4 @@ Isso significa que a infraestrutura de compilação já tem uma base comprovada,
 
 ## Conclusão
 
-O workflow do `Bittergiggle3` segue a combinação de JDK, Gradle, SDK, variante APK, tarefas Gradle e verificações observadas nas compilações completas bem-sucedidas, mantendo as mudanças de código 1.4.6. A primeira versão do workflow dependia de um token para acessar o repositório privado antigo; essa dependência foi removida. A versão atual usa os quatro pacotes já incluídos neste repositório e recebe os dois keystores originais por segredos criptografados do GitHub Actions. A confirmação final depende de configurar esses quatro segredos e concluir uma compilação 1.4.6 com sucesso.
+O workflow do `Bittergiggle3` segue a combinação de JDK, Gradle, SDK, variante APK e verificações observadas nas compilações bem-sucedidas, mantendo as mudanças de código 1.4.6. A dependência do token do repositório privado antigo foi removida. Também retirei a geração do AAB e a chave de upload da Google Play, pois a compilação atual é somente para o APK. Agora restam apenas dois segredos indispensáveis: `ANDROID_KEYSTORE_BASE64` e `ANDROID_KEYSTORE_PASSWORD`, que contêm a chave original de atualização do APK. A confirmação final depende de cadastrar esses dois segredos e concluir a compilação 1.4.6.
