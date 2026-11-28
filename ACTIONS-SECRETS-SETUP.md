@@ -4,13 +4,13 @@ O Bittergiggle3 agora usa uma chave de assinatura nova, exclusiva deste reposit�
 
 ## Arquivo da chave
 
-Use o pacote **Bittergiggle3-New-Signing-Key.zip** disponibilizado nesta conversa. Ele contém:
+Use o pacote **Bittergiggle3-Signing-Key-20261128.zip** disponibilizado nesta conversa. Ele contém:
 
 - `bittergiggle-release.p12`: keystore PKCS12 privado.
 - `ANDROID_KEYSTORE_PASSWORD.txt`: senha do keystore.
 - `ANDROID_KEYSTORE_BASE64.txt`: conteúdo Base64 do keystore para cadastrar no GitHub.
-- `ANDROID_SIGNING_CERT_SHA256.txt`: fingerprint público usado pelo workflow para validar a assinatura.
-- `INSTRUCOES.txt`: estas instruções resumidas.
+- `CERTIFICATE_SHA256.txt`: fingerprint público usado pelo workflow para validar a assinatura.
+- `LEIA-ME.txt`: estas instruções resumidas.
 
 Guarde uma cópia segura do ZIP. Todas as futuras versões do Bittergiggle3 precisam usar exatamente este mesmo P12 e a mesma senha. Não gere uma nova chave a cada build.
 
@@ -27,7 +27,7 @@ Cadastre os dois como **Repository secrets**. Não coloque o P12, a senha ou o B
 
 ## Fingerprint conferido pelo workflow
 
-`4d26b165218ab173cb7528dc952c78afa44f144a658fe55ed3c32cc8a9b84d87`
+`cc1b9802d33f350af2944b151a1f2dfd7f82064fb872bb5d9d6a01b4d25e7a06`
 
 O workflow verifica esse certificado antes de compilar e novamente no APK final. Se não corresponder, a compilação será interrompida.
 
