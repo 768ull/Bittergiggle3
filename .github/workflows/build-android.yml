@@ -172,7 +172,7 @@ jobs:
           } >> "$GITHUB_ENV"
           echo "Both separate signing keys and expected certificates were verified."
 
-      - name: Install Gradle 9.8.2
+      - name: Install Gradle 9.8.2 (known-good with JDK 27)
         run: |
           curl --fail --location --retry 3 https://services.gradle.org/distributions/gradle-9.8.2-bin.zip --output "$RUNNER_TEMP/gradle.zip"
           unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
@@ -240,7 +240,7 @@ jobs:
           cleanup_snippet() { rm -f "$token_file"; }
           trap cleanup_snippet EXIT
           gradle --no-daemon --max-workers=2 --stacktrace :app:assembleRelease
-          apk="app/build/outputs/apk/debug/app-debug.apk"
+          apk="app/build/outputs/apk/release/app-release.apk"
           test -s "$apk"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/dev-verification-badging.txt"
           grep -Fq "package: name='com.bittergiggle.android'" "$RUNNER_TEMP/dev-verification-badging.txt"
