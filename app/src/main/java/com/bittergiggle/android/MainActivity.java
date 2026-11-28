@@ -95,6 +95,7 @@ public final class MainActivity extends Activity {
         final String filename;
         int status = DownloadManager.STATUS_PENDING;
         int progress;
+        boolean cancelled;
         String message = "Na fila";
 
         CreatorDownloadItem(long id, String filename) {
@@ -103,9 +104,9 @@ public final class MainActivity extends Activity {
         }
 
         boolean isActive() {
-            return status == DownloadManager.STATUS_PENDING
+            return !cancelled && (status == DownloadManager.STATUS_PENDING
                     || status == DownloadManager.STATUS_RUNNING
-                    || status == DownloadManager.STATUS_PAUSED;
+                    || status == DownloadManager.STATUS_PAUSED);
         }
     }
 
@@ -2122,6 +2123,48 @@ public final class MainActivity extends Activity {
         if (resumeMainAudio && activityResumed && !isClosing) startPlayback();
     }
 
+    private void cancelCreatorDownload(CreatorDownloadItem item) {
+        if (item == null || !item.isActive()) return;
+
+        // Refresh first so a download that just completed is not deleted by a late tap.
+        updateCreatorDownloadStatuses();
+        if (!item.isActive()) {
+            Toast.makeText(this, "Este download já terminou ou não está mais ativo.",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+        if (manager == null) {
+            Toast.makeText(this, "Não foi possível acessar o gerenciador de downloads.",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        try {
+            int removed = manager.remove(item.id);
+            if (removed > 0) {
+                item.cancelled = true;
+                item.status = DownloadManager.STATUS_FAILED;
+                item.message = "Cancelado";
+                Toast.makeText(this, "Download cancelado: " + item.filename,
+                        Toast.LENGTH_SHORT).show();
+                updateCreatorDownloadStatuses();
+                creatorDownloadHandler.removeCallbacks(creatorDownloadPoller);
+                if (hasActiveCreatorDownloads()) {
+                    creatorDownloadHandler.postDelayed(creatorDownloadPoller, 650L);
+                }
+            } else {
+                updateCreatorDownloadStatuses();
+                Toast.makeText(this, "O download não pôde ser cancelado; confira o estado dele.",
+                        Toast.LENGTH_LONG).show();
+            }
+        } catch (Exception error) {
+            android.util.Log.e("Bittergiggle", "Falha ao cancelar download " + item.id, error);
+            Toast.makeText(this, "Falha ao cancelar o download.", Toast.LENGTH_LONG).show();
+        }
+    }
+
     private boolean hasActiveCreatorDownloads() {
         for (CreatorDownloadItem item : creatorDownloads.values()) {
             if (item.isActive()) return true;
@@ -2133,6 +2176,7 @@ public final class MainActivity extends Activity {
         DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
         if (manager != null) {
             for (CreatorDownloadItem item : creatorDownloads.values()) {
+                if (item.cancelled) continue;
                 try (Cursor cursor = manager.query(
                         new DownloadManager.Query().setFilterById(item.id))) {
                     if (cursor == null || !cursor.moveToFirst()) {
@@ -2321,6 +2365,21 @@ public final class MainActivity extends Activity {
                         LinearLayout.LayoutParams.MATCH_PARENT, dp(5));
                 progressParams.topMargin = dp(5);
                 row.addView(progress, progressParams);
+            }
+            if (item.isActive()) {
+                LinearLayout actions = new LinearLayout(this);
+                actions.setOrientation(LinearLayout.HORIZONTAL);
+                actions.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+                LinearLayout.LayoutParams actionsParams = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, dp(42));
+                actionsParams.topMargin = dp(6);
+                Button cancel = createMediaButton(
+                        "CANCELAR DOWNLOAD", "Cancelar download " + item.filename);
+                cancel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
+                actions.addView(cancel, new LinearLayout.LayoutParams(
+                        dp(154), dp(38)));
+                cancel.setOnClickListener(view -> cancelCreatorDownload(item));
+                row.addView(actions, actionsParams);
             }
             if (item.status == DownloadManager.STATUS_SUCCESSFUL) {
                 String mime = getCreatorDownloadMimeType(item);
