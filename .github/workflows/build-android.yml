@@ -1,15 +1,15 @@
-name: Build Bittergiggle Android 1.5.8
+name: Build Bittergiggle Android 1.5.9
 
 # Serialize Android releases so one run cannot publish stale APK files over another.
 concurrency:
-  group: bittergiggle-android-1.5.8-${{ github.ref }}
+  group: bittergiggle-android-1.5.9-${{ github.ref }}
   cancel-in-progress: false
 
 on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Publish the validated 1.5.8 APK as a GitHub Release"
+        description: "Publish the validated 1.5.9 APK as a GitHub Release"
         required: true
         type: boolean
         default: true
@@ -88,6 +88,7 @@ jobs:
           find app/src/main/res/drawable-nodpi -maxdepth 1 -type f -name 'bittergiggle_background.*' -size +0c | grep -q .
           find app/src/main/res/raw -maxdepth 1 -type f -name 'bittergiggle_theme.*' -size +0c | grep -q .
           test -s app/src/main/res/values/bittergiggle_media.xml
+          test -s app/src/main/res/raw/bittergiggle_theme_reverse.mp3
           grep -Fq 'bittergiggle_audio_file_extension' app/src/main/res/values/bittergiggle_media.xml
           grep -Fq 'bittergiggle_audio_mime_type' app/src/main/res/values/bittergiggle_media.xml
           test -s app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
@@ -171,10 +172,11 @@ jobs:
           test -s "$apk" && test -s "$idsig"
           test "$(stat -c '%s' "$apk")" -ge 2000000
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.bittergiggle.android' versionCode='24' versionName='1.5.8'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android' versionCode='25' versionName='1.5.9'" "$RUNNER_TEMP/badging.txt"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_background" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_theme" "$RUNNER_TEMP/resources.txt"
+          grep -Fq "bittergiggle_theme_reverse" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_audio_file_extension" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_audio_mime_type" "$RUNNER_TEMP/resources.txt"
           run_gradle_with_retry "$RUNNER_TEMP/android-dependencies.txt" --no-daemon --max-workers=2 :app:dependencies --configuration debugRuntimeClasspath
@@ -223,7 +225,11 @@ jobs:
           grep -Fq 'userPausedPlayback = true;' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'userPausedPlayback = false;' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'playPauseButton.setText(playing ? "⏸️" : "▶️");' app/src/main/java/com/bittergiggle/android/MainActivity.java
-          grep -Fq 'if (isClosing || userPausedPlayback || player == null)' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'private void toggleAudioDirection()' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'reverseAudioButton = createMediaButton("⏪", "Ativar áudio invertido");' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'reversePlayer = createBundledMusicPlayer(R.raw.bittergiggle_theme_reverse);' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'music.setLooping(true);' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'if (isClosing || userPausedPlayback || activeMusic == null)' app/src/main/java/com/bittergiggle/android/MainActivity.java
           ! grep -Fq 'pauseMainSoundtrackForMediaViewer' app/src/main/java/com/bittergiggle/android/MainActivity.java
           ! grep -Fq 'if (player != null && player.isPlaying()) player.pause();' app/src/main/java/com/bittergiggle/android/MainActivity.java
           ! grep -Fq 'pageMediaButton' app/src/main/java/com/bittergiggle/android/MainActivity.java
@@ -245,7 +251,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: Bittergiggle-Android-1.5.8
+          name: Bittergiggle-Android-1.5.9
           path: |
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android.apk
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android.apk.idsig
@@ -312,18 +318,20 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Publish Release v1.5.8
+      - name: Publish Release v1.5.9
         if: ${{ inputs.publish_release }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="v1.5.8"
+          tag="v1.5.9"
           files=("$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk.idsig")
           notes="$RUNNER_TEMP/release-notes.md"
           cat > "$notes" <<'EOF'
-          ## Bittergiggle for the Android — 1.5.8
+          ## Bittergiggle for the Android — 1.5.9
 
+          - Novo botão ⏪ alterna entre a trilha original e uma cópia realmente invertida pelo FFmpeg durante a compilação.
+          - As versões normal e invertida repetem em loop infinito e usam a mesma velocidade selecionada.
           - A trilha sonora continua tocando ao navegar pelas páginas e abrir recursos da Web, sem pausa automática por perda de foco ou abertura do visualizador de arquivos.
           - Novo botão ⏸️/▶️ para pausar e retomar a música manualmente; o estado da pausa não é salvo e a música volta a tocar quando o aplicativo é aberto novamente.
           - Removido o botão extra de música/busca de mídia: toda a área de arquivos continua no botão ⬇ Downloads.
@@ -347,9 +355,9 @@ jobs:
           EOF
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.8" --notes-file "$notes"
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.9" --notes-file "$notes"
           else
-            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.8" --notes-file "$notes"
+            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.9" --notes-file "$notes"
           fi
 
       - name: Remove temporary private source and signing files

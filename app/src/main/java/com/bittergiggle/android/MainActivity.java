@@ -132,6 +132,7 @@ public final class MainActivity extends Activity {
     private AudioManager audioManager;
     private AudioFocusRequest audioFocusRequest;
     private MediaPlayer player;
+    private MediaPlayer reversePlayer;
     private View exitFadeOverlay;
     private ImageView artwork;
     private FrameLayout rootLayout;
@@ -141,6 +142,7 @@ public final class MainActivity extends Activity {
     private Button photoButton;
     private Button downloadButton;
     private Button playPauseButton;
+    private Button reverseAudioButton;
     private Button linksButton;
     private FrameLayout creatorLinksMenuOverlay;
     private FrameLayout creatorBrowserOverlay;
@@ -209,6 +211,7 @@ public final class MainActivity extends Activity {
     private boolean activityResumed;
     private boolean isClosing;
     private boolean userPausedPlayback;
+    private boolean reverseAudioEnabled;
     private float focusVolume = 1f;
     private float playbackSpeed = 1.0f;
 
@@ -218,9 +221,10 @@ public final class MainActivity extends Activity {
         if (change == AudioManager.AUDIOFOCUS_GAIN) {
             focusVolume = 1f;
             setPlayerVolume(focusVolume);
-            if (!userPausedPlayback && player != null && !player.isPlaying()) {
+            MediaPlayer activeMusic = getActiveMusicPlayer();
+            if (!userPausedPlayback && activeMusic != null && !activeMusic.isPlaying()) {
                 try {
-                    player.start();
+                    activeMusic.start();
                 } catch (IllegalStateException ignored) {
                     // The player may be closing while audio focus is being restored.
                 }
@@ -316,6 +320,15 @@ public final class MainActivity extends Activity {
         screen.addView(playPauseButton, playPauseButtonParams);
         playPauseButton.setOnClickListener(view -> toggleBackgroundMusic());
 
+        reverseAudioButton = createMediaButton("⏪", "Ativar áudio invertido");
+        FrameLayout.LayoutParams reverseAudioButtonParams = new FrameLayout.LayoutParams(
+                dp(40), dp(40), Gravity.TOP | Gravity.END
+        );
+        reverseAudioButtonParams.topMargin = dp(270);
+        reverseAudioButtonParams.setMarginEnd(dp(10));
+        screen.addView(reverseAudioButton, reverseAudioButtonParams);
+        reverseAudioButton.setOnClickListener(view -> toggleAudioDirection());
+
         linksButton = createMediaButton("🔗", "Abrir links do criador Fuchsia The Jellyfish");
         FrameLayout.LayoutParams linksButtonParams = new FrameLayout.LayoutParams(
                 dp(40), dp(40), Gravity.TOP | Gravity.START
@@ -343,6 +356,7 @@ public final class MainActivity extends Activity {
         audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         preparePlayer();
         updateMusicToggleButton();
+        updateReverseAudioButton();
     }
 
     private Button createExitButton() {
@@ -624,25 +638,46 @@ public final class MainActivity extends Activity {
         );
     }
 
+    private MediaPlayer getActiveMusicPlayer() {
+        return reverseAudioEnabled && reversePlayer != null ? reversePlayer : player;
+    }
+
     private void updateMusicToggleButton() {
         if (playPauseButton == null) return;
-        boolean playing = player != null && player.isPlaying() && !userPausedPlayback;
+        MediaPlayer activeMusic = getActiveMusicPlayer();
+        boolean playing = activeMusic != null && activeMusic.isPlaying() && !userPausedPlayback;
         playPauseButton.setText(playing ? "⏸️" : "▶️");
         playPauseButton.setContentDescription(
                 playing ? "Pausar música" : "Retomar música"
         );
     }
 
-    private void toggleBackgroundMusic() {
-        if (isClosing || player == null) return;
+    private void updateReverseAudioButton() {
+        if (reverseAudioButton == null) return;
+        reverseAudioButton.setText("⏪");
+        reverseAudioButton.setContentDescription(reverseAudioEnabled
+                ? "Áudio invertido ativado. Tocar trilha no sentido normal."
+                : "Ativar áudio invertido");
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(reverseAudioEnabled
+                ? Color.argb(205, 42, 104, 65)
+                : Color.argb(145, 0, 0, 0));
+        background.setCornerRadius(dp(3));
+        background.setStroke(Math.max(1, dp(1)), Color.argb(150, 235, 235, 235));
+        reverseAudioButton.setBackground(background);
+    }
 
-        if (userPausedPlayback || !player.isPlaying()) {
+    private void toggleBackgroundMusic() {
+        MediaPlayer activeMusic = getActiveMusicPlayer();
+        if (isClosing || activeMusic == null) return;
+
+        if (userPausedPlayback || !activeMusic.isPlaying()) {
             userPausedPlayback = false;
             startPlayback();
         } else {
             userPausedPlayback = true;
             try {
-                if (player.isPlaying()) player.pause();
+                if (activeMusic.isPlaying()) activeMusic.pause();
             } catch (IllegalStateException ignored) {
                 // The player may already be stopping.
             }
@@ -650,14 +685,51 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private boolean applyPlaybackSpeed(float speed) {
-        if (player == null) return false;
+    private void toggleAudioDirection() {
+        if (isClosing || player == null || reversePlayer == null) {
+            Toast.makeText(this, "O áudio invertido não está disponível.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        MediaPlayer currentMusic = getActiveMusicPlayer();
+        boolean shouldKeepPlaying = !userPausedPlayback;
         try {
-            PlaybackParams parameters = player.getPlaybackParams();
+            if (currentMusic != null && currentMusic.isPlaying()) currentMusic.pause();
+
+            reverseAudioEnabled = !reverseAudioEnabled;
+            MediaPlayer nextMusic = getActiveMusicPlayer();
+            applyPlaybackSpeed(nextMusic, playbackSpeed);
+            setPlayerVolume(focusVolume);
+            if (shouldKeepPlaying && nextMusic != null) nextMusic.start();
+
+            updateReverseAudioButton();
+            updateMusicToggleButton();
+            Toast.makeText(this,
+                    reverseAudioEnabled
+                            ? "Áudio invertido ativado. Loop infinito ligado."
+                            : "Áudio normal ativado. Loop infinito ligado.",
+                    Toast.LENGTH_SHORT).show();
+        } catch (IllegalStateException exception) {
+            reverseAudioEnabled = !reverseAudioEnabled;
+            android.util.Log.e("Bittergiggle", "Falha ao alternar direção da música.", exception);
+            Toast.makeText(this, "Não foi possível inverter o áudio.", Toast.LENGTH_SHORT).show();
+            updateReverseAudioButton();
+            updateMusicToggleButton();
+        }
+    }
+
+    private boolean applyPlaybackSpeed(float speed) {
+        return applyPlaybackSpeed(getActiveMusicPlayer(), speed);
+    }
+
+    private boolean applyPlaybackSpeed(MediaPlayer target, float speed) {
+        if (target == null) return false;
+        try {
+            PlaybackParams parameters = target.getPlaybackParams();
             parameters.setSpeed(speed);
             // Keep the original musical pitch while changing playback speed.
             parameters.setPitch(1.0f);
-            player.setPlaybackParams(parameters);
+            target.setPlaybackParams(parameters);
             return true;
         } catch (IllegalStateException | IllegalArgumentException exception) {
             android.util.Log.e(
@@ -671,7 +743,8 @@ public final class MainActivity extends Activity {
 
     private boolean setPlaybackSpeed(float speed) {
         float safeSpeed = normalizePlaybackSpeed(speed);
-        if (!applyPlaybackSpeed(safeSpeed)) return false;
+        if (!applyPlaybackSpeed(player, safeSpeed)
+                || !applyPlaybackSpeed(reversePlayer, safeSpeed)) return false;
 
         playbackSpeed = safeSpeed;
         getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
@@ -2547,6 +2620,10 @@ public final class MainActivity extends Activity {
             playPauseButton.setEnabled(false);
             playPauseButton.setClickable(false);
         }
+        if (reverseAudioButton != null) {
+            reverseAudioButton.setEnabled(false);
+            reverseAudioButton.setClickable(false);
+        }
         if (linksButton != null) {
             linksButton.setEnabled(false);
             linksButton.setClickable(false);
@@ -2578,6 +2655,9 @@ public final class MainActivity extends Activity {
             if (playPauseButton != null) {
                 playPauseButton.setAlpha(1f - progress);
             }
+            if (reverseAudioButton != null) {
+                reverseAudioButton.setAlpha(1f - progress);
+            }
             if (linksButton != null) {
                 linksButton.setAlpha(1f - progress);
             }
@@ -2586,9 +2666,10 @@ public final class MainActivity extends Activity {
         exitAnimator.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animation) {
-                if (player != null) {
+                MediaPlayer activeMusic = getActiveMusicPlayer();
+                if (activeMusic != null) {
                     try {
-                        if (player.isPlaying()) player.stop();
+                        if (activeMusic.isPlaying()) activeMusic.stop();
                     } catch (IllegalStateException ignored) {
                         // Android may already have stopped the player.
                     }
@@ -2605,37 +2686,49 @@ public final class MainActivity extends Activity {
     }
 
     private void setPlayerVolume(float volume) {
-        if (player == null) return;
+        MediaPlayer activeMusic = getActiveMusicPlayer();
+        if (activeMusic == null) return;
         float safeVolume = Math.max(0f, Math.min(1f, volume));
         try {
-            player.setVolume(safeVolume, safeVolume);
+            activeMusic.setVolume(safeVolume, safeVolume);
         } catch (IllegalStateException ignored) {
             // Ignore a late audio-focus callback after the player is released.
         }
     }
 
-    private void preparePlayer() {
+    private MediaPlayer createBundledMusicPlayer(int audioResource) throws IOException {
         try (android.content.res.AssetFileDescriptor descriptor =
-                     getResources().openRawResourceFd(R.raw.bittergiggle_theme)) {
-            player = new MediaPlayer();
-            player.setAudioAttributes(new AudioAttributes.Builder()
+                     getResources().openRawResourceFd(audioResource)) {
+            MediaPlayer music = new MediaPlayer();
+            music.setAudioAttributes(new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build());
-            player.setDataSource(
+            music.setDataSource(
                     descriptor.getFileDescriptor(),
                     descriptor.getStartOffset(),
                     descriptor.getLength()
             );
-            player.setLooping(true);
-            player.setOnErrorListener((mediaPlayer, what, extra) -> {
-                android.util.Log.e("Bittergiggle", "Falha no MediaPlayer: what=" + what + ", extra=" + extra);
+            music.setLooping(true);
+            music.setOnErrorListener((mediaPlayer, what, extra) -> {
+                android.util.Log.e("Bittergiggle",
+                        "Falha no MediaPlayer: what=" + what + ", extra=" + extra);
                 return true;
             });
-            player.prepare();
-            applyPlaybackSpeed(playbackSpeed);
+            music.prepare();
+            return music;
+        }
+    }
+
+    private void preparePlayer() {
+        try {
+            player = createBundledMusicPlayer(R.raw.bittergiggle_theme);
+            reversePlayer = createBundledMusicPlayer(R.raw.bittergiggle_theme_reverse);
+            applyPlaybackSpeed(player, playbackSpeed);
+            applyPlaybackSpeed(reversePlayer, playbackSpeed);
         } catch (IOException | IllegalStateException exception) {
-            android.util.Log.e("Bittergiggle", "Falha ao carregar a trilha sonora.", exception);
+            android.util.Log.e("Bittergiggle",
+                    "Falha ao carregar a trilha normal ou invertida.", exception);
             finish();
         }
 
@@ -2783,7 +2876,8 @@ public final class MainActivity extends Activity {
     }
 
     private void startPlayback() {
-        if (isClosing || userPausedPlayback || player == null) {
+        MediaPlayer activeMusic = getActiveMusicPlayer();
+        if (isClosing || userPausedPlayback || activeMusic == null) {
             updateMusicToggleButton();
             return;
         }
@@ -2792,7 +2886,7 @@ public final class MainActivity extends Activity {
         // change from a WebView or another app interrupt this soundtrack.
         if (audioManager != null) requestAudioFocus();
         try {
-            if (!player.isPlaying()) player.start();
+            if (!activeMusic.isPlaying()) activeMusic.start();
         } catch (IllegalStateException exception) {
             android.util.Log.e("Bittergiggle", "Não foi possível iniciar a trilha sonora.", exception);
         }
@@ -2819,6 +2913,10 @@ public final class MainActivity extends Activity {
         if (player != null) {
             player.release();
             player = null;
+        }
+        if (reversePlayer != null) {
+            reversePlayer.release();
+            reversePlayer = null;
         }
         super.onDestroy();
     }

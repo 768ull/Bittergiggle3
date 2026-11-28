@@ -448,6 +448,7 @@ def main() -> None:
     for folder, pattern in (
         (drawable_output, "bittergiggle_background.*"),
         (raw_output, "bittergiggle_theme.*"),
+        (raw_output, "bittergiggle_theme_reverse.*"),
     ):
         if folder.exists():
             for stale in folder.glob(pattern):
@@ -578,6 +579,36 @@ def main() -> None:
             music_target = raw / f"bittergiggle_theme{extension}"
             shutil.copy2(best_audio["path"], music_target)
 
+
+    # Generate a second version with the decoded audio samples in reverse order.
+    # This file is bundled in the APK and plays offline.
+    reverse_target = raw / "bittergiggle_theme_reverse.mp3"
+    if not shutil.which("ffmpeg"):
+        raise SystemExit("FFmpeg is required to generate the reversed Bittergiggle soundtrack.")
+    reverse_conversion = subprocess.run(
+        [
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+            "-i", str(music_target),
+            "-map", "0:a:0", "-vn",
+            "-af", "areverse",
+            "-ac", "2", "-ar", "44100",
+            "-codec:a", "libmp3lame", "-b:a", "192k",
+            str(reverse_target),
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    if reverse_conversion.returncode != 0 or not reverse_target.exists() or reverse_target.stat().st_size == 0:
+        reverse_target.unlink(missing_ok=True)
+        raise SystemExit(
+            "Could not create the reversed soundtrack with FFmpeg: "
+            + reverse_conversion.stdout[-4000:]
+        )
+    note(
+        f"Reversed soundtrack generated: {reverse_target.name} "
+        f"({reverse_target.stat().st_size:,} bytes; reverse samples)"
+    )
 
     # Keep the exact packaged audio extension and MIME type available to the Android
     # download button. Both the artwork and soundtrack remain compiled into the APK.
