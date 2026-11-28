@@ -4,6 +4,15 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.app.Activity;
+import android.Manifest;
+import android.content.ContentValues;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.media.MediaScannerConnection;
+import android.net.Uri;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -32,12 +41,22 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
 public final class MainActivity extends Activity {
     private static final long EXIT_ANIMATION_DURATION_MS = 1400L;
     private static final String PREFERENCES_NAME = "bittergiggle_settings";
     private static final String PREFERENCE_AUDIO_SPEED = "audio_speed";
+    private static final int ACTION_SAVE_ARTWORK = 1;
+    private static final int ACTION_DOWNLOAD_AUDIO = 2;
+    private static final int REQUEST_WRITE_STORAGE = 640;
 
     private static final float[] PLAYBACK_SPEEDS = {
             0.50f, 0.75f, 1.00f, 1.25f, 1.50f, 1.75f, 2.00f
@@ -55,6 +74,9 @@ public final class MainActivity extends Activity {
     private FrameLayout speedMenuOverlay;
     private Button exitButton;
     private Button speedButton;
+    private Button photoButton;
+    private Button downloadButton;
+    private int pendingMediaAction;
     private ValueAnimator exitAnimator;
     private boolean activityResumed;
     private boolean isClosing;
@@ -132,6 +154,29 @@ public final class MainActivity extends Activity {
         speedButtonParams.setMarginEnd(dp(10));
         screen.addView(speedButton, speedButtonParams);
 
+        // These controls stay in the unused right-side black bar, outside the artwork.
+        photoButton = createMediaButton("📷", "Salvar somente a imagem estática");
+        FrameLayout.LayoutParams photoButtonParams = new FrameLayout.LayoutParams(
+                dp(40),
+                dp(40),
+                Gravity.TOP | Gravity.END
+        );
+        photoButtonParams.topMargin = dp(114);
+        photoButtonParams.setMarginEnd(dp(10));
+        screen.addView(photoButton, photoButtonParams);
+        photoButton.setOnClickListener(view -> requestMediaAction(ACTION_SAVE_ARTWORK));
+
+        downloadButton = createMediaButton("⬇️", "Baixar a música de Bittergiggle");
+        FrameLayout.LayoutParams downloadButtonParams = new FrameLayout.LayoutParams(
+                dp(40),
+                dp(40),
+                Gravity.TOP | Gravity.END
+        );
+        downloadButtonParams.topMargin = dp(166);
+        downloadButtonParams.setMarginEnd(dp(10));
+        screen.addView(downloadButton, downloadButtonParams);
+        downloadButton.setOnClickListener(view -> requestMediaAction(ACTION_DOWNLOAD_AUDIO));
+
         screen.setContentDescription(getString(R.string.image_description));
         setContentView(screen);
 
@@ -188,6 +233,24 @@ public final class MainActivity extends Activity {
                 showPlaybackSpeedMenu();
             }
         });
+        return button;
+    }
+
+    private Button createMediaButton(String symbol, String description) {
+        Button button = new Button(this);
+        button.setText(symbol);
+        button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        button.setTypeface(Typeface.DEFAULT_BOLD);
+        button.setAllCaps(false);
+        button.setGravity(Gravity.CENTER);
+        button.setIncludeFontPadding(false);
+        button.setPadding(0, 0, 0, 0);
+        button.setMinWidth(0);
+        button.setMinimumWidth(0);
+        button.setMinHeight(0);
+        button.setMinimumHeight(0);
+        button.setContentDescription(description);
+        applyControlButtonStyle(button);
         return button;
     }
 
@@ -439,6 +502,199 @@ public final class MainActivity extends Activity {
         return true;
     }
 
+
+    private void requestMediaAction(int action) {
+        if (isClosing) return;
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                && Build.VERSION.SDK_INT <= Build.VERSION_CODES.P
+                && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                != PackageManager.PERMISSION_GRANTED) {
+            pendingMediaAction = action;
+            requestPermissions(
+                    new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE},
+                    REQUEST_WRITE_STORAGE
+            );
+            return;
+        }
+        performMediaAction(action);
+    }
+
+    private void performMediaAction(int action) {
+        if (action == ACTION_SAVE_ARTWORK) {
+            saveStaticArtwork();
+        } else if (action == ACTION_DOWNLOAD_AUDIO) {
+            downloadBackgroundMusic();
+        }
+    }
+
+    private String createMediaTimestamp() {
+        return new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
+    }
+
+    private void saveStaticArtwork() {
+        // Decode the actual still artwork resource, not the screen. This excludes
+        // the black FIT_CENTER bars, all buttons, and every other UI element.
+        Bitmap bitmap = BitmapFactory.decodeResource(
+                getResources(),
+                R.drawable.bittergiggle_background
+        );
+        if (bitmap == null) {
+            Toast.makeText(this, "Não foi possível carregar a imagem.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        String filename = "Bittergiggle-Imagem-Estatica-" + createMediaTimestamp() + ".png";
+        Uri insertedUri = null;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
+                values.put(MediaStore.MediaColumns.MIME_TYPE, "image/png");
+                values.put(
+                        MediaStore.MediaColumns.RELATIVE_PATH,
+                        Environment.DIRECTORY_PICTURES + "/Bittergiggle"
+                );
+                values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                insertedUri = getContentResolver().insert(
+                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                        values
+                );
+                if (insertedUri == null) throw new IOException("Não foi possível criar o arquivo da imagem.");
+
+                try (OutputStream output = getContentResolver().openOutputStream(insertedUri)) {
+                    if (output == null || !bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                        throw new IOException("Falha ao gravar a imagem.");
+                    }
+                }
+                ContentValues completed = new ContentValues();
+                completed.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                getContentResolver().update(insertedUri, completed, null, null);
+            } else {
+                File directory = new File(
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+                        "Bittergiggle"
+                );
+                if (!directory.exists() && !directory.mkdirs()) {
+                    throw new IOException("Não foi possível criar a pasta Pictures/Bittergiggle.");
+                }
+                File imageFile = new File(directory, filename);
+                try (FileOutputStream output = new FileOutputStream(imageFile)) {
+                    if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                        throw new IOException("Falha ao gravar a imagem.");
+                    }
+                }
+                MediaScannerConnection.scanFile(
+                        this,
+                        new String[]{imageFile.getAbsolutePath()},
+                        new String[]{"image/png"},
+                        null
+                );
+            }
+            Toast.makeText(this, "Imagem salva em Pictures/Bittergiggle.", Toast.LENGTH_LONG).show();
+        } catch (Exception exception) {
+            if (insertedUri != null) getContentResolver().delete(insertedUri, null, null);
+            android.util.Log.e("Bittergiggle", "Falha ao salvar a imagem estática.", exception);
+            Toast.makeText(this, "Não foi possível salvar a imagem.", Toast.LENGTH_SHORT).show();
+        } finally {
+            bitmap.recycle();
+        }
+    }
+
+    private void downloadBackgroundMusic() {
+        String extension = getString(R.string.bittergiggle_audio_file_extension).trim();
+        if (extension.startsWith(".")) extension = extension.substring(1);
+        if (extension.isEmpty()) extension = "mp3";
+        String mimeType = getString(R.string.bittergiggle_audio_mime_type).trim();
+        if (mimeType.isEmpty()) mimeType = "application/octet-stream";
+
+        String filename = "Bittergiggle-Trilha-Sonora-" + createMediaTimestamp()
+                + "." + extension;
+        Uri insertedUri = null;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
+                values.put(MediaStore.MediaColumns.MIME_TYPE, mimeType);
+                values.put(
+                        MediaStore.MediaColumns.RELATIVE_PATH,
+                        Environment.DIRECTORY_DOWNLOADS + "/Bittergiggle"
+                );
+                values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                insertedUri = getContentResolver().insert(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                        values
+                );
+                if (insertedUri == null) throw new IOException("Não foi possível criar o arquivo de áudio.");
+
+                try (InputStream input = getResources().openRawResource(R.raw.bittergiggle_theme);
+                     OutputStream output = getContentResolver().openOutputStream(insertedUri)) {
+                    if (output == null) throw new IOException("Não foi possível abrir o arquivo de destino.");
+                    copyMediaStream(input, output);
+                }
+                ContentValues completed = new ContentValues();
+                completed.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                getContentResolver().update(insertedUri, completed, null, null);
+            } else {
+                File directory = new File(
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                        "Bittergiggle"
+                );
+                if (!directory.exists() && !directory.mkdirs()) {
+                    throw new IOException("Não foi possível criar a pasta Downloads/Bittergiggle.");
+                }
+                File audioFile = new File(directory, filename);
+                try (InputStream input = getResources().openRawResource(R.raw.bittergiggle_theme);
+                     FileOutputStream output = new FileOutputStream(audioFile)) {
+                    copyMediaStream(input, output);
+                }
+                MediaScannerConnection.scanFile(
+                        this,
+                        new String[]{audioFile.getAbsolutePath()},
+                        new String[]{mimeType},
+                        null
+                );
+            }
+            Toast.makeText(this, "Música salva em Downloads/Bittergiggle.", Toast.LENGTH_LONG).show();
+        } catch (Exception exception) {
+            if (insertedUri != null) getContentResolver().delete(insertedUri, null, null);
+            android.util.Log.e("Bittergiggle", "Falha ao baixar a trilha sonora.", exception);
+            Toast.makeText(this, "Não foi possível baixar a música.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void copyMediaStream(InputStream input, OutputStream output) throws IOException {
+        byte[] buffer = new byte[8192];
+        int count;
+        while ((count = input.read(buffer)) != -1) {
+            output.write(buffer, 0, count);
+        }
+        output.flush();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(
+            int requestCode,
+            String[] permissions,
+            int[] grantResults
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQUEST_WRITE_STORAGE) return;
+
+        int action = pendingMediaAction;
+        pendingMediaAction = 0;
+        if (grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            performMediaAction(action);
+        } else {
+            Toast.makeText(
+                    this,
+                    "Permissão de armazenamento não concedida.",
+                    Toast.LENGTH_SHORT
+            ).show();
+        }
+    }
+
     private void beginExitSequence() {
         if (isClosing) return;
         isClosing = true;
@@ -451,6 +707,14 @@ public final class MainActivity extends Activity {
         if (speedButton != null) {
             speedButton.setEnabled(false);
             speedButton.setClickable(false);
+        }
+        if (photoButton != null) {
+            photoButton.setEnabled(false);
+            photoButton.setClickable(false);
+        }
+        if (downloadButton != null) {
+            downloadButton.setEnabled(false);
+            downloadButton.setClickable(false);
         }
 
         final float startingVolume = focusVolume;
@@ -469,6 +733,12 @@ public final class MainActivity extends Activity {
             }
             if (speedButton != null) {
                 speedButton.setAlpha(1f - progress);
+            }
+            if (photoButton != null) {
+                photoButton.setAlpha(1f - progress);
+            }
+            if (downloadButton != null) {
+                downloadButton.setAlpha(1f - progress);
             }
             setPlayerVolume(startingVolume * (1f - progress));
         });
