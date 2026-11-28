@@ -287,3 +287,12 @@ jobs:
           else
             gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.4.6" --notes-file "$notes"
           fi
+
+      - name: Remove temporary private source and signing files
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/bittergiggle-signing"
+          rm -rf .private-original-source original-console-sources
+          rm -f "BITTERGIGGLE.zip" "Bittergiggle - BITG.wad" "BittergigglePSP.zip (1)" "bittergiggle (1).vpk" "bittergigglePS3 (1).pkg"
