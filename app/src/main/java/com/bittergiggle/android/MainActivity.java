@@ -1029,13 +1029,6 @@ public final class MainActivity extends Activity {
             }
 
             @Override
-            public void onReceivedTitle(WebView view, String title) {
-                if (creatorWebTitle != null && title != null && !title.trim().isEmpty()) {
-                    creatorWebTitle.setText(title);
-                }
-            }
-
-            @Override
             public void onReceivedError(WebView view, int code, String description, String failingUrl) {
                 if (failingUrl != null && failingUrl.equals(view.getUrl())) {
                     Toast.makeText(MainActivity.this,
@@ -1055,6 +1048,13 @@ public final class MainActivity extends Activity {
         });
 
         creatorWebView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onReceivedTitle(WebView view, String title) {
+                if (creatorWebTitle != null && title != null && !title.trim().isEmpty()) {
+                    creatorWebTitle.setText(title);
+                }
+            }
+
             @Override
             public void onProgressChanged(WebView view, int progress) {
                 if (creatorWebProgress != null) {
