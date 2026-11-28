@@ -238,10 +238,13 @@ jobs:
           cat > "$notes" <<'EOF'
           ## Bittergiggle for the Android — 1.4.7
 
-          Código Android nativo com controle de velocidade do áudio (0,5× a 2×) e preferência salva no aparelho.
+          Aplicativo Android nativo com controles de áudio e exportação dos arquivos de mídia.
 
-          - APK assinado com o novo certificado exclusivo de Bittergiggle3. A primeira instalação exige remover a instalação assinada com a chave antiga.
-          - Assinaturas APK V1/V2/V3 verificadas; sidecar V4 incluído.
+          - Botão de imagem salva somente a arte estática original, sem barras pretas ou controles da interface, em Pictures/Bittergiggle.
+          - Botão de download salva a trilha sonora incluída no aplicativo em Downloads/Bittergiggle.
+          - Arte e música são empacotadas dentro do APK; não precisam ser baixadas da internet para aparecer ou tocar.
+          - Controle de velocidade do áudio de 0,5× a 2×, com preferência salva no aparelho.
+          - APK assinado com a chave exclusiva do Bittergiggle3; assinaturas V1/V2/V3 verificadas e sidecar V4 incluído.
           - Build validado antes da publicação.
           EOF
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
