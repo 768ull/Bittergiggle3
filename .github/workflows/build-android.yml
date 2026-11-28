@@ -2,13 +2,284 @@ name: Build Bittergiggle Android 1.4.6
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish the validated 1.4.6 APK/AAB as a GitHub Release"
+        required: true
+        type: boolean
+        default: true
+      build_developer_verification_apk:
+        description: "Build a one-time APK with the Android Developer Console ownership snippet"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  readiness:
-    runs-on: ubuntu-latest
+  build:
+    name: Build and validate signed Android APK/AAB
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - run: echo "Bittergiggle Android build workflow is ready for configuration."
+      - name: Checkout
+        uses: actions/checkout@v4
+
+
+      - name: Validate access to the original private source repository
+        shell: bash
+        env:
+          PRIVATE_REPO_TOKEN: ${{ secrets.BITTERGIGGLE_PRIVATE_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${PRIVATE_REPO_TOKEN:-}" ]]; then
+            echo "::error::Missing Actions secret BITTERGIGGLE_PRIVATE_REPO_TOKEN. It must be a fine-grained token with Contents: Read-only access to 768ull/Bittergiggle."
+            exit 1
+          fi
+
+      - name: Checkout original private source repository
+        uses: actions/checkout@v4
+        with:
+          repository: 768ull/Bittergiggle
+          ref: main
+          token: ${{ secrets.BITTERGIGGLE_PRIVATE_REPO_TOKEN }}
+          path: .private-original-source
+          persist-credentials: false
+
+      - name: Copy and verify original console packages into the build workspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_dir=".private-original-source"
+          destination="original-console-sources"
+          mkdir -p "$destination"
+          files=(
+            "BITTERGIGGLE.zip"
+            "Bittergiggle - BITG.wad"
+            "BittergigglePSP.zip (1)"
+            "bittergiggle (1).vpk"
+            "bittergigglePS3 (1).pkg"
+          )
+          declare -A expected_sizes=(
+            ["BITTERGIGGLE.zip"]=1968826
+            ["Bittergiggle - BITG.wad"]=3646912
+            ["BittergigglePSP.zip (1)"]=2901453
+            ["bittergiggle (1).vpk"]=2292301
+            ["bittergigglePS3 (1).pkg"]=3930528
+          )
+          for file in "${files[@]}"; do
+            source="$source_dir/$file"
+            test -s "$source" || { echo "::error::Original source package missing from 768ull/Bittergiggle: $file"; exit 1; }
+            actual_size="$(stat -c '%s' "$source")"
+            expected_size="${expected_sizes[$file]}"
+            [[ "$actual_size" == "$expected_size" ]] || {
+              echo "::error::Unexpected size for $file: expected $expected_size bytes, got $actual_size"
+              exit 1
+            }
+            install -m 0644 -- "$source" "$destination/$file"
+            echo "Copied exact original: $file ($actual_size bytes)"
+          done
+          (cd "$destination" && sha256sum "${files[@]}" > SHA256SUMS.txt && sha256sum --check SHA256SUMS.txt)
+          echo "All five original packages were copied from the private source and their checksums verified."
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install media tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg p7zip-full python3-pil zip unzip
+          java -version
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK 36
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" platform-tools
+
+      - name: Verify and stage the five original user-supplied packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          files=(
+            "BITTERGIGGLE.zip"
+            "Bittergiggle - BITG.wad"
+            "BittergigglePSP.zip (1)"
+            "bittergiggle (1).vpk"
+            "bittergigglePS3 (1).pkg"
+          )
+          for file in "${files[@]}"; do
+            source="original-console-sources/$file"
+            test -s "$source" || { echo "::error::Missing original package: $source"; exit 1; }
+            install -m 0644 -- "$source" "./$file"
+            echo "Verified and staged $file ($(stat -c '%s' "./$file") bytes)"
+          done
+          (cd original-console-sources && sha256sum --check SHA256SUMS.txt)
+
+      - name: Prepare artwork, soundtrack and launcher icons
+        run: |
+          set -euo pipefail
+          python3 scripts/extract_media.py
+          python3 scripts/extract_console_launcher_icon.py
+          python3 scripts/create_launcher_icons.py
+          find app/src/main/res/drawable-nodpi -maxdepth 1 -type f -name 'bittergiggle_background.*' -size +0c | grep -q .
+          find app/src/main/res/raw -maxdepth 1 -type f -name 'bittergiggle_theme.*' -size +0c | grep -q .
+          test -s app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+
+      - name: Restore original APK and Play upload keys from private backups
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.BITTERGIGGLE_PRIVATE_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          key_dir="$RUNNER_TEMP/bittergiggle-signing"
+          mkdir -p "$key_dir"
+          chmod 700 "$key_dir"
+          gh release download bittergiggle-android-signing-key --repo 768ull/Bittergiggle --pattern bittergiggle-release.p12 --pattern ANDROID_KEYSTORE_PASSWORD.txt --dir "$key_dir"
+          gh release download bittergiggle-android-play-upload-key --repo 768ull/Bittergiggle --pattern bittergiggle-play-upload.p12 --pattern ANDROID_PLAY_UPLOAD_KEYSTORE_PASSWORD.txt --dir "$key_dir"
+          apk_password="$(tr -d '\r\n' < "$key_dir/ANDROID_KEYSTORE_PASSWORD.txt")"
+          play_password="$(tr -d '\r\n' < "$key_dir/ANDROID_PLAY_UPLOAD_KEYSTORE_PASSWORD.txt")"
+          test -s "$key_dir/bittergiggle-release.p12"
+          test -s "$key_dir/bittergiggle-play-upload.p12"
+          test -n "$apk_password" && test -n "$play_password"
+          chmod 600 "$key_dir"/*.p12
+          echo "::add-mask::$apk_password"
+          echo "::add-mask::$play_password"
+          keytool -list -keystore "$key_dir/bittergiggle-release.p12" -storetype PKCS12 -storepass "$apk_password" -alias bittergiggle-release >/dev/null
+          keytool -list -keystore "$key_dir/bittergiggle-play-upload.p12" -storetype PKCS12 -storepass "$play_password" -alias bittergiggle-play-upload >/dev/null
+          apk_key_sha="$(keytool -exportcert -keystore "$key_dir/bittergiggle-release.p12" -storetype PKCS12 -storepass "$apk_password" -alias bittergiggle-release | sha256sum | awk '{print $1}')"
+          play_key_sha="$(keytool -exportcert -keystore "$key_dir/bittergiggle-play-upload.p12" -storetype PKCS12 -storepass "$play_password" -alias bittergiggle-play-upload | sha256sum | awk '{print $1}')"
+          expected_apk_key_sha="bbce40fd0aa0ca559a1dc5c59d7ba61c5fb933179d156c95ea00ba0aae050bcc"
+          expected_play_key_sha="a2cc085684d32f96b8cdfe1bea6f1c08930ee93941ce55cc96ef9d4b48740155"
+          [[ "$apk_key_sha" == "$expected_apk_key_sha" ]] || { echo "::error::APK update certificate mismatch; refusing to build."; exit 1; }
+          [[ "$play_key_sha" == "$expected_play_key_sha" ]] || { echo "::error::Play upload certificate mismatch; refusing to build."; exit 1; }
+          {
+            echo "ANDROID_KEYSTORE_FILE=$key_dir/bittergiggle-release.p12"
+            echo "ANDROID_KEYSTORE_PASSWORD=$apk_password"
+            echo "ANDROID_PLAY_UPLOAD_KEYSTORE_FILE=$key_dir/bittergiggle-play-upload.p12"
+            echo "ANDROID_PLAY_UPLOAD_KEYSTORE_PASSWORD=$play_password"
+          } >> "$GITHUB_ENV"
+          echo "Both separate signing keys and expected certificates were verified."
+
+      - name: Install Gradle 9.8.2
+        run: |
+          curl --fail --location --retry 3 https://services.gradle.org/distributions/gradle-9.8.2-bin.zip --output "$RUNNER_TEMP/gradle.zip"
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gradle-9.8.2/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/gradle-9.8.2/bin/gradle" --version
+
+      - name: Build APK and Play AAB
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --max-workers=2 --stacktrace clean :app:assembleRelease :app:bundlePlay
+          apk="app/build/outputs/apk/release/app-release.apk"
+          idsig="$apk.idsig"
+          aab="app/build/outputs/bundle/play/app-play.aab"
+          test -s "$apk" && test -s "$idsig" && test -s "$aab"
+          test "$(stat -c '%s' "$apk")" -ge 2000000
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android' versionCode='12' versionName='1.4.6'" "$RUNNER_TEMP/badging.txt"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/apk-signature.txt" 2>&1
+          for scheme in "Verified using v1 scheme (JAR signing): true" "Verified using v2 scheme (APK Signature Scheme v2): true" "Verified using v3 scheme (APK Signature Scheme v3): true"; do
+            grep -Fq "$scheme" "$RUNNER_TEMP/apk-signature.txt"
+          done
+          grep -Fq "Signer #1 certificate SHA-256 digest: bbce40fd0aa0ca559a1dc5c59d7ba61c5fb933179d156c95ea00ba0aae050bcc" "$RUNNER_TEMP/apk-signature.txt"
+          unzip -t "$aab" >/dev/null
+          jarsigner -verify "$aab" >/dev/null
+          expected_play_cert_sha="$(keytool -exportcert -keystore "$ANDROID_PLAY_UPLOAD_KEYSTORE_FILE" -storetype PKCS12 -storepass "$ANDROID_PLAY_UPLOAD_KEYSTORE_PASSWORD" -alias bittergiggle-play-upload | sha256sum | awk '{print $1}')"
+          actual_play_cert_sha="$(keytool -printcert -jarfile "$aab" 2>/dev/null | awk -F': ' '/SHA256:/{gsub(/:/,"",$2); print tolower($2); exit}')"
+          if [[ -z "$actual_play_cert_sha" || "$actual_play_cert_sha" != "$expected_play_cert_sha" ]]; then
+            echo "::error::The AAB signer does not match the original Google Play upload key."
+            exit 1
+          fi
+          echo "AAB Google Play upload certificate SHA-256: $actual_play_cert_sha"
+          mkdir -p "$RUNNER_TEMP/bittergiggle-output"
+          install -m 0644 "$apk" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk"
+          install -m 0644 "$idsig" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk.idsig"
+          install -m 0644 "$aab" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.aab"
+          (cd "$RUNNER_TEMP/bittergiggle-output" && sha256sum Bittergiggle-Android.apk Bittergiggle-Android.apk.idsig Bittergiggle-Android.aab > SHA256SUMS.txt)
+          cat "$RUNNER_TEMP/bittergiggle-output/SHA256SUMS.txt"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bittergiggle-Android-1.4.6
+          path: |
+            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android.apk
+            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android.apk.idsig
+            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android.aab
+            ${{ runner.temp }}/bittergiggle-output/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Build Android developer-verification APK (optional)
+        if: ${{ inputs.build_developer_verification_apk }}
+        env:
+          ANDROID_DEV_VERIFICATION_SNIPPET: ${{ secrets.ANDROID_DEV_VERIFICATION_SNIPPET }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${ANDROID_DEV_VERIFICATION_SNIPPET//[[:space:]]/}" ]]; then
+            echo "::error::Create the Actions secret ANDROID_DEV_VERIFICATION_SNIPPET with the exact snippet from Android Developer Console."
+            exit 1
+          fi
+          assets_dir="app/src/main/assets"
+          mkdir -p "$assets_dir"
+          token_file="$assets_dir/adi-registration.properties"
+          printf '%s' "$ANDROID_DEV_VERIFICATION_SNIPPET" > "$token_file"
+          cleanup_snippet() { rm -f "$token_file"; }
+          trap cleanup_snippet EXIT
+          gradle --no-daemon --max-workers=2 --stacktrace :app:assembleRelease
+          apk="app/build/outputs/apk/release/app-release.apk"
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/dev-verification-badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android'" "$RUNNER_TEMP/dev-verification-badging.txt"
+          unzip -p "$apk" assets/adi-registration.properties > "$RUNNER_TEMP/adi-registration.properties"
+          cmp "$token_file" "$RUNNER_TEMP/adi-registration.properties"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/dev-verification-signature.txt" 2>&1
+          grep -Fq "Signer #1 certificate SHA-256 digest: bbce40fd0aa0ca559a1dc5c59d7ba61c5fb933179d156c95ea00ba0aae050bcc" "$RUNNER_TEMP/dev-verification-signature.txt"
+          mkdir -p "$RUNNER_TEMP/bittergiggle-developer-verification"
+          install -m 0644 "$apk" "$RUNNER_TEMP/bittergiggle-developer-verification/Bittergiggle-Developer-Verification.apk"
+          (cd "$RUNNER_TEMP/bittergiggle-developer-verification" && sha256sum Bittergiggle-Developer-Verification.apk > SHA256SUMS.txt)
+
+      - name: Upload Android developer-verification APK (optional)
+        if: ${{ inputs.build_developer_verification_apk }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bittergiggle-Android-Developer-Verification
+          path: |
+            ${{ runner.temp }}/bittergiggle-developer-verification/Bittergiggle-Developer-Verification.apk
+            ${{ runner.temp }}/bittergiggle-developer-verification/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Publish Release v1.4.6
+        if: ${{ inputs.publish_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v1.4.6"
+          files=("$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk.idsig" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.aab")
+          notes="$RUNNER_TEMP/release-notes.md"
+          cat > "$notes" <<'EOF'
+          ## Bittergiggle for the Android — 1.4.6
+
+          Código Android nativo com controle de velocidade do áudio (0,5× a 2×) e preferência salva no aparelho.
+
+          - APK assinado com o mesmo certificado de atualização da versão 1.4.4.
+          - Assinaturas APK V1/V2/V3 verificadas; sidecar V4 incluído.
+          - AAB assinado com a chave separada de upload Google Play.
+          - Build validado antes da publicação.
+          EOF
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.4.6" --notes-file "$notes"
+          else
+            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.4.6" --notes-file "$notes"
+          fi
