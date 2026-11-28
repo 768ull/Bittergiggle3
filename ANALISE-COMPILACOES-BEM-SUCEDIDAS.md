@@ -77,7 +77,7 @@ As execuções completas recentes seguiram esta ordem:
 4. Extração do ícone quadrado original do PS Vita em `sce_sys/icon0.png`.
 5. Geração dos ícones Android legacy e adaptativos para as densidades mdpi, hdpi, xhdpi, xxhdpi e xxxhdpi, sem adicionar margem ou cortar a imagem.
 6. Instalação do Android SDK 36 e Build Tools 36.0.0.
-7. Restauração da chave original de atualização do APK em diretório temporário.
+7. Restauração da chave nova e exclusiva do Bittergiggle3 em diretório temporário.
 8. Instalação do Gradle 9.8.2.
 9. Compilação do APK com `:app:assembleDebug`.
 10. Verificação do tamanho, pacote, assinatura e arquivo V4.
@@ -94,7 +94,7 @@ O workflow de `Bittergiggle3` foi atualizado para seguir as partes comprovadas p
 - Android SDK 36 e Build Tools 36.0.0.
 - APK padrão usando `:app:assembleDebug`, o mesmo tipo de variante usado nas compilações completas bem-sucedidas.
 - A etapa histórica do AAB foi removida do workflow atual, pois a solicitação é gerar somente o APK para instalação direta.
-- Validação do certificado do APK contra o fingerprint original.
+- Validação do APK contra o fingerprint novo e exclusivo do Bittergiggle3 (53f5bff71cddaf9702a4f9a083287ddd8d2f42104ad7498d0ac2dc4f889e04f7).
 - A chave de upload da Google Play não é solicitada nem usada na compilação atual.
 - Verificação de V1/V2/V3 e presença do sidecar V4.
 - Limpeza dos arquivos temporários e dos pacotes-fonte copiados para o runner.
@@ -106,7 +106,7 @@ O código Android 1.4.6 atual foi mantido; não substituí o `MainActivity.java`
 - A execução #45 comprovou a ferramenta e o processo para a versão 1.4.4. Ela não comprova ainda que o código 1.4.6 compile; essa confirmação depende de executar o novo workflow.
 - A variante `debug` foi usada historicamente para preservar o tamanho do APK acima de 2.000.000 bytes. Ela é assinada com a chave original de atualização, mas a configuração padrão de uma variante Debug pode manter o manifesto depurável. Não alterei esse comportamento sem uma compilação e validação próprias.
 - A chave de upload só seria necessária se o projeto voltasse a gerar um AAB para o Play Console. O workflow atual não a exige.
-- A chave original de atualização do APK continua privada e precisa ser cadastrada nos dois segredos `ANDROID_KEYSTORE_BASE64` e `ANDROID_KEYSTORE_PASSWORD`; os arquivos privados não são adicionados ao repositório público.
+- A chave nova e exclusiva do Bittergiggle3 é privada e precisa ser cadastrada nos dois secrets `ANDROID_KEYSTORE_BASE64` e `ANDROID_KEYSTORE_PASSWORD`; o P12 e a senha não são adicionados ao repositório público. A primeira instalação com esse certificado exige remover a instalação antiga, pois a assinatura é diferente.
 
 ## 6. Diferenças do código 1.4.6 em relação ao último build comprovado
 
@@ -118,4 +118,4 @@ Isso significa que a infraestrutura de compilação já tem uma base comprovada,
 
 ## Conclusão
 
-O workflow do `Bittergiggle3` segue a combinação de JDK, Gradle, SDK, variante APK e verificações observadas nas compilações bem-sucedidas, mantendo as mudanças de código 1.4.6. A dependência do token do repositório privado antigo foi removida. Também retirei a geração do AAB e a chave de upload da Google Play, pois a compilação atual é somente para o APK. Agora restam apenas dois segredos indispensáveis: `ANDROID_KEYSTORE_BASE64` e `ANDROID_KEYSTORE_PASSWORD`, que contêm a chave original de atualização do APK. A confirmação final depende de cadastrar esses dois segredos e concluir a compilação 1.4.6.
+O workflow do `Bittergiggle3` segue a combinação de JDK, Gradle, SDK, variante APK e verificações observadas nas compilações bem-sucedidas, mantendo as mudanças de código 1.4.6. A dependência do token do repositório privado antigo foi removida. Também retirei a geração do AAB e a chave de upload da Google Play, pois a compilação atual é somente para o APK. O Bittergiggle3 agora usa um novo certificado exclusivo, com fingerprint `53f5bff71cddaf9702a4f9a083287ddd8d2f42104ad7498d0ac2dc4f889e04f7`. Restam apenas dois secrets indispensáveis: `ANDROID_KEYSTORE_BASE64` e `ANDROID_KEYSTORE_PASSWORD`. Como a nova assinatura é diferente da antiga, a instalação antiga precisa ser removida antes da primeira instalação do APK novo. A confirmação final depende de cadastrar os dois secrets e concluir a compilação 1.4.6.
