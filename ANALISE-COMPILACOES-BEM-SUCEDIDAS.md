@@ -94,7 +94,7 @@ O workflow de `Bittergiggle3` foi atualizado para seguir as partes comprovadas p
 - Android SDK 36 e Build Tools 36.0.0.
 - APK padrão usando `:app:assembleDebug`, o mesmo tipo de variante usado nas compilações completas bem-sucedidas.
 - A etapa histórica do AAB foi removida do workflow atual, pois a solicitação é gerar somente o APK para instalação direta.
-- Validação do APK contra o fingerprint novo e exclusivo do Bittergiggle3 (4d26b165218ab173cb7528dc952c78afa44f144a658fe55ed3c32cc8a9b84d87).
+- Validação do APK contra o fingerprint novo e exclusivo do Bittergiggle3 (cc1b9802d33f350af2944b151a1f2dfd7f82064fb872bb5d9d6a01b4d25e7a06).
 - A chave de upload da Google Play não é solicitada nem usada na compilação atual.
 - Verificação de V1/V2/V3 e presença do sidecar V4.
 - Limpeza dos arquivos temporários e dos pacotes-fonte copiados para o runner.
@@ -118,4 +118,4 @@ Isso significa que a infraestrutura de compilação já tem uma base comprovada,
 
 ## Conclusão
 
-O workflow do `Bittergiggle3` segue a combinação de JDK, Gradle, SDK, variante APK e verificações observadas nas compilações bem-sucedidas, mantendo as mudanças de código 1.4.6. A dependência do token do repositório privado antigo foi removida. Também retirei a geração do AAB e a chave de upload da Google Play, pois a compilação atual é somente para o APK. O Bittergiggle3 agora usa um novo certificado exclusivo, com fingerprint `4d26b165218ab173cb7528dc952c78afa44f144a658fe55ed3c32cc8a9b84d87`. Restam apenas dois secrets indispensáveis: `ANDROID_KEYSTORE_BASE64` e `ANDROID_KEYSTORE_PASSWORD`. Como a nova assinatura é diferente da antiga, a instalação antiga precisa ser removida antes da primeira instalação do APK novo. A confirmação final depende de cadastrar os dois secrets e concluir a compilação 1.4.6.
+O workflow do `Bittergiggle3` segue a combinação de JDK, Gradle, SDK, variante APK e verificações observadas nas compilações bem-sucedidas, mantendo as mudanças de código 1.4.6. A dependência do token do repositório privado antigo foi removida. Também retirei a geração do AAB e a chave de upload da Google Play, pois a compilação atual é somente para o APK. O Bittergiggle3 agora usa um novo certificado exclusivo, com fingerprint `cc1b9802d33f350af2944b151a1f2dfd7f82064fb872bb5d9d6a01b4d25e7a06`. Restam apenas dois secrets indispensáveis: `ANDROID_KEYSTORE_BASE64` e `ANDROID_KEYSTORE_PASSWORD`. Como a nova assinatura é diferente da antiga, a instalação antiga precisa ser removida antes da primeira instalação do APK novo. A confirmação final depende de cadastrar os dois secrets e concluir a compilação 1.4.6.
