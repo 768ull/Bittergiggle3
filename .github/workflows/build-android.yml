@@ -89,7 +89,7 @@ jobs:
           find app/src/main/res/raw -maxdepth 1 -type f -name 'bittergiggle_theme.*' -size +0c | grep -q .
           test -s app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
 
-      - name: Restore original APK update key from repository Actions secrets
+      - name: Restore new Bittergiggle3 APK signing key from repository Actions secrets
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -98,7 +98,7 @@ jobs:
           set -euo pipefail
           for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD; do
             if [[ -z "${!name:-}" ]]; then
-              echo "::error::Missing repository Actions secret: $name. This is the original Android APK update-signing key, not a Google Play API credential. See ACTIONS-SECRETS-SETUP.md."
+              echo "::error::Missing repository Actions secret: $name. This is the new Bittergiggle3 APK signing key, not a Google Play API credential. See ACTIONS-SECRETS-SETUP.md."
               exit 1
             fi
           done
@@ -112,13 +112,13 @@ jobs:
           echo "::add-mask::$ANDROID_KEYSTORE_PASSWORD"
           keytool -list -keystore "$key_dir/bittergiggle-release.p12" -storetype PKCS12 -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias bittergiggle-release >/dev/null
           apk_key_sha="$(keytool -exportcert -keystore "$key_dir/bittergiggle-release.p12" -storetype PKCS12 -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias bittergiggle-release | sha256sum | awk '{print $1}')"
-          expected_apk_key_sha="bbce40fd0aa0ca559a1dc5c59d7ba61c5fb933179d156c95ea00ba0aae050bcc"
+          expected_apk_key_sha="53f5bff71cddaf9702a4f9a083287ddd8d2f42104ad7498d0ac2dc4f889e04f7"
           [[ "$apk_key_sha" == "$expected_apk_key_sha" ]] || { echo "::error::APK update certificate mismatch; refusing to build."; exit 1; }
           {
             echo "ANDROID_KEYSTORE_FILE=$key_dir/bittergiggle-release.p12"
             echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
           } >> "$GITHUB_ENV"
-          echo "The original APK update-signing key and certificate were verified."
+          echo "The new Bittergiggle3 APK signing key and certificate were verified."
 
       - name: Install Gradle 9.8.2 (known-good with JDK 27)
         run: |
@@ -141,7 +141,7 @@ jobs:
           for scheme in "Verified using v1 scheme (JAR signing): true" "Verified using v2 scheme (APK Signature Scheme v2): true" "Verified using v3 scheme (APK Signature Scheme v3): true"; do
             grep -Fq "$scheme" "$RUNNER_TEMP/apk-signature.txt"
           done
-          grep -Fq "Signer #1 certificate SHA-256 digest: bbce40fd0aa0ca559a1dc5c59d7ba61c5fb933179d156c95ea00ba0aae050bcc" "$RUNNER_TEMP/apk-signature.txt"
+          grep -Fq "Signer #1 certificate SHA-256 digest: 53f5bff71cddaf9702a4f9a083287ddd8d2f42104ad7498d0ac2dc4f889e04f7" "$RUNNER_TEMP/apk-signature.txt"
           mkdir -p "$RUNNER_TEMP/bittergiggle-output"
           install -m 0644 "$apk" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk"
           install -m 0644 "$idsig" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk.idsig"
@@ -213,7 +213,7 @@ jobs:
 
           Código Android nativo com controle de velocidade do áudio (0,5× a 2×) e preferência salva no aparelho.
 
-          - APK assinado com o mesmo certificado de atualização da versão 1.4.4.
+          - APK assinado com o novo certificado exclusivo de Bittergiggle3. A primeira instalação exige remover a instalação assinada com a chave antiga.
           - Assinaturas APK V1/V2/V3 verificadas; sidecar V4 incluído.
           - Build validado antes da publicação.
           EOF
