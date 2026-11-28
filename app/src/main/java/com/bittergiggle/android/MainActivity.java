@@ -1385,7 +1385,7 @@ public final class MainActivity extends Activity {
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(16), dp(14), dp(16), dp(14));
+        panel.setPadding(dp(14), dp(10), dp(14), dp(10));
         panel.setClickable(true);
         panel.setFocusable(true);
         panel.setElevation(dp(16));
@@ -1408,7 +1408,7 @@ public final class MainActivity extends Activity {
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setIncludeFontPadding(false);
-        header.addView(title, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        header.addView(title, new LinearLayout.LayoutParams(0, dp(36), 1f));
 
         Button close = createMediaButton("×", "Fechar sem baixar");
         close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
@@ -1422,13 +1422,13 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams detailsParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        detailsParams.topMargin = dp(12);
+        detailsParams.topMargin = dp(9);
         panel.addView(details, detailsParams);
 
         FrameLayout previewFrame = new FrameLayout(this);
         previewFrame.setBackgroundColor(Color.rgb(20, 29, 23));
         previewFrame.setForegroundGravity(Gravity.CENTER);
-        details.addView(previewFrame, new LinearLayout.LayoutParams(dp(112), dp(96)));
+        details.addView(previewFrame, new LinearLayout.LayoutParams(dp(96), dp(76)));
 
         ImageView preview = new ImageView(this);
         preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -1493,7 +1493,7 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams hintParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        hintParams.topMargin = dp(14);
+        hintParams.topMargin = dp(9);
         panel.addView(hint, hintParams);
 
         Button save = new Button(this);
@@ -1504,8 +1504,8 @@ public final class MainActivity extends Activity {
         save.setAllCaps(false);
         save.setGravity(Gravity.CENTER);
         save.setIncludeFontPadding(false);
-        save.setMinHeight(dp(56));
-        save.setMinimumHeight(dp(56));
+        save.setMinHeight(dp(52));
+        save.setMinimumHeight(dp(52));
         save.setPadding(dp(12), dp(8), dp(12), dp(8));
         GradientDrawable saveBackground = new GradientDrawable();
         saveBackground.setColor(Color.rgb(43, 130, 75));
@@ -1513,9 +1513,9 @@ public final class MainActivity extends Activity {
         saveBackground.setStroke(Math.max(1, dp(1)), Color.rgb(115, 205, 145));
         save.setBackground(saveBackground);
         LinearLayout.LayoutParams saveParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(56)
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(52)
         );
-        saveParams.topMargin = dp(16);
+        saveParams.topMargin = dp(10);
         panel.addView(save, saveParams);
         save.setOnClickListener(view -> {
             String userAgent = creatorWebView != null
@@ -1526,12 +1526,12 @@ public final class MainActivity extends Activity {
 
         Button cancel = createMediaButton("CANCELAR", "Cancelar o download da imagem");
         cancel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        cancel.setMinHeight(dp(48));
-        cancel.setMinimumHeight(dp(48));
+        cancel.setMinHeight(dp(44));
+        cancel.setMinimumHeight(dp(44));
         LinearLayout.LayoutParams cancelParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(44)
         );
-        cancelParams.topMargin = dp(8);
+        cancelParams.topMargin = dp(6);
         panel.addView(cancel, cancelParams);
         cancel.setOnClickListener(view -> dismissCreatorImageDownloadDialog());
 
