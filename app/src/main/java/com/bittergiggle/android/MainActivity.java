@@ -18,6 +18,7 @@ import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -144,6 +145,7 @@ public final class MainActivity extends Activity {
     private Button playPauseButton;
     private Button reverseAudioButton;
     private Button linksButton;
+    private Button browserButton;
     private FrameLayout creatorLinksMenuOverlay;
     private FrameLayout creatorBrowserOverlay;
     private WebView creatorWebView;
@@ -344,6 +346,15 @@ public final class MainActivity extends Activity {
             else showCreatorLinksMenu();
         });
 
+        browserButton = createMediaButton("🌐", "Abrir Google Chrome completo");
+        FrameLayout.LayoutParams browserButtonParams = new FrameLayout.LayoutParams(
+                dp(40), dp(40), Gravity.TOP | Gravity.START
+        );
+        browserButtonParams.topMargin = dp(62);
+        browserButtonParams.setMarginStart(dp(10));
+        screen.addView(browserButton, browserButtonParams);
+        browserButton.setOnClickListener(view -> openGoogleChrome());
+
         screen.setContentDescription(getString(R.string.image_description));
         setContentView(screen);
 
@@ -358,6 +369,38 @@ public final class MainActivity extends Activity {
         preparePlayer();
         updateMusicToggleButton();
         updateReverseAudioButton();
+    }
+
+    private void openGoogleChrome() {
+        Intent chromeApp = new Intent(Intent.ACTION_MAIN);
+        chromeApp.addCategory(Intent.CATEGORY_APP_BROWSER);
+        chromeApp.setPackage("com.android.chrome");
+        try {
+            startActivity(chromeApp);
+            return;
+        } catch (ActivityNotFoundException ignored) {
+            // Try a normal page intent if this Chrome version has no browser launcher entry.
+        }
+
+        Uri startPage = Uri.parse("https://www.google.com/");
+        Intent chromePage = new Intent(Intent.ACTION_VIEW, startPage);
+        chromePage.setPackage("com.android.chrome");
+        try {
+            startActivity(chromePage);
+            return;
+        } catch (ActivityNotFoundException ignored) {
+            // Chrome is not installed; use the Android default browser as a fallback.
+        }
+
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, startPage));
+        } catch (ActivityNotFoundException ignored) {
+            Toast.makeText(
+                    this,
+                    "O Google Chrome não está instalado e nenhum navegador está disponível.",
+                    Toast.LENGTH_LONG
+            ).show();
+        }
     }
 
     private Button createExitButton() {
@@ -2620,6 +2663,10 @@ public final class MainActivity extends Activity {
             linksButton.setEnabled(false);
             linksButton.setClickable(false);
         }
+        if (browserButton != null) {
+            browserButton.setEnabled(false);
+            browserButton.setClickable(false);
+        }
 
         final float startingVolume = focusVolume;
         exitAnimator = ValueAnimator.ofFloat(0f, 1f);
@@ -2652,6 +2699,9 @@ public final class MainActivity extends Activity {
             }
             if (linksButton != null) {
                 linksButton.setAlpha(1f - progress);
+            }
+            if (browserButton != null) {
+                browserButton.setAlpha(1f - progress);
             }
             setPlayerVolume(startingVolume * (1f - progress));
         });
