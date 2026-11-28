@@ -1,5 +1,10 @@
 name: Build Bittergiggle Android 1.4.6
 
+# Serialize Android releases so one run cannot publish stale APK files over another.
+concurrency:
+  group: bittergiggle-android-1.4.6-${{ github.ref }}
+  cancel-in-progress: false
+
 on:
   workflow_dispatch:
     inputs:
@@ -87,7 +92,7 @@ jobs:
           (cd "$destination" && sha256sum "${files[@]}" > SHA256SUMS.txt && sha256sum --check SHA256SUMS.txt)
           echo "All five original packages were copied from the private source and their checksums verified."
 
-      - name: Set up JDK 17
+      - name: Set up Temurin JDK 27 (proven Android build toolchain)
         uses: actions/setup-java@v6
         with:
           distribution: temurin
