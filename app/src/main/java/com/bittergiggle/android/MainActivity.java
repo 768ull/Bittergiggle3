@@ -2165,6 +2165,47 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void deleteCreatorDownload(CreatorDownloadItem item) {
+        if (item == null) return;
+        if (item.isActive()) {
+            Toast.makeText(this, "Cancele o download antes de excluir o arquivo.",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+        int removedFromManager = 0;
+        if (manager != null) {
+            try {
+                removedFromManager = manager.remove(item.id);
+            } catch (Exception error) {
+                android.util.Log.w("Bittergiggle",
+                        "O registro do download já pode ter sido removido.", error);
+            }
+        }
+
+        String safeFilename = new File(item.filename).getName();
+        if (safeFilename.isEmpty() || !safeFilename.equals(item.filename)) {
+            Toast.makeText(this, "Nome de arquivo inválido; não foi possível excluir.",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+        File downloadsRoot = Environment.getExternalStoragePublicDirectory(
+                Environment.DIRECTORY_DOWNLOADS);
+        File targetFile = new File(new File(downloadsRoot, "BG Downloads"), safeFilename);
+        boolean fileGone = !targetFile.exists() || targetFile.delete();
+
+        if (removedFromManager > 0 || fileGone) {
+            creatorDownloads.remove(item.id);
+            updateCreatorDownloadStatuses();
+            Toast.makeText(this, "Arquivo excluído dos Downloads do Bittergiggle.",
+                    Toast.LENGTH_SHORT).show();
+        } else {
+            Toast.makeText(this, "Não foi possível excluir o arquivo. Tente novamente.",
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
     private boolean hasActiveCreatorDownloads() {
         for (CreatorDownloadItem item : creatorDownloads.values()) {
             if (item.isActive()) return true;
@@ -2415,11 +2456,27 @@ public final class MainActivity extends Activity {
                 actions.addView(share, shareParams);
                 share.setOnClickListener(view -> shareCreatorDownload(item));
                 row.addView(actions, actionsParams);
+                addCreatorDownloadDeleteButton(row, item);
+            } else if (!item.isActive()) {
+                addCreatorDownloadDeleteButton(row, item);
             }
             creatorDownloadPanelRows.addView(row, new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ));
         }
+    }
+
+    private void addCreatorDownloadDeleteButton(
+            LinearLayout row, CreatorDownloadItem item
+    ) {
+        Button delete = createMediaButton("EXCLUIR", "Excluir arquivo " + item.filename);
+        delete.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        LinearLayout.LayoutParams deleteParams = new LinearLayout.LayoutParams(
+                dp(112), dp(38));
+        deleteParams.topMargin = dp(6);
+        deleteParams.gravity = Gravity.END;
+        row.addView(delete, deleteParams);
+        delete.setOnClickListener(view -> deleteCreatorDownload(item));
     }
 
     private void dismissCreatorDownloadPanel() {

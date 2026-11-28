@@ -1,4 +1,4 @@
-# Bittergiggle for Android — 1.5.6
+# Bittergiggle for Android — 1.5.7
 
 Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e menu de links do criador.
 
@@ -7,9 +7,9 @@ Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e m
 - A imagem estática e a música são extraídas durante a compilação e ficam dentro do APK. O aplicativo não precisa baixá-las da internet para exibi-las ou reproduzi-las.
 - O botão de câmera salva somente a imagem estática original, sem as bordas pretas e sem os botões da interface, em `Pictures/Bittergiggle`.
 - O botão de download da tela principal salva a trilha sonora em `Downloads/Bittergiggle`, mantendo a extensão de áudio correta.
-- Downloads de arquivos nas páginas são salvos em `Downloads/BG Downloads`. O cancelamento interrompe o download ativo e remove o arquivo parcial pelo Gerenciador de Downloads do Android.
+- Downloads de arquivos nas páginas são salvos em `Downloads/BG Downloads`. O cancelamento interrompe o download ativo; `EXCLUIR` remove o arquivo parcial ou concluído e também tira o item do histórico interno do Bittergiggle.
 - Ao pressionar uma imagem por alguns instantes, abre uma tela própria do Bittergiggle com prévia e botões grandes `SALVAR IMAGEM` e `CANCELAR`; o salvamento não depende da janela padrão do Android.
-- O botão `⬇` na barra do navegador mostra o andamento dos downloads e permite consultar os arquivos iniciados na sessão; cada download ativo tem a opção `CANCELAR DOWNLOAD`.
+- O botão `⬇` na barra do navegador mostra o andamento dos downloads e permite consultar os arquivos iniciados na sessão; downloads ativos têm `CANCELAR DOWNLOAD` e os itens concluídos, cancelados ou com falha têm `EXCLUIR`.
 - Na lista de downloads, imagens abrem em tela cheia; vídeos abrem com controles de reprodução e áudios têm um player próprio com pausa e barra de avanço.
 - Cada arquivo concluído oferece `COMPARTILHAR`; documentos e outros formatos podem ser encaminhados a aplicativos compatíveis para abrir.
 - Não há botão separado para procurar mídia: o botão `⬇` continua sendo o único acesso à lista de downloads.
@@ -26,7 +26,7 @@ O aplicativo mantém `minSdk 23`. A versão AndroidX WebKit 1.15.0 foi escolhida
 
 ## Compilação
 
-A compilação está preparada no GitHub Actions em **Actions → Build Bittergiggle Android 1.5.6**. A execução é manual.
+A compilação está preparada no GitHub Actions em **Actions → Build Bittergiggle Android 1.5.7**. A execução é manual.
 
 O workflow gera somente o APK de instalação direta. Não gera AAB e não exige credenciais da Google Play. Antes da primeira execução, configure os secrets descritos em [ACTIONS-SECRETS-SETUP.md](ACTIONS-SECRETS-SETUP.md).
 
@@ -40,6 +40,6 @@ O arquivo P12 e a senha devem permanecer fora do repositório público e ser gua
 
 ## Versão
 
-Android 1.5.6 — package name `com.bittergiggle.android`, versionCode 22.
+Android 1.5.7 — package name `com.bittergiggle.android`, versionCode 23.
 
 O workflow valida o APK e suas assinaturas V1/V2/V3, gera o sidecar V4 `.idsig` e checksums, e pode publicar a Release após as validações.
