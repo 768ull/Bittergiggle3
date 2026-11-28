@@ -140,6 +140,7 @@ public final class MainActivity extends Activity {
     private Button speedButton;
     private Button photoButton;
     private Button downloadButton;
+    private Button playPauseButton;
     private Button linksButton;
     private FrameLayout creatorLinksMenuOverlay;
     private FrameLayout creatorBrowserOverlay;
@@ -207,6 +208,7 @@ public final class MainActivity extends Activity {
     private ValueAnimator exitAnimator;
     private boolean activityResumed;
     private boolean isClosing;
+    private boolean userPausedPlayback;
     private float focusVolume = 1f;
     private float playbackSpeed = 1.0f;
 
@@ -216,16 +218,17 @@ public final class MainActivity extends Activity {
         if (change == AudioManager.AUDIOFOCUS_GAIN) {
             focusVolume = 1f;
             setPlayerVolume(focusVolume);
-            if (player != null && activityResumed && !player.isPlaying()) {
-                player.start();
+            if (!userPausedPlayback && player != null && !player.isPlaying()) {
+                try {
+                    player.start();
+                } catch (IllegalStateException ignored) {
+                    // The player may be closing while audio focus is being restored.
+                }
             }
-        } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
-            focusVolume = 0.25f;
-            setPlayerVolume(focusVolume);
-        } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
-                || change == AudioManager.AUDIOFOCUS_LOSS) {
-            if (player != null && player.isPlaying()) player.pause();
+            updateMusicToggleButton();
         }
+        // Losing audio focus must not pause the soundtrack. The user controls it
+        // only with the app's visible ⏸️ / ▶️ button.
     };
 
     @Override
@@ -304,6 +307,15 @@ public final class MainActivity extends Activity {
         screen.addView(downloadButton, downloadButtonParams);
         downloadButton.setOnClickListener(view -> requestMediaAction(ACTION_DOWNLOAD_AUDIO));
 
+        playPauseButton = createMediaButton("⏸️", "Pausar música");
+        FrameLayout.LayoutParams playPauseButtonParams = new FrameLayout.LayoutParams(
+                dp(40), dp(40), Gravity.TOP | Gravity.END
+        );
+        playPauseButtonParams.topMargin = dp(218);
+        playPauseButtonParams.setMarginEnd(dp(10));
+        screen.addView(playPauseButton, playPauseButtonParams);
+        playPauseButton.setOnClickListener(view -> toggleBackgroundMusic());
+
         linksButton = createMediaButton("🔗", "Abrir links do criador Fuchsia The Jellyfish");
         FrameLayout.LayoutParams linksButtonParams = new FrameLayout.LayoutParams(
                 dp(40), dp(40), Gravity.TOP | Gravity.START
@@ -330,6 +342,7 @@ public final class MainActivity extends Activity {
 
         audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         preparePlayer();
+        updateMusicToggleButton();
     }
 
     private Button createExitButton() {
@@ -609,6 +622,32 @@ public final class MainActivity extends Activity {
                 "Velocidade atual do áudio: " + PLAYBACK_SPEED_LABELS[index]
                         + ". Abrir o menu para alterar."
         );
+    }
+
+    private void updateMusicToggleButton() {
+        if (playPauseButton == null) return;
+        boolean playing = player != null && player.isPlaying() && !userPausedPlayback;
+        playPauseButton.setText(playing ? "⏸️" : "▶️");
+        playPauseButton.setContentDescription(
+                playing ? "Pausar música" : "Retomar música"
+        );
+    }
+
+    private void toggleBackgroundMusic() {
+        if (isClosing || player == null) return;
+
+        if (userPausedPlayback || !player.isPlaying()) {
+            userPausedPlayback = false;
+            startPlayback();
+        } else {
+            userPausedPlayback = true;
+            try {
+                if (player.isPlaying()) player.pause();
+            } catch (IllegalStateException ignored) {
+                // The player may already be stopping.
+            }
+            updateMusicToggleButton();
+        }
     }
 
     private boolean applyPlaybackSpeed(float speed) {
@@ -1873,11 +1912,6 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void pauseMainSoundtrackForMediaViewer() {
-        if (player != null && player.isPlaying()) player.pause();
-        abandonAudioFocus();
-    }
-
     private void addMediaViewerCloseButton(FrameLayout overlay) {
         Button close = createMediaButton("×", "Fechar arquivo e voltar aos downloads");
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
@@ -1890,7 +1924,6 @@ public final class MainActivity extends Activity {
 
     private void showCreatorDownloadImage(Uri uri, String filename) {
         dismissCreatorMediaViewer(false);
-        pauseMainSoundtrackForMediaViewer();
         FrameLayout overlay = new FrameLayout(this);
         overlay.setBackgroundColor(Color.BLACK);
         overlay.setFocusable(true);
@@ -1911,7 +1944,6 @@ public final class MainActivity extends Activity {
 
     private void showCreatorDownloadVideo(Uri uri, String filename) {
         dismissCreatorMediaViewer(false);
-        pauseMainSoundtrackForMediaViewer();
         FrameLayout overlay = new FrameLayout(this);
         overlay.setBackgroundColor(Color.BLACK);
         overlay.setFocusable(true);
@@ -1941,7 +1973,6 @@ public final class MainActivity extends Activity {
 
     private void showCreatorDownloadAudio(Uri uri, String filename) {
         dismissCreatorMediaViewer(false);
-        pauseMainSoundtrackForMediaViewer();
         FrameLayout overlay = new FrameLayout(this);
         overlay.setBackgroundColor(Color.rgb(5, 8, 6));
         overlay.setFocusable(true);
@@ -2512,6 +2543,10 @@ public final class MainActivity extends Activity {
             downloadButton.setEnabled(false);
             downloadButton.setClickable(false);
         }
+        if (playPauseButton != null) {
+            playPauseButton.setEnabled(false);
+            playPauseButton.setClickable(false);
+        }
         if (linksButton != null) {
             linksButton.setEnabled(false);
             linksButton.setClickable(false);
@@ -2539,6 +2574,9 @@ public final class MainActivity extends Activity {
             }
             if (downloadButton != null) {
                 downloadButton.setAlpha(1f - progress);
+            }
+            if (playPauseButton != null) {
+                playPauseButton.setAlpha(1f - progress);
             }
             if (linksButton != null) {
                 linksButton.setAlpha(1f - progress);
@@ -2688,8 +2726,8 @@ public final class MainActivity extends Activity {
                 resumeDownloadedMediaAfterPause = true;
             }
         } catch (IllegalStateException ignored) { }
-        if (player != null && player.isPlaying()) player.pause();
-        abandonAudioFocus();
+        // Keep the bundled soundtrack running while pages or other app resources open.
+        // Only the visible ⏸️ / ▶️ control is allowed to pause the soundtrack.
         super.onPause();
     }
 
@@ -2745,9 +2783,20 @@ public final class MainActivity extends Activity {
     }
 
     private void startPlayback() {
-        if (!isClosing && player != null && requestAudioFocus() && !player.isPlaying()) {
-            player.start();
+        if (isClosing || userPausedPlayback || player == null) {
+            updateMusicToggleButton();
+            return;
         }
+
+        // Request focus for normal playback integration, but never let a focus
+        // change from a WebView or another app interrupt this soundtrack.
+        if (audioManager != null) requestAudioFocus();
+        try {
+            if (!player.isPlaying()) player.start();
+        } catch (IllegalStateException exception) {
+            android.util.Log.e("Bittergiggle", "Não foi possível iniciar a trilha sonora.", exception);
+        }
+        updateMusicToggleButton();
     }
 
     @Override

@@ -1,15 +1,15 @@
-name: Build Bittergiggle Android 1.5.7
+name: Build Bittergiggle Android 1.5.8
 
 # Serialize Android releases so one run cannot publish stale APK files over another.
 concurrency:
-  group: bittergiggle-android-1.5.7-${{ github.ref }}
+  group: bittergiggle-android-1.5.8-${{ github.ref }}
   cancel-in-progress: false
 
 on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Publish the validated 1.5.7 APK as a GitHub Release"
+        description: "Publish the validated 1.5.8 APK as a GitHub Release"
         required: true
         type: boolean
         default: true
@@ -171,7 +171,7 @@ jobs:
           test -s "$apk" && test -s "$idsig"
           test "$(stat -c '%s' "$apk")" -ge 2000000
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.bittergiggle.android' versionCode='23' versionName='1.5.7'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android' versionCode='24' versionName='1.5.8'" "$RUNNER_TEMP/badging.txt"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_background" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_theme" "$RUNNER_TEMP/resources.txt"
@@ -217,6 +217,15 @@ jobs:
           ! grep -Fq 'WebView.HitTestResult.SRC_VIDEO_ANCHOR_TYPE' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'startCreatorLongPressDownload' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'isKnownCreatorDownloadLink' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'playPauseButton = createMediaButton("⏸️", "Pausar música");' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'private boolean userPausedPlayback;' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'private void toggleBackgroundMusic()' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'userPausedPlayback = true;' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'userPausedPlayback = false;' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'playPauseButton.setText(playing ? "⏸️" : "▶️");' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'if (isClosing || userPausedPlayback || player == null)' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          ! grep -Fq 'pauseMainSoundtrackForMediaViewer' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          ! grep -Fq 'if (player != null && player.isPlaying()) player.pause();' app/src/main/java/com/bittergiggle/android/MainActivity.java
           ! grep -Fq 'pageMediaButton' app/src/main/java/com/bittergiggle/android/MainActivity.java
           ! grep -Fq '♫ ÁUDIO E VÍDEO DA PÁGINA' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'FileProvider.getUriForFile' app/src/main/java/com/bittergiggle/android/MainActivity.java
@@ -236,7 +245,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: Bittergiggle-Android-1.5.7
+          name: Bittergiggle-Android-1.5.8
           path: |
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android.apk
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android.apk.idsig
@@ -303,18 +312,20 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Publish Release v1.5.7
+      - name: Publish Release v1.5.8
         if: ${{ inputs.publish_release }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="v1.5.7"
+          tag="v1.5.8"
           files=("$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk.idsig")
           notes="$RUNNER_TEMP/release-notes.md"
           cat > "$notes" <<'EOF'
-          ## Bittergiggle for the Android — 1.5.7
+          ## Bittergiggle for the Android — 1.5.8
 
+          - A trilha sonora continua tocando ao navegar pelas páginas e abrir recursos da Web, sem pausa automática por perda de foco ou abertura do visualizador de arquivos.
+          - Novo botão ⏸️/▶️ para pausar e retomar a música manualmente; o estado da pausa não é salvo e a música volta a tocar quando o aplicativo é aberto novamente.
           - Removido o botão extra de música/busca de mídia: toda a área de arquivos continua no botão ⬇ Downloads.
           - Segurar um vídeo com endereço direto inicia o download para Downloads/BG Downloads.
           - Segurar links diretos de jogos e arquivos conhecidos também inicia o download pelo mesmo gerenciador.
@@ -336,9 +347,9 @@ jobs:
           EOF
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.7" --notes-file "$notes"
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.8" --notes-file "$notes"
           else
-            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.7" --notes-file "$notes"
+            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.8" --notes-file "$notes"
           fi
 
       - name: Remove temporary private source and signing files

@@ -1,4 +1,4 @@
-# Bittergiggle for Android — 1.5.7
+# Bittergiggle for Android — 1.5.8
 
 Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e menu de links do criador.
 
@@ -18,6 +18,8 @@ Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e m
 - Transmissões protegidas, HLS/DASH e URLs temporárias `blob:` não são baixadas como arquivos diretos.
 - O botão de links abre um menu com as páginas e perfis oficiais de Fuchsia The Jellyfish.
 - As páginas abrem dentro do aplicativo com Android WebView e AndroidX WebKit 1.15.0. Arquivos iniciados por links de download HTTPS são enviados ao Gerenciador de Downloads do Android.
+- A trilha sonora continua tocando ao navegar pelos recursos da Web e ao abrir arquivos no visualizador interno; a perda de foco não causa pausa automática.
+- O botão `⏸️` pausa manualmente e muda para `▶️`; ao retomar, volta para `⏸️`. A pausa manual fica apenas na memória da sessão, não entra no salvamento automático, e a música inicia novamente ao abrir o aplicativo.
 - Controle de velocidade do áudio entre 0,5× e 2×, com a preferência salva no aparelho.
 
 ## Compatibilidade
@@ -26,7 +28,7 @@ O aplicativo mantém `minSdk 23`. A versão AndroidX WebKit 1.15.0 foi escolhida
 
 ## Compilação
 
-A compilação está preparada no GitHub Actions em **Actions → Build Bittergiggle Android 1.5.7**. A execução é manual.
+A compilação está preparada no GitHub Actions em **Actions → Build Bittergiggle Android 1.5.8**. A execução é manual.
 
 O workflow gera somente o APK de instalação direta. Não gera AAB e não exige credenciais da Google Play. Antes da primeira execução, configure os secrets descritos em [ACTIONS-SECRETS-SETUP.md](ACTIONS-SECRETS-SETUP.md).
 
@@ -40,6 +42,6 @@ O arquivo P12 e a senha devem permanecer fora do repositório público e ser gua
 
 ## Versão
 
-Android 1.5.7 — package name `com.bittergiggle.android`, versionCode 23.
+Android 1.5.8 — package name `com.bittergiggle.android`, versionCode 24.
 
 O workflow valida o APK e suas assinaturas V1/V2/V3, gera o sidecar V4 `.idsig` e checksums, e pode publicar a Release após as validações.
