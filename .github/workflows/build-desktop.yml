@@ -92,7 +92,6 @@ jobs:
             "--collect-all", "PySide6.QtMultimedia",
             "--collect-all", "PySide6.QtMultimediaWidgets",
             "--collect-all", "shiboken6",
-            "--collect-all", "soundfile",
             "--hidden-import", "PySide6.QtWebEngineCore",
             "--hidden-import", "PySide6.QtWebEngineWidgets",
             "--hidden-import", "PySide6.QtMultimedia",
@@ -161,7 +160,6 @@ jobs:
             --collect-all PySide6.QtMultimedia \
             --collect-all PySide6.QtMultimediaWidgets \
             --collect-all shiboken6 \
-            --collect-all soundfile \
             --hidden-import PySide6.QtWebEngineCore \
             --hidden-import PySide6.QtWebEngineWidgets \
             --hidden-import PySide6.QtMultimedia \

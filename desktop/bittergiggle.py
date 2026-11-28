@@ -95,7 +95,6 @@ def display_platform_title() -> str:
 
 
 def self_test() -> None:
-    import soundfile as sf
     from PySide6.QtGui import QImage
 
     artwork = resource_path("Bittergiggle.png")
@@ -109,9 +108,9 @@ def self_test() -> None:
     if image.isNull() or (image.width(), image.height()) != ARTWORK_SIZE:
         raise SystemExit(f"FAIL: arte original deve medir 960x544, encontrado {image.width()}x{image.height()}")
     for audio in (original, reversed_audio):
-        info = sf.info(str(audio))
-        if info.frames <= 0 or info.samplerate <= 0 or info.channels <= 0:
-            raise SystemExit(f"FAIL: áudio inválido: {audio}")
+        with audio.open("rb") as stream:
+            if stream.read(4) != b"OggS":
+                raise SystemExit(f"FAIL: o arquivo não é um fluxo OGG válido: {audio}")
     print("PASS: arte 960x544, ícone e trilhas OGG original/invertida validados.")
 
 

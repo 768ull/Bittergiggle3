@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Extract the byte-for-byte original Vita media and derive the reverse track."""
+"""Extract original Vita media and generate a real time-reversed OGG using FFmpeg."""
 from __future__ import annotations
 
 import hashlib
 import io
 import json
+import subprocess
 import zipfile
 from pathlib import Path
 
-import numpy as np
-import soundfile as sf
+import imageio_ffmpeg
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,30 +26,71 @@ def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def run_ffmpeg(ffmpeg: str, args: list[str], label: str) -> None:
+    command = [ffmpeg, "-hide_banner", "-loglevel", "error", *args]
+    try:
+        result = subprocess.run(
+            command,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=300,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise SystemExit(f"FFmpeg timed out while {label}.") from exc
+    except OSError as exc:
+        raise SystemExit(f"Could not start FFmpeg while {label}: {exc}") from exc
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "no FFmpeg diagnostic").strip()
+        raise SystemExit(f"FFmpeg failed while {label} (exit {result.returncode}): {detail[-5000:]}")
+
+
 def main() -> None:
+    print("Desktop asset preparation: starting.", flush=True)
     if not SOURCE.is_file():
         raise SystemExit(f"Missing original PS Vita VPK: {SOURCE}")
 
-    extracted: dict[str, bytes] = {}
-    with zipfile.ZipFile(SOURCE) as archive:
-        names = set(archive.namelist())
-        for entry, expected in ENTRIES.items():
-            if entry not in names:
-                raise SystemExit(f"VPK is missing required original entry: {entry}")
-            data = archive.read(entry)
-            actual = digest(data)
-            if actual != expected:
-                raise SystemExit(f"Hash mismatch for {entry}: expected {expected}, got {actual}")
-            extracted[entry] = data
-            print(f"Verified {entry}: {len(data):,} bytes, SHA-256 {actual}")
+    try:
+        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception as exc:
+        raise SystemExit(f"Could not locate the platform FFmpeg executable: {exc}") from exc
+    if not Path(ffmpeg).is_file():
+        raise SystemExit(f"FFmpeg executable was not found: {ffmpeg}")
+    print(f"Using FFmpeg executable: {ffmpeg}", flush=True)
 
-    artwork = Image.open(io.BytesIO(extracted["resources/bittergiggle.png"]))
-    artwork.load()
-    if artwork.size != (960, 544):
-        raise SystemExit(f"Original artwork must be 960x544, got {artwork.size}")
-    icon = Image.open(io.BytesIO(extracted["sce_sys/icon0.png"])).convert("RGBA")
-    if icon.size != (128, 128):
-        raise SystemExit(f"Original PS Vita icon must be 128x128, got {icon.size}")
+    extracted: dict[str, bytes] = {}
+    try:
+        with zipfile.ZipFile(SOURCE) as archive:
+            bad_entry = archive.testzip()
+            if bad_entry:
+                raise SystemExit(f"VPK archive CRC check failed at: {bad_entry}")
+            names = set(archive.namelist())
+            for entry, expected in ENTRIES.items():
+                if entry not in names:
+                    raise SystemExit(f"VPK is missing required original entry: {entry}")
+                data = archive.read(entry)
+                actual = digest(data)
+                if actual != expected:
+                    raise SystemExit(f"Hash mismatch for {entry}: expected {expected}, got {actual}")
+                extracted[entry] = data
+                print(f"Verified {entry}: {len(data):,} bytes, SHA-256 {actual}", flush=True)
+    except zipfile.BadZipFile as exc:
+        raise SystemExit(f"The original VPK is not a readable ZIP-compatible archive: {exc}") from exc
+
+    print("Validating original image and icon.", flush=True)
+    try:
+        artwork = Image.open(io.BytesIO(extracted["resources/bittergiggle.png"]))
+        artwork.load()
+        if artwork.size != (960, 544):
+            raise SystemExit(f"Original artwork must be 960x544, got {artwork.size}")
+        icon = Image.open(io.BytesIO(extracted["sce_sys/icon0.png"])).convert("RGBA")
+        if icon.size != (128, 128):
+            raise SystemExit(f"Original PS Vita icon must be 128x128, got {icon.size}")
+    except Exception as exc:
+        raise SystemExit(f"Could not validate original Vita artwork/icon: {exc}") from exc
 
     ASSETS.mkdir(parents=True, exist_ok=True)
     artwork_path = ASSETS / "Bittergiggle.png"
@@ -64,16 +105,33 @@ def main() -> None:
         ASSETS / "Bittergiggle.ico", format="ICO",
         sizes=[(size, size) for size in (16, 24, 32, 48, 64, 128, 256)],
     )
+    print("Original artwork, original OGG and icon saved.", flush=True)
 
-    # Reverse complete decoded audio frames, not the compressed OGG bytes.
-    samples, sample_rate = sf.read(str(original_path), dtype="float32", always_2d=True)
-    if samples.size == 0 or sample_rate <= 0:
-        raise SystemExit("The original OGG soundtrack could not be decoded")
-    reversed_samples = np.ascontiguousarray(samples[::-1, :])
-    sf.write(str(reverse_path), reversed_samples, sample_rate, format="OGG", subtype="VORBIS")
-    reverse_info = sf.info(str(reverse_path))
-    if reverse_info.frames <= 0 or reverse_info.samplerate != sample_rate:
-        raise SystemExit("The inverted OGG soundtrack failed its validation")
+    if original_path.read_bytes()[:4] != b"OggS":
+        raise SystemExit("The original soundtrack is not a valid OGG container.")
+    print("Generating the reversed soundtrack with FFmpeg.", flush=True)
+    run_ffmpeg(
+        ffmpeg,
+        [
+            "-y", "-i", str(original_path),
+            "-map", "0:a:0", "-vn",
+            "-af", "areverse",
+            "-c:a", "libvorbis", "-q:a", "5",
+            str(reverse_path),
+        ],
+        "reversing the original soundtrack",
+    )
+    if not reverse_path.is_file() or reverse_path.stat().st_size < 64:
+        raise SystemExit("FFmpeg did not produce a complete reversed OGG file.")
+    if reverse_path.read_bytes()[:4] != b"OggS":
+        raise SystemExit("The reversed soundtrack does not have a valid OGG container header.")
+
+    print("Decoding the reversed OGG for validation.", flush=True)
+    run_ffmpeg(
+        ffmpeg,
+        ["-i", str(reverse_path), "-f", "null", "-"],
+        "validating the reversed OGG soundtrack",
+    )
 
     manifest = {
         "version": "2.0.0",
@@ -88,9 +146,8 @@ def main() -> None:
         },
         "soundtrack_reversed": {
             "file": "Bittergiggle-Reversed.ogg", "derived_from": "Bittergiggle.ogg",
-            "method": "decoded audio frames reversed in time; re-encoded as OGG/Vorbis",
-            "sample_rate": int(sample_rate), "channels": int(reverse_info.channels),
-            "frames": int(reverse_info.frames), "sha256": digest(reverse_path.read_bytes()),
+            "method": "FFmpeg decoded audio frames reversed in time; re-encoded as OGG/Vorbis",
+            "sha256": digest(reverse_path.read_bytes()),
         },
         "icon": {
             "source": "sce_sys/icon0.png", "source_dimensions": "128x128",
@@ -98,8 +155,14 @@ def main() -> None:
             "desktop_dimensions": "512x512", "full_frame_no_crop": True,
         },
     }
-    (ASSETS / "asset-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    print("Desktop assets prepared. Original artwork and soundtrack are byte-for-byte copies; reverse soundtrack created by reversing decoded audio frames.")
+    (ASSETS / "asset-manifest.json").write_text(
+        json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+    )
+    print(
+        "PASS: desktop assets prepared; original art/audio preserved byte-for-byte "
+        "and reversed OGG generated and decoded successfully.",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":
