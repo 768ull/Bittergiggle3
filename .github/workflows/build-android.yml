@@ -148,7 +148,10 @@ jobs:
           gradle --no-daemon :app:dependencies --configuration debugRuntimeClasspath > "$RUNNER_TEMP/android-dependencies.txt"
           grep -Fq "androidx.webkit:webkit:1.15.0" "$RUNNER_TEMP/android-dependencies.txt"
           grep -Fq 'setOnLongClickListener' app/src/main/java/com/bittergiggle/android/MainActivity.java
-          grep -Fq 'BG Downloads/' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'new File(new File(downloadsRoot, "BG Downloads"), filename)' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'request.setDestinationUri(Uri.fromFile(targetFile));' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'filename.trim().startsWith(".")' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'imagem-' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'creatorWebDownloadsButton = createCreatorDownloadsControl();' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'creatorWebDownloadsProgress.setText(' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'creatorWebDownloadsIcon.setText("↓")' app/src/main/java/com/bittergiggle/android/MainActivity.java
