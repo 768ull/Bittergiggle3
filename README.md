@@ -1,4 +1,4 @@
-# Bittergiggle for Android — 1.4.8
+# Bittergiggle for Android — 1.4.9
 
 Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e menu de links do criador.
 
@@ -6,9 +6,11 @@ Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e m
 
 - A imagem estática e a música são extraídas durante a compilação e ficam dentro do APK. O aplicativo não precisa baixá-las da internet para exibi-las ou reproduzi-las.
 - O botão de câmera salva somente a imagem estática original, sem as bordas pretas e sem os botões da interface, em `Pictures/Bittergiggle`.
-- O botão de download salva a trilha sonora em `Downloads/Bittergiggle`, mantendo a extensão de áudio correta.
+- O botão de download da tela principal salva a trilha sonora em `Downloads/Bittergiggle`, mantendo a extensão de áudio correta.
+- Downloads de arquivos nas páginas e imagens pressionadas por alguns instantes são salvos em `Downloads/BG Downloads`.
+- O botão `⬇` na barra do navegador mostra o andamento dos downloads e permite consultar os arquivos iniciados na sessão.
 - O botão de links abre um menu com as páginas e perfis oficiais de Fuchsia The Jellyfish.
-- As páginas abrem dentro do aplicativo com Android WebView e AndroidX WebKit 1.15.0. Downloads de arquivos via HTTPS são enviados ao Gerenciador de Downloads do Android.
+- As páginas abrem dentro do aplicativo com Android WebView e AndroidX WebKit 1.15.0. Arquivos iniciados por links de download HTTPS são enviados ao Gerenciador de Downloads do Android.
 - Controle de velocidade do áudio entre 0,5× e 2×, com a preferência salva no aparelho.
 
 ## Compatibilidade
@@ -17,7 +19,7 @@ O aplicativo mantém `minSdk 23`. A versão AndroidX WebKit 1.15.0 foi escolhida
 
 ## Compilação
 
-A compilação está preparada no GitHub Actions em **Actions → Build Bittergiggle Android 1.4.8**. A execução é manual.
+A compilação está preparada no GitHub Actions em **Actions → Build Bittergiggle Android 1.4.9**. A execução é manual.
 
 O workflow gera somente o APK de instalação direta. Não gera AAB e não exige credenciais da Google Play. Antes da primeira execução, configure os secrets descritos em [ACTIONS-SECRETS-SETUP.md](ACTIONS-SECRETS-SETUP.md).
 
@@ -31,6 +33,6 @@ O arquivo P12 e a senha devem permanecer fora do repositório público e ser gua
 
 ## Versão
 
-Android 1.4.8 — package name `com.bittergiggle.android`, versionCode 14.
+Android 1.4.9 — package name `com.bittergiggle.android`, versionCode 15.
 
 O workflow valida o APK e suas assinaturas V1/V2/V3, gera o sidecar V4 `.idsig` e checksums, e pode publicar a Release após as validações.
