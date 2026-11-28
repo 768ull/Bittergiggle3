@@ -137,7 +137,9 @@ public final class MainActivity extends Activity {
     private WebView creatorWebView;
     private ProgressBar creatorWebProgress;
     private TextView creatorWebTitle;
-    private Button creatorWebDownloadsButton;
+    private FrameLayout creatorWebDownloadsButton;
+    private TextView creatorWebDownloadsIcon;
+    private TextView creatorWebDownloadsProgress;
     private FrameLayout creatorDownloadPanelOverlay;
     private LinearLayout creatorDownloadPanelRows;
     private final Map<Long, CreatorDownloadItem> creatorDownloads = new LinkedHashMap<>();
@@ -945,6 +947,52 @@ public final class MainActivity extends Activity {
         showCreatorWebView(link[0], link[2]);
     }
 
+    private FrameLayout createCreatorDownloadsControl() {
+        FrameLayout control = new FrameLayout(this);
+
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(Color.argb(145, 0, 0, 0));
+        background.setCornerRadius(dp(3));
+        background.setStroke(Math.max(1, dp(1)), Color.argb(150, 235, 235, 235));
+        control.setBackground(background);
+        control.setClickable(true);
+        control.setFocusable(true);
+        control.setSoundEffectsEnabled(false);
+        control.setElevation(0f);
+        control.setContentDescription("Ver downloads e andamento");
+
+        // The arrow/check and progress label use separate fixed areas so
+        // the percentage can never collide with the lower edge of the button.
+        creatorWebDownloadsIcon = new TextView(this);
+        creatorWebDownloadsIcon.setText("↓");
+        creatorWebDownloadsIcon.setTextColor(Color.WHITE);
+        creatorWebDownloadsIcon.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        creatorWebDownloadsIcon.setTypeface(Typeface.DEFAULT_BOLD);
+        creatorWebDownloadsIcon.setGravity(Gravity.CENTER);
+        creatorWebDownloadsIcon.setIncludeFontPadding(false);
+        FrameLayout.LayoutParams iconParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, dp(26),
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL
+        );
+        iconParams.topMargin = dp(1);
+        control.addView(creatorWebDownloadsIcon, iconParams);
+
+        creatorWebDownloadsProgress = new TextView(this);
+        creatorWebDownloadsProgress.setText("");
+        creatorWebDownloadsProgress.setTextColor(Color.WHITE);
+        creatorWebDownloadsProgress.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
+        creatorWebDownloadsProgress.setTypeface(Typeface.DEFAULT_BOLD);
+        creatorWebDownloadsProgress.setGravity(Gravity.CENTER);
+        creatorWebDownloadsProgress.setIncludeFontPadding(false);
+        creatorWebDownloadsProgress.setSingleLine(true);
+        FrameLayout.LayoutParams progressParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, dp(13), Gravity.BOTTOM
+        );
+        progressParams.bottomMargin = dp(2);
+        control.addView(creatorWebDownloadsProgress, progressParams);
+        return control;
+    }
+
     private void showCreatorWebView(String pageTitle, String url) {
         if (rootLayout == null || isClosing) return;
         closeCreatorBrowser();
@@ -964,7 +1012,7 @@ public final class MainActivity extends Activity {
         toolbar.setBackgroundColor(Color.rgb(18, 25, 20));
 
         Button backButton = createMediaButton("‹", "Voltar à página anterior");
-        toolbar.addView(backButton, new LinearLayout.LayoutParams(dp(42), dp(44)));
+        toolbar.addView(backButton, new LinearLayout.LayoutParams(dp(44), dp(44)));
         backButton.setOnClickListener(view -> {
             if (creatorWebView != null && creatorWebView.canGoBack()) creatorWebView.goBack();
             else closeCreatorBrowser();
@@ -997,17 +1045,17 @@ public final class MainActivity extends Activity {
         titleStack.addView(address, addressParams);
         toolbar.addView(titleStack, new LinearLayout.LayoutParams(0, dp(52), 1f));
 
-        creatorWebDownloadsButton = createMediaButton("⬇", "Ver downloads e andamento");
-        toolbar.addView(creatorWebDownloadsButton, new LinearLayout.LayoutParams(dp(46), dp(44)));
+        creatorWebDownloadsButton = createCreatorDownloadsControl();
+        toolbar.addView(creatorWebDownloadsButton, new LinearLayout.LayoutParams(dp(44), dp(44)));
         creatorWebDownloadsButton.setOnClickListener(view -> showCreatorDownloadPanel());
 
         Button reloadButton = createMediaButton("↻", "Recarregar página");
-        toolbar.addView(reloadButton, new LinearLayout.LayoutParams(dp(40), dp(44)));
+        toolbar.addView(reloadButton, new LinearLayout.LayoutParams(dp(44), dp(44)));
         reloadButton.setOnClickListener(view -> {
             if (creatorWebView != null) creatorWebView.reload();
         });
         Button closeButton = createMediaButton("×", "Fechar navegador");
-        toolbar.addView(closeButton, new LinearLayout.LayoutParams(dp(40), dp(44)));
+        toolbar.addView(closeButton, new LinearLayout.LayoutParams(dp(44), dp(44)));
         closeButton.setOnClickListener(view -> closeCreatorBrowser());
         page.addView(toolbar, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(54)
@@ -1162,6 +1210,8 @@ public final class MainActivity extends Activity {
         creatorWebProgress = null;
         creatorWebTitle = null;
         creatorWebDownloadsButton = null;
+        creatorWebDownloadsIcon = null;
+        creatorWebDownloadsProgress = null;
         if (creatorBrowserOverlay != null) {
             if (rootLayout != null && creatorBrowserOverlay.getParent() == rootLayout) {
                 rootLayout.removeView(creatorBrowserOverlay);
@@ -1330,7 +1380,9 @@ public final class MainActivity extends Activity {
             }
         }
 
-        if (creatorWebDownloadsButton != null) {
+        if (creatorWebDownloadsButton != null
+                && creatorWebDownloadsIcon != null
+                && creatorWebDownloadsProgress != null) {
             CreatorDownloadItem activeItem = null;
             int activeCount = 0;
             for (CreatorDownloadItem item : creatorDownloads.values()) {
@@ -1339,21 +1391,36 @@ public final class MainActivity extends Activity {
                     if (activeItem == null) activeItem = item;
                 }
             }
+
+            String description;
             if (activeCount > 1) {
-                creatorWebDownloadsButton.setText("⬇ " + activeCount);
-            } else if (activeItem != null && activeItem.status == DownloadManager.STATUS_RUNNING
-                    && activeItem.progress > 0) {
-                creatorWebDownloadsButton.setText("⬇ " + activeItem.progress + "%");
+                creatorWebDownloadsIcon.setText("↓");
+                creatorWebDownloadsProgress.setText(String.valueOf(activeCount));
+                description = "Downloads em andamento: " + activeCount
+                        + ". Toque para ver o progresso.";
+            } else if (activeItem != null) {
+                if (activeItem.status == DownloadManager.STATUS_PAUSED) {
+                    creatorWebDownloadsIcon.setText("Ⅱ");
+                    creatorWebDownloadsProgress.setText("PAUSA");
+                } else {
+                    creatorWebDownloadsIcon.setText("↓");
+                    creatorWebDownloadsProgress.setText(
+                            activeItem.status == DownloadManager.STATUS_RUNNING
+                                    && activeItem.progress > 0
+                                    ? activeItem.progress + "%" : "…"
+                    );
+                }
+                description = "Download em andamento. Toque para ver o progresso.";
             } else if (hasSuccessfulLatestCreatorDownload()) {
-                creatorWebDownloadsButton.setText("⬇✓");
+                creatorWebDownloadsIcon.setText("✓");
+                creatorWebDownloadsProgress.setText("OK");
+                description = "Download concluído. Toque para ver os downloads recentes.";
             } else {
-                creatorWebDownloadsButton.setText("⬇");
+                creatorWebDownloadsIcon.setText("↓");
+                creatorWebDownloadsProgress.setText("");
+                description = "Ver downloads recentes";
             }
-            creatorWebDownloadsButton.setContentDescription(
-                    activeCount > 0
-                            ? "Downloads em andamento: " + activeCount + ". Toque para ver o progresso."
-                            : "Ver downloads recentes"
-            );
+            creatorWebDownloadsButton.setContentDescription(description);
         }
         rebuildCreatorDownloadPanelRows();
     }
