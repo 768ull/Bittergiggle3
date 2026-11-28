@@ -182,7 +182,8 @@ jobs:
       - name: Build APK (known-good Debug package) and Play AAB
         run: |
           set -euo pipefail
-          gradle --no-daemon --stacktrace clean :app:assembleDebug :app:bundlePlay
+          gradle --no-daemon --stacktrace clean :app:assembleDebug
+          gradle --no-daemon --stacktrace :app:bundlePlay
           apk="app/build/outputs/apk/debug/app-debug.apk"
           idsig="$apk.idsig"
           aab="app/build/outputs/bundle/play/app-play.aab"
