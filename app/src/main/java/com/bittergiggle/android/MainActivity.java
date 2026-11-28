@@ -222,7 +222,8 @@ public final class MainActivity extends Activity {
             focusVolume = 1f;
             setPlayerVolume(focusVolume);
             MediaPlayer activeMusic = getActiveMusicPlayer();
-            if (!userPausedPlayback && activeMusic != null && !activeMusic.isPlaying()) {
+            if (activityResumed && !userPausedPlayback
+                    && activeMusic != null && !activeMusic.isPlaying()) {
                 try {
                     activeMusic.start();
                 } catch (IllegalStateException ignored) {

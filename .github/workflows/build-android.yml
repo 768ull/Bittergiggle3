@@ -229,6 +229,7 @@ jobs:
           ! sed -n '/private void toggleAudioDirection()/,/private boolean applyPlaybackSpeed/p' app/src/main/java/com/bittergiggle/android/MainActivity.java | grep -Fq 'Toast.makeText'
           grep -Fq 'private void pauseBundledMusicPlayers()' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private void stopBundledMusicPlayers()' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'if (activityResumed && !userPausedPlayback' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'pauseBundledMusicPlayers();' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'stopBundledMusicPlayers();' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'reverseAudioButton = createMediaButton("⏪", "Ativar áudio invertido");' app/src/main/java/com/bittergiggle/android/MainActivity.java
