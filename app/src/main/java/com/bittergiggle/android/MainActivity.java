@@ -1713,6 +1713,8 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        creatorDownloadHandler.removeCallbacks(creatorDownloadPoller);
+        dismissCreatorDownloadPanel();
         dismissPlaybackSpeedMenu();
         dismissCreatorLinksMenu();
         closeCreatorBrowser();
