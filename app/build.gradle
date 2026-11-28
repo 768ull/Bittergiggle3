@@ -6,7 +6,7 @@ def releaseKeystorePath = System.getenv('ANDROID_KEYSTORE_FILE')
 def releaseKeystorePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
 
 if (!releaseKeystorePath?.trim() || !releaseKeystorePassword?.trim()) {
-    throw new GradleException('APK signing is not configured. Add the original APK signing key using ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD repository secrets.')
+    throw new GradleException('APK signing is not configured. Add the dedicated Bittergiggle3 signing key using the ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD repository secrets described in ACTIONS-SECRETS-SETUP.md.')
 }
 
 android {
