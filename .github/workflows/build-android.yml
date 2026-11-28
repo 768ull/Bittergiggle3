@@ -112,7 +112,7 @@ jobs:
           echo "::add-mask::$ANDROID_KEYSTORE_PASSWORD"
           keytool -list -keystore "$key_dir/bittergiggle-release.p12" -storetype PKCS12 -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias bittergiggle-release >/dev/null
           apk_key_sha="$(keytool -exportcert -keystore "$key_dir/bittergiggle-release.p12" -storetype PKCS12 -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias bittergiggle-release | sha256sum | awk '{print $1}')"
-          expected_apk_key_sha="53f5bff71cddaf9702a4f9a083287ddd8d2f42104ad7498d0ac2dc4f889e04f7"
+          expected_apk_key_sha="4d26b165218ab173cb7528dc952c78afa44f144a658fe55ed3c32cc8a9b84d87"
           [[ "$apk_key_sha" == "$expected_apk_key_sha" ]] || { echo "::error::APK update certificate mismatch; refusing to build."; exit 1; }
           {
             echo "ANDROID_KEYSTORE_FILE=$key_dir/bittergiggle-release.p12"
@@ -141,7 +141,7 @@ jobs:
           for scheme in "Verified using v1 scheme (JAR signing): true" "Verified using v2 scheme (APK Signature Scheme v2): true" "Verified using v3 scheme (APK Signature Scheme v3): true"; do
             grep -Fq "$scheme" "$RUNNER_TEMP/apk-signature.txt"
           done
-          grep -Fq "Signer #1 certificate SHA-256 digest: 53f5bff71cddaf9702a4f9a083287ddd8d2f42104ad7498d0ac2dc4f889e04f7" "$RUNNER_TEMP/apk-signature.txt"
+          grep -Fq "Signer #1 certificate SHA-256 digest: 4d26b165218ab173cb7528dc952c78afa44f144a658fe55ed3c32cc8a9b84d87" "$RUNNER_TEMP/apk-signature.txt"
           mkdir -p "$RUNNER_TEMP/bittergiggle-output"
           install -m 0644 "$apk" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk"
           install -m 0644 "$idsig" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk.idsig"
@@ -183,7 +183,7 @@ jobs:
           unzip -p "$apk" assets/adi-registration.properties > "$RUNNER_TEMP/adi-registration.properties"
           cmp "$token_file" "$RUNNER_TEMP/adi-registration.properties"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/dev-verification-signature.txt" 2>&1
-          grep -Fq "Signer #1 certificate SHA-256 digest: 53f5bff71cddaf9702a4f9a083287ddd8d2f42104ad7498d0ac2dc4f889e04f7" "$RUNNER_TEMP/dev-verification-signature.txt"
+          grep -Fq "Signer #1 certificate SHA-256 digest: 4d26b165218ab173cb7528dc952c78afa44f144a658fe55ed3c32cc8a9b84d87" "$RUNNER_TEMP/dev-verification-signature.txt"
           mkdir -p "$RUNNER_TEMP/bittergiggle-developer-verification"
           install -m 0644 "$apk" "$RUNNER_TEMP/bittergiggle-developer-verification/Bittergiggle-Developer-Verification.apk"
           (cd "$RUNNER_TEMP/bittergiggle-developer-verification" && sha256sum Bittergiggle-Developer-Verification.apk > SHA256SUMS.txt)
