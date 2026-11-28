@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from xml.sax.saxutils import escape
 from pathlib import Path
 
 try:
@@ -576,6 +577,36 @@ def main() -> None:
                 raise SystemExit(f"Unsupported source audio extension: {extension}")
             music_target = raw / f"bittergiggle_theme{extension}"
             shutil.copy2(best_audio["path"], music_target)
+
+
+    # Keep the exact packaged audio extension and MIME type available to the Android
+    # download button. Both the artwork and soundtrack remain compiled into the APK.
+    audio_extension = music_target.suffix.lower().lstrip(".")
+    audio_mime_types = {
+        "mp3": "audio/mpeg",
+        "ogg": "audio/ogg",
+        "oga": "audio/ogg",
+        "opus": "audio/ogg",
+        "wav": "audio/wav",
+        "m4a": "audio/mp4",
+        "aac": "audio/aac",
+        "flac": "audio/flac",
+        "wma": "audio/x-ms-wma",
+        "aiff": "audio/aiff",
+        "aif": "audio/aiff",
+    }
+    audio_mime_type = audio_mime_types.get(audio_extension, "application/octet-stream")
+    values_dir = ROOT / "app" / "src" / "main" / "res" / "values"
+    values_dir.mkdir(parents=True, exist_ok=True)
+    media_info = values_dir / "bittergiggle_media.xml"
+    media_info.write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\\n'
+        '<resources>\\n'
+        f'    <string name="bittergiggle_audio_file_extension" translatable="false">{escape(audio_extension)}</string>\\n'
+        f'    <string name="bittergiggle_audio_mime_type" translatable="false">{escape(audio_mime_type)}</string>\\n'
+        '</resources>\\n',
+        encoding="utf-8"
+    )
 
     note("")
     note(f"Selected artwork: {best_image['name']}")
