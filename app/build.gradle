@@ -1,0 +1,76 @@
+plugins {
+    id 'com.android.application'
+}
+
+def releaseKeystorePath = System.getenv('ANDROID_KEYSTORE_FILE')
+def releaseKeystorePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
+def playUploadKeystorePath = System.getenv('ANDROID_PLAY_UPLOAD_KEYSTORE_FILE')
+def playUploadKeystorePassword = System.getenv('ANDROID_PLAY_UPLOAD_KEYSTORE_PASSWORD')
+
+if (!releaseKeystorePath?.trim() || !releaseKeystorePassword?.trim()) {
+    throw new GradleException('APK signing is not configured. Set ANDROID_KEYSTORE_FILE and ANDROID_KEYSTORE_PASSWORD.')
+}
+if (!playUploadKeystorePath?.trim() || !playUploadKeystorePassword?.trim()) {
+    throw new GradleException('Google Play upload signing is not configured. Set ANDROID_PLAY_UPLOAD_KEYSTORE_FILE and ANDROID_PLAY_UPLOAD_KEYSTORE_PASSWORD.')
+}
+
+android {
+    namespace 'com.bittergiggle.android'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.bittergiggle.android'
+        minSdk 23
+        targetSdk 36
+        versionCode 12
+        versionName '1.4.6'
+    }
+
+    signingConfigs {
+        release {
+            storeFile file(releaseKeystorePath)
+            storeType 'PKCS12'
+            storePassword releaseKeystorePassword
+            keyAlias 'bittergiggle-release'
+            keyPassword releaseKeystorePassword
+            enableV1Signing true
+            enableV2Signing true
+            enableV3Signing true
+            enableV4Signing true
+        }
+        playUpload {
+            storeFile file(playUploadKeystorePath)
+            storeType 'PKCS12'
+            storePassword playUploadKeystorePassword
+            keyAlias 'bittergiggle-play-upload'
+            keyPassword playUploadKeystorePassword
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+            shrinkResources false
+        }
+        release {
+            debuggable false
+            signingConfig signingConfigs.release
+            minifyEnabled false
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        // Non-debuggable Play variant signed with a dedicated upload key.
+        play {
+            initWith release
+            debuggable false
+            signingConfig signingConfigs.playUpload
+            matchingFallbacks = ['release']
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
