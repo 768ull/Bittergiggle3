@@ -32,66 +32,6 @@ jobs:
         uses: actions/checkout@v7
 
 
-      - name: Validate access to the original private source repository
-        shell: bash
-        env:
-          PRIVATE_REPO_TOKEN: ${{ secrets.BITTERGIGGLE_PRIVATE_REPO_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [[ -z "${PRIVATE_REPO_TOKEN:-}" ]]; then
-            echo "::error::Missing Actions secret BITTERGIGGLE_PRIVATE_REPO_TOKEN. It must be a fine-grained token with Contents: Read-only access to 768ull/Bittergiggle."
-            exit 1
-          fi
-          if ! GH_TOKEN="$PRIVATE_REPO_TOKEN" gh api repos/768ull/Bittergiggle >/dev/null 2>&1; then
-            echo "::error::The token is present but cannot read 768ull/Bittergiggle. Check that it is fine-grained and has Contents: Read-only access to that repository."
-            exit 1
-          fi
-
-      - name: Checkout original private source repository
-        uses: actions/checkout@v7
-        with:
-          repository: 768ull/Bittergiggle
-          ref: main
-          token: ${{ secrets.BITTERGIGGLE_PRIVATE_REPO_TOKEN }}
-          path: .private-original-source
-          persist-credentials: false
-
-      - name: Copy and verify original console packages into the build workspace
-        shell: bash
-        run: |
-          set -euo pipefail
-          source_dir=".private-original-source"
-          destination="original-console-sources"
-          mkdir -p "$destination"
-          files=(
-            "BITTERGIGGLE.zip"
-            "Bittergiggle - BITG.wad"
-            "BittergigglePSP.zip (1)"
-            "bittergiggle (1).vpk"
-            "bittergigglePS3 (1).pkg"
-          )
-          declare -A expected_sizes=(
-            ["BITTERGIGGLE.zip"]=1968826
-            ["Bittergiggle - BITG.wad"]=3646912
-            ["BittergigglePSP.zip (1)"]=2901453
-            ["bittergiggle (1).vpk"]=2292301
-            ["bittergigglePS3 (1).pkg"]=3930528
-          )
-          for file in "${files[@]}"; do
-            source="$source_dir/$file"
-            test -s "$source" || { echo "::error::Original source package missing from 768ull/Bittergiggle: $file"; exit 1; }
-            actual_size="$(stat -c '%s' "$source")"
-            expected_size="${expected_sizes[$file]}"
-            [[ "$actual_size" == "$expected_size" ]] || {
-              echo "::error::Unexpected size for $file: expected $expected_size bytes, got $actual_size"
-              exit 1
-            }
-            install -m 0644 -- "$source" "$destination/$file"
-            echo "Copied exact original: $file ($actual_size bytes)"
-          done
-          (cd "$destination" && sha256sum "${files[@]}" > SHA256SUMS.txt && sha256sum --check SHA256SUMS.txt)
-          echo "All five original packages were copied from the private source and their checksums verified."
-
       - name: Set up Temurin JDK 27 (proven Android build toolchain)
         uses: actions/setup-java@v6
         with:
@@ -113,24 +53,31 @@ jobs:
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
           sdkmanager --install "platforms;android-36" "build-tools;36.0.0" platform-tools
 
-      - name: Verify and stage the five original user-supplied packages
+      - name: Verify original console packages included in this repository
         shell: bash
         run: |
           set -euo pipefail
-          files=(
-            "BITTERGIGGLE.zip"
-            "Bittergiggle - BITG.wad"
-            "BittergigglePSP.zip (1)"
-            "bittergiggle (1).vpk"
-            "bittergigglePS3 (1).pkg"
+          declare -A expected_sizes=(
+            ["Bittergiggle - BITG.wad"]=3646912
+            ["BittergigglePSP.zip (1)"]=2901453
+            ["bittergiggle (1).vpk"]=2292301
+            ["bittergigglePS3 (1).pkg"]=3930528
           )
-          for file in "${files[@]}"; do
-            source="original-console-sources/$file"
-            test -s "$source" || { echo "::error::Missing original package: $source"; exit 1; }
-            install -m 0644 -- "$source" "./$file"
-            echo "Verified and staged $file ($(stat -c '%s' "./$file") bytes)"
+          for file in "${!expected_sizes[@]}"; do
+            test -s "$file" || { echo "::error::Missing source package in Bittergiggle3: $file"; exit 1; }
+            actual_size="$(stat -c '%s' "$file")"
+            expected_size="${expected_sizes[$file]}"
+            [[ "$actual_size" == "$expected_size" ]] || {
+              echo "::error::Unexpected size for $file: expected $expected_size bytes, got $actual_size"
+              exit 1
+            }
+            echo "Verified repository package: $file ($actual_size bytes)"
           done
-          (cd original-console-sources && sha256sum --check SHA256SUMS.txt)
+          if [[ -s "BITTERGIGGLE.zip" ]]; then
+            echo "Optional BITTERGIGGLE.zip is present and will also be scanned."
+          else
+            echo "Optional BITTERGIGGLE.zip is absent; continuing with the four packages included in this repository."
+          fi
 
       - name: Prepare artwork, soundtrack and launcher icons
         run: |
@@ -142,40 +89,48 @@ jobs:
           find app/src/main/res/raw -maxdepth 1 -type f -name 'bittergiggle_theme.*' -size +0c | grep -q .
           test -s app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
 
-      - name: Restore original APK and Play upload keys from private backups
+      - name: Restore original APK and Play upload keys from repository Actions secrets
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.BITTERGIGGLE_PRIVATE_REPO_TOKEN }}
+          APK_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          APK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          PLAY_KEYSTORE_BASE64: ${{ secrets.ANDROID_PLAY_UPLOAD_KEYSTORE_BASE64 }}
+          PLAY_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_PLAY_UPLOAD_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
+          for name in APK_KEYSTORE_BASE64 APK_KEYSTORE_PASSWORD PLAY_KEYSTORE_BASE64 PLAY_KEYSTORE_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing repository Actions secret: $name (see ACTIONS-SECRETS-SETUP.md)."
+              exit 1
+            fi
+          done
+
           key_dir="$RUNNER_TEMP/bittergiggle-signing"
           mkdir -p "$key_dir"
           chmod 700 "$key_dir"
-          gh release download bittergiggle-android-signing-key --repo 768ull/Bittergiggle --pattern bittergiggle-release.p12 --pattern ANDROID_KEYSTORE_PASSWORD.txt --dir "$key_dir"
-          gh release download bittergiggle-android-play-upload-key --repo 768ull/Bittergiggle --pattern bittergiggle-play-upload.p12 --pattern ANDROID_PLAY_UPLOAD_KEYSTORE_PASSWORD.txt --dir "$key_dir"
-          apk_password="$(tr -d '\r\n' < "$key_dir/ANDROID_KEYSTORE_PASSWORD.txt")"
-          play_password="$(tr -d '\r\n' < "$key_dir/ANDROID_PLAY_UPLOAD_KEYSTORE_PASSWORD.txt")"
+          printf '%s' "$APK_KEYSTORE_BASE64" | base64 --decode > "$key_dir/bittergiggle-release.p12"
+          printf '%s' "$PLAY_KEYSTORE_BASE64" | base64 --decode > "$key_dir/bittergiggle-play-upload.p12"
           test -s "$key_dir/bittergiggle-release.p12"
           test -s "$key_dir/bittergiggle-play-upload.p12"
-          test -n "$apk_password" && test -n "$play_password"
           chmod 600 "$key_dir"/*.p12
-          echo "::add-mask::$apk_password"
-          echo "::add-mask::$play_password"
-          keytool -list -keystore "$key_dir/bittergiggle-release.p12" -storetype PKCS12 -storepass "$apk_password" -alias bittergiggle-release >/dev/null
-          keytool -list -keystore "$key_dir/bittergiggle-play-upload.p12" -storetype PKCS12 -storepass "$play_password" -alias bittergiggle-play-upload >/dev/null
-          apk_key_sha="$(keytool -exportcert -keystore "$key_dir/bittergiggle-release.p12" -storetype PKCS12 -storepass "$apk_password" -alias bittergiggle-release | sha256sum | awk '{print $1}')"
-          play_key_sha="$(keytool -exportcert -keystore "$key_dir/bittergiggle-play-upload.p12" -storetype PKCS12 -storepass "$play_password" -alias bittergiggle-play-upload | sha256sum | awk '{print $1}')"
+
+          echo "::add-mask::$APK_KEYSTORE_PASSWORD"
+          echo "::add-mask::$PLAY_KEYSTORE_PASSWORD"
+          keytool -list -keystore "$key_dir/bittergiggle-release.p12" -storetype PKCS12 -storepass "$APK_KEYSTORE_PASSWORD" -alias bittergiggle-release >/dev/null
+          keytool -list -keystore "$key_dir/bittergiggle-play-upload.p12" -storetype PKCS12 -storepass "$PLAY_KEYSTORE_PASSWORD" -alias bittergiggle-play-upload >/dev/null
+          apk_key_sha="$(keytool -exportcert -keystore "$key_dir/bittergiggle-release.p12" -storetype PKCS12 -storepass "$APK_KEYSTORE_PASSWORD" -alias bittergiggle-release | sha256sum | awk '{print $1}')"
+          play_key_sha="$(keytool -exportcert -keystore "$key_dir/bittergiggle-play-upload.p12" -storetype PKCS12 -storepass "$PLAY_KEYSTORE_PASSWORD" -alias bittergiggle-play-upload | sha256sum | awk '{print $1}')"
           expected_apk_key_sha="bbce40fd0aa0ca559a1dc5c59d7ba61c5fb933179d156c95ea00ba0aae050bcc"
           expected_play_key_sha="a2cc085684d32f96b8cdfe1bea6f1c08930ee93941ce55cc96ef9d4b48740155"
           [[ "$apk_key_sha" == "$expected_apk_key_sha" ]] || { echo "::error::APK update certificate mismatch; refusing to build."; exit 1; }
           [[ "$play_key_sha" == "$expected_play_key_sha" ]] || { echo "::error::Play upload certificate mismatch; refusing to build."; exit 1; }
           {
             echo "ANDROID_KEYSTORE_FILE=$key_dir/bittergiggle-release.p12"
-            echo "ANDROID_KEYSTORE_PASSWORD=$apk_password"
+            echo "ANDROID_KEYSTORE_PASSWORD=$APK_KEYSTORE_PASSWORD"
             echo "ANDROID_PLAY_UPLOAD_KEYSTORE_FILE=$key_dir/bittergiggle-play-upload.p12"
-            echo "ANDROID_PLAY_UPLOAD_KEYSTORE_PASSWORD=$play_password"
+            echo "ANDROID_PLAY_UPLOAD_KEYSTORE_PASSWORD=$PLAY_KEYSTORE_PASSWORD"
           } >> "$GITHUB_ENV"
-          echo "Both separate signing keys and expected certificates were verified."
+          echo "Both original signing keystores and their expected certificates were verified."
 
       - name: Install Gradle 9.8.2 (known-good with JDK 27)
         run: |
@@ -301,5 +256,4 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf "$RUNNER_TEMP/bittergiggle-signing"
-          rm -rf .private-original-source original-console-sources
-          rm -f "BITTERGIGGLE.zip" "Bittergiggle - BITG.wad" "BittergigglePSP.zip (1)" "bittergiggle (1).vpk" "bittergigglePS3 (1).pkg"
+          rm -rf build/bittergiggle_asset_scan launcher-source
