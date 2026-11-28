@@ -56,7 +56,7 @@ A execução #45 foi escolhida como a principal referência, porque é a compila
 - Sidecar de assinatura V4 `.idsig` presente.
 - Assinaturas V1, V2 e V3 verificadas.
 - SHA-256 do certificado de assinatura do APK:
-  `BB:CE:40:FD:0A:0A:CA:55:9A:1D:C5:C5:9D:7B:A6:1C:5F:B9:33:17:9D:15:6C:95:EA:00:BA:0A:AE:05:0B:CC`
+  `BB:CE:40:FD:0A:A0:CA:55:9A:1D:C5:C5:9D:7B:A6:1C:5F:B9:33:17:9D:15:6C:95:EA:00:BA:0A:AE:05:0B:CC`
 
 **AAB da Google Play**
 - Arquivo: `app/build/outputs/bundle/play/app-play.aab`
