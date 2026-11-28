@@ -133,7 +133,34 @@ jobs:
       - name: Build and validate APK (known-good Debug package)
         run: |
           set -euo pipefail
-          gradle --no-daemon --stacktrace clean :app:assembleDebug
+          run_gradle_with_retry() {
+            local log_file="$1"
+            shift
+            local attempt=1
+            local status=0
+            local delay=0
+            while (( attempt <= 4 )); do
+              set +e
+              gradle "$@" 2>&1 | tee "$log_file"
+              status=${PIPESTATUS[0]}
+              set -e
+              if [[ "$status" -eq 0 ]]; then
+                return 0
+              fi
+              if ! grep -Eiq 'status code 429|Too Many Requests|HTTP 429' "$log_file"; then
+                return "$status"
+              fi
+              if [[ "$attempt" -eq 4 ]]; then
+                echo "::error::Maven Central continued returning HTTP 429 after 4 attempts."
+                return "$status"
+              fi
+              delay=$((attempt * 30))
+              echo "::warning::Maven Central returned HTTP 429. Retrying Gradle in ${delay}s (attempt $((attempt + 1))/4)."
+              sleep "$delay"
+              attempt=$((attempt + 1))
+            done
+          }
+          run_gradle_with_retry "$RUNNER_TEMP/gradle-build.log" --no-daemon --max-workers=2 --stacktrace clean :app:assembleDebug
           apk="app/build/outputs/apk/debug/app-debug.apk"
           idsig="$apk.idsig"
           test -s "$apk" && test -s "$idsig"
@@ -145,7 +172,7 @@ jobs:
           grep -Fq "bittergiggle_theme" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_audio_file_extension" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_audio_mime_type" "$RUNNER_TEMP/resources.txt"
-          gradle --no-daemon :app:dependencies --configuration debugRuntimeClasspath > "$RUNNER_TEMP/android-dependencies.txt"
+          run_gradle_with_retry "$RUNNER_TEMP/android-dependencies.txt" --no-daemon --max-workers=2 :app:dependencies --configuration debugRuntimeClasspath
           grep -Fq "androidx.webkit:webkit:1.15.0" "$RUNNER_TEMP/android-dependencies.txt"
           grep -Fq 'setOnLongClickListener' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'new File(new File(downloadsRoot, "BG Downloads"), filename)' app/src/main/java/com/bittergiggle/android/MainActivity.java
