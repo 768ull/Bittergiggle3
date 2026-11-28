@@ -4,9 +4,11 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.app.Activity;
+import android.app.DownloadManager;
 import android.Manifest;
 import android.content.ContentValues;
 import android.content.pm.PackageManager;
+import android.content.pm.PackageInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.media.MediaScannerConnection;
@@ -33,7 +35,18 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.animation.DecelerateInterpolator;
+import android.webkit.CookieManager;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.webkit.URLUtil;
+import androidx.webkit.WebSettingsCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 import android.widget.Button;
+import android.widget.ProgressBar;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -57,6 +70,19 @@ public final class MainActivity extends Activity {
     private static final int ACTION_SAVE_ARTWORK = 1;
     private static final int ACTION_DOWNLOAD_AUDIO = 2;
     private static final int REQUEST_WRITE_STORAGE = 640;
+    private static final int ACTION_DOWNLOAD_WEB_FILE = 3;
+
+    private static final String[][] CREATOR_LINKS = {
+            {"Devlog original (versão AMP)", "Publicação em que o criador conta como Bittergiggle chegou ao PS3.", "https://itch.io/devlog/946470/oh-no-the-giggle-has-claimed-thy-third-station-of-play.amp"},
+            {"Devlog original + comentários", "A mesma publicação, na página do itch.io com a área de comentários.", "https://fuchsia-da-jellyfish.itch.io/bittergiggle-on-the-console/devlog/946470/oh-no-the-giggle-has-claimed-thy-third-station-of-play#comments"},
+            {"Bittergiggle — página de downloads", "Página oficial com os arquivos para PS4, Wii, PS Vita, PS3 e PSP.", "https://fuchsia-da-jellyfish.itch.io/bittergiggle-on-the-console#download"},
+            {"Todos os projetos do criador", "Perfil oficial de Fuchsia The Jellyfish no itch.io.", "https://fuchsia-da-jellyfish.itch.io/"},
+            {"Todos os devlogs de Bittergiggle", "Lista de publicações e novidades do projeto para consoles.", "https://fuchsia-da-jellyfish.itch.io/bittergiggle-on-the-console/devlog"},
+            {"Bittergiggle para PlayStation Portable", "Publicação oficial sobre a versão de PSP, lançada em abril de 2026.", "https://fuchsia-da-jellyfish.itch.io/bittergiggle-on-the-console/devlog/1490530/bittergiggle-for-the-playstation-portable-launch"},
+            {"Atualização do Bittergiggle para PS Vita", "Publicação oficial sobre melhorias e novidades da versão de PS Vita.", "https://fuchsia-da-jellyfish.itch.io/bittergiggle-on-the-console/devlog/978956/bittergiggle-for-the-playstation-vita-update"},
+            {"Bluesky do criador", "Perfil social associado ao perfil oficial do itch.io.", "https://bsky.app/profile/owlbertwesker.bsky.social"},
+            {"X (Twitter) do criador", "Conta @OwlbertWesker, indicada no perfil e nos devlogs oficiais.", "https://twitter.com/OwlbertWesker"}
+    };
 
     private static final float[] PLAYBACK_SPEEDS = {
             0.50f, 0.75f, 1.00f, 1.25f, 1.50f, 1.75f, 2.00f
@@ -76,7 +102,17 @@ public final class MainActivity extends Activity {
     private Button speedButton;
     private Button photoButton;
     private Button downloadButton;
+    private Button linksButton;
+    private FrameLayout creatorLinksMenuOverlay;
+    private FrameLayout creatorBrowserOverlay;
+    private WebView creatorWebView;
+    private ProgressBar creatorWebProgress;
+    private TextView creatorWebTitle;
     private int pendingMediaAction;
+    private String pendingDownloadUrl;
+    private String pendingDownloadUserAgent;
+    private String pendingDownloadDisposition;
+    private String pendingDownloadMimeType;
     private ValueAnimator exitAnimator;
     private boolean activityResumed;
     private boolean isClosing;
@@ -176,6 +212,18 @@ public final class MainActivity extends Activity {
         downloadButtonParams.setMarginEnd(dp(10));
         screen.addView(downloadButton, downloadButtonParams);
         downloadButton.setOnClickListener(view -> requestMediaAction(ACTION_DOWNLOAD_AUDIO));
+
+        linksButton = createMediaButton("🔗", "Abrir links do criador Fuchsia The Jellyfish");
+        FrameLayout.LayoutParams linksButtonParams = new FrameLayout.LayoutParams(
+                dp(40), dp(40), Gravity.TOP | Gravity.END
+        );
+        linksButtonParams.topMargin = dp(218);
+        linksButtonParams.setMarginEnd(dp(10));
+        screen.addView(linksButton, linksButtonParams);
+        linksButton.setOnClickListener(view -> {
+            if (creatorLinksMenuOverlay != null) dismissCreatorLinksMenu();
+            else showCreatorLinksMenu();
+        });
 
         screen.setContentDescription(getString(R.string.image_description));
         setContentView(screen);
@@ -685,13 +733,430 @@ public final class MainActivity extends Activity {
         pendingMediaAction = 0;
         if (grantResults.length > 0
                 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            performMediaAction(action);
+            if (action == ACTION_DOWNLOAD_WEB_FILE) startCreatorWebDownload();
+            else performMediaAction(action);
         } else {
             Toast.makeText(
                     this,
                     "Permissão de armazenamento não concedida.",
                     Toast.LENGTH_SHORT
             ).show();
+        }
+    }
+
+
+    private void showCreatorLinksMenu() {
+        if (isClosing || rootLayout == null || creatorLinksMenuOverlay != null
+                || creatorBrowserOverlay != null) return;
+
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.argb(190, 0, 0, 0));
+        overlay.setClickable(true);
+        overlay.setFocusable(true);
+        overlay.setOnClickListener(view -> dismissCreatorLinksMenu());
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(10), dp(8), dp(10), dp(10));
+        panel.setClickable(true);
+        panel.setFocusable(true);
+        panel.setOnClickListener(view -> { /* consume taps inside the panel */ });
+
+        GradientDrawable panelBackground = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.rgb(31, 43, 34), Color.rgb(12, 17, 14)}
+        );
+        panelBackground.setCornerRadius(dp(12));
+        panelBackground.setStroke(Math.max(1, dp(1)), Color.argb(145, 230, 245, 232));
+        panel.setBackground(panelBackground);
+        panel.setElevation(dp(14));
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(8), 0, 0, 0);
+        LinearLayout heading = new LinearLayout(this);
+        heading.setOrientation(LinearLayout.VERTICAL);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView title = new TextView(this);
+        title.setText("🔗 Links do criador");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setIncludeFontPadding(false);
+        heading.addView(title);
+
+        TextView subtitle = new TextView(this);
+        subtitle.setText("Fuchsia The Jellyfish");
+        subtitle.setTextColor(Color.rgb(190, 205, 192));
+        subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        subtitle.setIncludeFontPadding(false);
+        LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        subtitleParams.topMargin = dp(4);
+        heading.addView(subtitle, subtitleParams);
+        header.addView(heading, new LinearLayout.LayoutParams(0, dp(48), 1f));
+
+        Button closeButton = createMediaButton("×", "Fechar menu de links");
+        header.addView(closeButton, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        closeButton.setOnClickListener(view -> dismissCreatorLinksMenu());
+        panel.addView(header);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < CREATOR_LINKS.length; i++) list.addView(createCreatorLinkRow(i));
+        scroll.addView(list, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT
+        ));
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        );
+        scrollParams.topMargin = dp(8);
+        panel.addView(scroll, scrollParams);
+
+        int screenWidth = rootLayout.getWidth();
+        int screenHeight = rootLayout.getHeight();
+        int panelWidth = Math.min(dp(390), Math.max(dp(250), screenWidth - dp(28)));
+        int panelHeight = Math.min(dp(430), Math.max(dp(220), screenHeight - dp(28)));
+        overlay.addView(panel, new FrameLayout.LayoutParams(panelWidth, panelHeight, Gravity.CENTER));
+        creatorLinksMenuOverlay = overlay;
+        rootLayout.addView(overlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && artwork != null) {
+            artwork.setRenderEffect(RenderEffect.createBlurEffect(dp(3), dp(3), Shader.TileMode.CLAMP));
+        }
+    }
+
+    private View createCreatorLinkRow(int index) {
+        String[] link = CREATOR_LINKS[index];
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(12), dp(7), dp(10), dp(7));
+        row.setMinimumHeight(dp(54));
+        row.setClickable(true);
+        row.setFocusable(true);
+        row.setSoundEffectsEnabled(false);
+
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(index % 2 == 0
+                ? Color.argb(42, 225, 245, 230) : Color.argb(18, 225, 245, 230));
+        background.setCornerRadius(dp(7));
+        row.setBackground(background);
+
+        TextView name = new TextView(this);
+        name.setText(link[0]);
+        name.setTextColor(Color.WHITE);
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        name.setTypeface(Typeface.DEFAULT_BOLD);
+        name.setIncludeFontPadding(false);
+        row.addView(name);
+
+        TextView description = new TextView(this);
+        description.setText(link[1]);
+        description.setTextColor(Color.rgb(195, 207, 197));
+        description.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        description.setIncludeFontPadding(false);
+        LinearLayout.LayoutParams descriptionParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        descriptionParams.topMargin = dp(4);
+        row.addView(description, descriptionParams);
+
+        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        rowParams.bottomMargin = dp(5);
+        row.setLayoutParams(rowParams);
+        row.setContentDescription(link[0] + ". " + link[1]);
+        row.setOnClickListener(view -> openCreatorLink(index));
+        return row;
+    }
+
+    private void dismissCreatorLinksMenu() {
+        if (creatorLinksMenuOverlay != null) {
+            if (rootLayout != null && creatorLinksMenuOverlay.getParent() == rootLayout) {
+                rootLayout.removeView(creatorLinksMenuOverlay);
+            }
+            creatorLinksMenuOverlay = null;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && artwork != null) {
+            artwork.setRenderEffect(null);
+        }
+    }
+
+    private void openCreatorLink(int index) {
+        if (index < 0 || index >= CREATOR_LINKS.length) return;
+        String[] link = CREATOR_LINKS[index];
+        dismissCreatorLinksMenu();
+        showCreatorWebView(link[0], link[2]);
+    }
+
+    private void showCreatorWebView(String pageTitle, String url) {
+        if (rootLayout == null || isClosing) return;
+        closeCreatorBrowser();
+
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.BLACK);
+        overlay.setFocusable(true);
+
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setBackgroundColor(Color.BLACK);
+
+        LinearLayout toolbar = new LinearLayout(this);
+        toolbar.setOrientation(LinearLayout.HORIZONTAL);
+        toolbar.setGravity(Gravity.CENTER_VERTICAL);
+        toolbar.setPadding(dp(6), 0, dp(6), 0);
+        toolbar.setBackgroundColor(Color.rgb(18, 25, 20));
+
+        Button backButton = createMediaButton("‹", "Voltar à página anterior");
+        toolbar.addView(backButton, new LinearLayout.LayoutParams(dp(42), dp(44)));
+        backButton.setOnClickListener(view -> {
+            if (creatorWebView != null && creatorWebView.canGoBack()) creatorWebView.goBack();
+            else closeCreatorBrowser();
+        });
+
+        LinearLayout titleStack = new LinearLayout(this);
+        titleStack.setOrientation(LinearLayout.VERTICAL);
+        titleStack.setGravity(Gravity.CENTER_VERTICAL);
+        titleStack.setPadding(dp(8), 0, dp(4), 0);
+
+        creatorWebTitle = new TextView(this);
+        creatorWebTitle.setText(pageTitle);
+        creatorWebTitle.setTextColor(Color.WHITE);
+        creatorWebTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        creatorWebTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        creatorWebTitle.setSingleLine(true);
+        creatorWebTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        titleStack.addView(creatorWebTitle);
+
+        TextView address = new TextView(this);
+        address.setText(Uri.parse(url).getHost());
+        address.setTextColor(Color.rgb(180, 195, 183));
+        address.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        address.setSingleLine(true);
+        address.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams addressParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        addressParams.topMargin = dp(3);
+        titleStack.addView(address, addressParams);
+        toolbar.addView(titleStack, new LinearLayout.LayoutParams(0, dp(52), 1f));
+
+        Button reloadButton = createMediaButton("↻", "Recarregar página");
+        toolbar.addView(reloadButton, new LinearLayout.LayoutParams(dp(40), dp(44)));
+        reloadButton.setOnClickListener(view -> {
+            if (creatorWebView != null) creatorWebView.reload();
+        });
+        Button closeButton = createMediaButton("×", "Fechar navegador");
+        toolbar.addView(closeButton, new LinearLayout.LayoutParams(dp(40), dp(44)));
+        closeButton.setOnClickListener(view -> closeCreatorBrowser());
+        page.addView(toolbar, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(54)
+        ));
+
+        FrameLayout content = new FrameLayout(this);
+        creatorWebView = new WebView(this);
+        WebSettings settings = creatorWebView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setLoadsImagesAutomatically(true);
+        settings.setSupportMultipleWindows(false);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        CookieManager cookies = CookieManager.getInstance();
+        cookies.setAcceptCookie(true);
+        cookies.setAcceptThirdPartyCookies(creatorWebView, true);
+
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE)) {
+            WebSettingsCompat.setSafeBrowsingEnabled(settings, true);
+        }
+        PackageInfo provider = WebViewCompat.getCurrentWebViewPackage(this);
+        if (provider != null) {
+            android.util.Log.i("Bittergiggle",
+                    "WebView provider: " + provider.packageName + " " + provider.versionName);
+        } else {
+            android.util.Log.w("Bittergiggle", "Android System WebView provider is unavailable.");
+        }
+
+        creatorWebView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String nextUrl) {
+                Uri next = Uri.parse(nextUrl);
+                if (!"https".equalsIgnoreCase(next.getScheme())) {
+                    Toast.makeText(MainActivity.this,
+                            "Por segurança, somente links HTTPS são abertos aqui.",
+                            Toast.LENGTH_SHORT).show();
+                    return true;
+                }
+                return false;
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String pageUrl, Bitmap favicon) {
+                if (creatorWebProgress != null) {
+                    creatorWebProgress.setProgress(0);
+                    creatorWebProgress.setVisibility(View.VISIBLE);
+                }
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String pageUrl) {
+                if (creatorWebProgress != null) {
+                    creatorWebProgress.setProgress(100);
+                    creatorWebProgress.setVisibility(View.GONE);
+                }
+            }
+
+            @Override
+            public void onReceivedTitle(WebView view, String title) {
+                if (creatorWebTitle != null && title != null && !title.trim().isEmpty()) {
+                    creatorWebTitle.setText(title);
+                }
+            }
+
+            @Override
+            public void onReceivedError(WebView view, int code, String description, String failingUrl) {
+                if (failingUrl != null && failingUrl.equals(view.getUrl())) {
+                    Toast.makeText(MainActivity.this,
+                            "Não foi possível carregar a página. Confira sua internet.",
+                            Toast.LENGTH_LONG).show();
+                }
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                closeCreatorBrowser();
+                Toast.makeText(MainActivity.this,
+                        "A página foi fechada porque o componente WebView reiniciou.",
+                        Toast.LENGTH_LONG).show();
+                return true;
+            }
+        });
+
+        creatorWebView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onProgressChanged(WebView view, int progress) {
+                if (creatorWebProgress != null) {
+                    creatorWebProgress.setProgress(progress);
+                    creatorWebProgress.setVisibility(progress >= 100 ? View.GONE : View.VISIBLE);
+                }
+            }
+        });
+        creatorWebView.setDownloadListener((downloadUrl, userAgent, disposition, mimeType, length) ->
+                requestCreatorWebDownload(downloadUrl, userAgent, disposition, mimeType));
+
+        content.addView(creatorWebView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+        creatorWebProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        creatorWebProgress.setMax(100);
+        creatorWebProgress.setProgress(0);
+        content.addView(creatorWebProgress, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, dp(3), Gravity.TOP
+        ));
+        page.addView(content, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ));
+
+        overlay.addView(page, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+        creatorBrowserOverlay = overlay;
+        rootLayout.addView(overlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+        creatorWebView.loadUrl(url);
+    }
+
+    private void closeCreatorBrowser() {
+        WebView old = creatorWebView;
+        creatorWebView = null;
+        creatorWebProgress = null;
+        creatorWebTitle = null;
+        if (creatorBrowserOverlay != null) {
+            if (rootLayout != null && creatorBrowserOverlay.getParent() == rootLayout) {
+                rootLayout.removeView(creatorBrowserOverlay);
+            }
+            creatorBrowserOverlay = null;
+        }
+        if (old != null) {
+            old.stopLoading();
+            old.loadUrl("about:blank");
+            old.setWebChromeClient(null);
+            old.setWebViewClient(new WebViewClient());
+            old.destroy();
+        }
+    }
+
+    private void requestCreatorWebDownload(
+            String url, String userAgent, String disposition, String mimeType
+    ) {
+        if (url == null || !url.toLowerCase(Locale.ROOT).startsWith("https://")) {
+            Toast.makeText(this, "Download bloqueado: o endereço não usa HTTPS.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        pendingDownloadUrl = url;
+        pendingDownloadUserAgent = userAgent;
+        pendingDownloadDisposition = disposition;
+        pendingDownloadMimeType = mimeType;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                && Build.VERSION.SDK_INT <= Build.VERSION_CODES.P
+                && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                != PackageManager.PERMISSION_GRANTED) {
+            pendingMediaAction = ACTION_DOWNLOAD_WEB_FILE;
+            requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQUEST_WRITE_STORAGE);
+            return;
+        }
+        startCreatorWebDownload();
+    }
+
+    private void startCreatorWebDownload() {
+        if (pendingDownloadUrl == null) return;
+        try {
+            String filename = URLUtil.guessFileName(
+                    pendingDownloadUrl, pendingDownloadDisposition, pendingDownloadMimeType
+            );
+            if (filename == null || filename.trim().isEmpty()) {
+                filename = "arquivo-" + System.currentTimeMillis();
+            }
+            DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            if (manager == null) throw new IOException("Gerenciador de downloads indisponível.");
+
+            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(pendingDownloadUrl));
+            request.setTitle(filename);
+            request.setDescription("Download iniciado pelo navegador do Bittergiggle.");
+            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            request.setAllowedOverMetered(true);
+            request.setAllowedOverRoaming(false);
+            request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
+            if (pendingDownloadUserAgent != null && !pendingDownloadUserAgent.isEmpty()) {
+                request.addRequestHeader("User-Agent", pendingDownloadUserAgent);
+            }
+            String cookie = CookieManager.getInstance().getCookie(pendingDownloadUrl);
+            if (cookie != null && !cookie.isEmpty()) request.addRequestHeader("Cookie", cookie);
+            manager.enqueue(request);
+            Toast.makeText(this, "Download iniciado. Confira a notificação do Android.", Toast.LENGTH_LONG).show();
+        } catch (Exception error) {
+            android.util.Log.e("Bittergiggle", "Falha ao iniciar download pelo WebView.", error);
+            Toast.makeText(this, "Não foi possível iniciar o download.", Toast.LENGTH_SHORT).show();
+        } finally {
+            pendingDownloadUrl = null;
+            pendingDownloadUserAgent = null;
+            pendingDownloadDisposition = null;
+            pendingDownloadMimeType = null;
         }
     }
 
@@ -716,6 +1181,10 @@ public final class MainActivity extends Activity {
             downloadButton.setEnabled(false);
             downloadButton.setClickable(false);
         }
+        if (linksButton != null) {
+            linksButton.setEnabled(false);
+            linksButton.setClickable(false);
+        }
 
         final float startingVolume = focusVolume;
         exitAnimator = ValueAnimator.ofFloat(0f, 1f);
@@ -739,6 +1208,9 @@ public final class MainActivity extends Activity {
             }
             if (downloadButton != null) {
                 downloadButton.setAlpha(1f - progress);
+            }
+            if (linksButton != null) {
+                linksButton.setAlpha(1f - progress);
             }
             setPlayerVolume(startingVolume * (1f - progress));
         });
@@ -812,9 +1284,32 @@ public final class MainActivity extends Activity {
     }
 
     @Override
+    public void onBackPressed() {
+        if (creatorWebView != null) {
+            if (creatorWebView.canGoBack()) creatorWebView.goBack();
+            else closeCreatorBrowser();
+            return;
+        }
+        if (creatorBrowserOverlay != null) {
+            closeCreatorBrowser();
+            return;
+        }
+        if (creatorLinksMenuOverlay != null) {
+            dismissCreatorLinksMenu();
+            return;
+        }
+        if (speedMenuOverlay != null) {
+            dismissPlaybackSpeedMenu();
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         activityResumed = true;
+        if (creatorWebView != null) creatorWebView.onResume();
         hideSystemBars();
         if (!isClosing) startPlayback();
     }
@@ -823,6 +1318,7 @@ public final class MainActivity extends Activity {
     protected void onPause() {
         activityResumed = false;
         dismissPlaybackSpeedMenu();
+        if (creatorWebView != null) creatorWebView.onPause();
         if (player != null && player.isPlaying()) player.pause();
         abandonAudioFocus();
         super.onPause();
@@ -888,6 +1384,8 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         dismissPlaybackSpeedMenu();
+        dismissCreatorLinksMenu();
+        closeCreatorBrowser();
         if (exitAnimator != null && exitAnimator.isStarted()) {
             exitAnimator.removeAllListeners();
             exitAnimator.removeAllUpdateListeners();
