@@ -27,7 +27,7 @@ Cadastre os dois como **Repository secrets**. Não coloque o P12, a senha ou o B
 
 ## Fingerprint conferido pelo workflow
 
-`53f5bff71cddaf9702a4f9a083287ddd8d2f42104ad7498d0ac2dc4f889e04f7`
+`4d26b165218ab173cb7528dc952c78afa44f144a658fe55ed3c32cc8a9b84d87`
 
 O workflow verifica esse certificado antes de compilar e novamente no APK final. Se não corresponder, a compilação será interrompida.
 
