@@ -260,8 +260,8 @@ jobs:
           cat > "$notes" <<'EOF'
           ## Bittergiggle for the Android — 1.5.2
 
-- Nova tela própria para baixar imagens, com prévia e botões claros SALVAR IMAGEM e CANCELAR.
-- Salvamento direto em Downloads/BG Downloads.
+          - Nova tela própria para baixar imagens, com prévia e botões claros SALVAR IMAGEM e CANCELAR.
+          - Salvamento direto em Downloads/BG Downloads.
 
           Aplicativo Android nativo com exportação de mídia e menu de links do criador.
 
