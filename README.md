@@ -1,4 +1,4 @@
-# Bittergiggle for Android — 1.5.9
+# Bittergiggle for Android — 1.5.10
 
 Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e menu de links do criador.
 
@@ -22,6 +22,8 @@ Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e m
 - O botão `⏸️` pausa manualmente e muda para `▶️`; ao retomar, volta para `⏸️`. A pausa manual fica apenas na memória da sessão, não entra no salvamento automático, e a música inicia novamente ao abrir o aplicativo.
 - O botão independente `⏪` alterna entre a trilha normal e uma cópia realmente reproduzida de trás para frente. O áudio invertido é gerado durante a compilação pelo FFmpeg e fica dentro do APK, funcionando sem internet.
 - As duas versões da trilha repetem em loop infinito e usam a velocidade escolhida no controle `⏱️`.
+- Ao sair do aplicativo ou enviá-lo para segundo plano, tanto a faixa normal quanto a invertida são pausadas; ao voltar, a reprodução recomeça automaticamente, a menos que o usuário tenha pausado manualmente.
+- O botão `⏪` não exibe mensagens ou notificações ao alternar: o indicador visual do botão mostra a direção selecionada.
 - Controle de velocidade do áudio entre 0,5× e 2×, com a preferência salva no aparelho.
 
 ## Compatibilidade
@@ -30,7 +32,7 @@ O aplicativo mantém `minSdk 23`. A versão AndroidX WebKit 1.15.0 foi escolhida
 
 ## Compilação
 
-A compilação está preparada no GitHub Actions em **Actions → Build Bittergiggle Android 1.5.9**. A execução é manual.
+A compilação está preparada no GitHub Actions em **Actions → Build Bittergiggle Android 1.5.10**. A execução é manual.
 
 O workflow gera somente o APK de instalação direta. Não gera AAB e não exige credenciais da Google Play. Antes da primeira execução, configure os secrets descritos em [ACTIONS-SECRETS-SETUP.md](ACTIONS-SECRETS-SETUP.md).
 
@@ -44,6 +46,6 @@ O arquivo P12 e a senha devem permanecer fora do repositório público e ser gua
 
 ## Versão
 
-Android 1.5.9 — package name `com.bittergiggle.android`, versionCode 25.
+Android 1.5.10 — package name `com.bittergiggle.android`, versionCode 26.
 
 O workflow valida o APK e suas assinaturas V1/V2/V3, gera o sidecar V4 `.idsig` e checksums, e pode publicar a Release após as validações.

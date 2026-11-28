@@ -686,10 +686,7 @@ public final class MainActivity extends Activity {
     }
 
     private void toggleAudioDirection() {
-        if (isClosing || player == null || reversePlayer == null) {
-            Toast.makeText(this, "O áudio invertido não está disponível.", Toast.LENGTH_SHORT).show();
-            return;
-        }
+        if (isClosing || player == null || reversePlayer == null) return;
 
         MediaPlayer currentMusic = getActiveMusicPlayer();
         boolean shouldKeepPlaying = !userPausedPlayback;
@@ -704,15 +701,9 @@ public final class MainActivity extends Activity {
 
             updateReverseAudioButton();
             updateMusicToggleButton();
-            Toast.makeText(this,
-                    reverseAudioEnabled
-                            ? "Áudio invertido ativado. Loop infinito ligado."
-                            : "Áudio normal ativado. Loop infinito ligado.",
-                    Toast.LENGTH_SHORT).show();
         } catch (IllegalStateException exception) {
             reverseAudioEnabled = !reverseAudioEnabled;
             android.util.Log.e("Bittergiggle", "Falha ao alternar direção da música.", exception);
-            Toast.makeText(this, "Não foi possível inverter o áudio.", Toast.LENGTH_SHORT).show();
             updateReverseAudioButton();
             updateMusicToggleButton();
         }
@@ -2666,14 +2657,7 @@ public final class MainActivity extends Activity {
         exitAnimator.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animation) {
-                MediaPlayer activeMusic = getActiveMusicPlayer();
-                if (activeMusic != null) {
-                    try {
-                        if (activeMusic.isPlaying()) activeMusic.stop();
-                    } catch (IllegalStateException ignored) {
-                        // Android may already have stopped the player.
-                    }
-                }
+                stopBundledMusicPlayers();
                 abandonAudioFocus();
                 finishAndRemoveTask();
             }
@@ -2694,6 +2678,34 @@ public final class MainActivity extends Activity {
         } catch (IllegalStateException ignored) {
             // Ignore a late audio-focus callback after the player is released.
         }
+    }
+
+    private void pauseMusicPlayer(MediaPlayer music) {
+        if (music == null) return;
+        try {
+            if (music.isPlaying()) music.pause();
+        } catch (IllegalStateException ignored) {
+            // The player may already be stopping or released.
+        }
+    }
+
+    private void pauseBundledMusicPlayers() {
+        pauseMusicPlayer(player);
+        pauseMusicPlayer(reversePlayer);
+    }
+
+    private void stopMusicPlayer(MediaPlayer music) {
+        if (music == null) return;
+        try {
+            music.stop();
+        } catch (IllegalStateException ignored) {
+            // The player may already be stopped or released.
+        }
+    }
+
+    private void stopBundledMusicPlayers() {
+        stopMusicPlayer(player);
+        stopMusicPlayer(reversePlayer);
     }
 
     private MediaPlayer createBundledMusicPlayer(int audioResource) throws IOException {
@@ -2797,9 +2809,8 @@ public final class MainActivity extends Activity {
                 } catch (IllegalStateException ignored) { }
                 resumeDownloadedMediaAfterPause = false;
             }
-        } else if (!isClosing) {
-            startPlayback();
         }
+        if (!isClosing && !userPausedPlayback) startPlayback();
     }
 
     @Override
@@ -2819,8 +2830,10 @@ public final class MainActivity extends Activity {
                 resumeDownloadedMediaAfterPause = true;
             }
         } catch (IllegalStateException ignored) { }
-        // Keep the bundled soundtrack running while pages or other app resources open.
-        // Only the visible ⏸️ / ▶️ control is allowed to pause the soundtrack.
+        // Leaving the activity must stop both soundtrack directions.
+        // In-app pages and menus do not trigger this lifecycle callback.
+        pauseBundledMusicPlayers();
+        abandonAudioFocus();
         super.onPause();
     }
 
@@ -2910,6 +2923,7 @@ public final class MainActivity extends Activity {
             exitAnimator = null;
         }
         abandonAudioFocus();
+        stopBundledMusicPlayers();
         if (player != null) {
             player.release();
             player = null;
