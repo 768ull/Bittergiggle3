@@ -4,14 +4,9 @@ plugins {
 
 def releaseKeystorePath = System.getenv('ANDROID_KEYSTORE_FILE')
 def releaseKeystorePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
-def playUploadKeystorePath = System.getenv('ANDROID_PLAY_UPLOAD_KEYSTORE_FILE')
-def playUploadKeystorePassword = System.getenv('ANDROID_PLAY_UPLOAD_KEYSTORE_PASSWORD')
 
 if (!releaseKeystorePath?.trim() || !releaseKeystorePassword?.trim()) {
-    throw new GradleException('APK signing is not configured. Set ANDROID_KEYSTORE_FILE and ANDROID_KEYSTORE_PASSWORD.')
-}
-if (!playUploadKeystorePath?.trim() || !playUploadKeystorePassword?.trim()) {
-    throw new GradleException('Google Play upload signing is not configured. Set ANDROID_PLAY_UPLOAD_KEYSTORE_FILE and ANDROID_PLAY_UPLOAD_KEYSTORE_PASSWORD.')
+    throw new GradleException('APK signing is not configured. Add the original APK signing key using ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD repository secrets.')
 }
 
 android {
@@ -38,13 +33,6 @@ android {
             enableV3Signing true
             enableV4Signing true
         }
-        playUpload {
-            storeFile file(playUploadKeystorePath)
-            storeType 'PKCS12'
-            storePassword playUploadKeystorePassword
-            keyAlias 'bittergiggle-play-upload'
-            keyPassword playUploadKeystorePassword
-        }
     }
 
     buildTypes {
@@ -59,13 +47,6 @@ android {
             minifyEnabled false
             shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-        }
-        // Non-debuggable Play variant signed with a dedicated upload key.
-        play {
-            initWith release
-            debuggable false
-            signingConfig signingConfigs.playUpload
-            matchingFallbacks = ['release']
         }
     }
 
