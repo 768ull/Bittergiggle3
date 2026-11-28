@@ -1255,8 +1255,24 @@ public final class MainActivity extends Activity {
             String filename = URLUtil.guessFileName(
                     pendingDownloadUrl, pendingDownloadDisposition, pendingDownloadMimeType
             );
-            if (filename == null || filename.trim().isEmpty()) {
-                filename = "arquivo-" + System.currentTimeMillis();
+            // Some image CDNs return a URL whose last segment is only ".png"
+            // (or another extension). Never expose that as the saved filename.
+            if (filename == null || filename.trim().isEmpty()
+                    || filename.trim().startsWith(".")) {
+                String extension = pendingDownloadMimeType == null
+                        ? null
+                        : MimeTypeMap.getSingleton().getExtensionFromMimeType(
+                                pendingDownloadMimeType.toLowerCase(Locale.ROOT));
+                if (extension == null || extension.trim().isEmpty()) {
+                    extension = MimeTypeMap.getFileExtensionFromUrl(pendingDownloadUrl);
+                }
+                if (extension == null || extension.trim().isEmpty()) extension = "bin";
+                String prefix = pendingDownloadMimeType != null
+                        && pendingDownloadMimeType.toLowerCase(Locale.ROOT).startsWith("image/")
+                        ? "imagem-" : "arquivo-";
+                filename = prefix + new SimpleDateFormat(
+                        "yyyyMMdd-HHmmss-SSS", Locale.ROOT
+                ).format(new Date()) + "." + extension;
             }
             DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
             if (manager == null) throw new IOException("Gerenciador de downloads indisponível.");
@@ -1272,10 +1288,17 @@ public final class MainActivity extends Activity {
             }
             String cookie = CookieManager.getInstance().getCookie(pendingDownloadUrl);
             if (cookie != null && !cookie.isEmpty()) request.addRequestHeader("Cookie", cookie);
-            request.setDestinationInExternalPublicDir(
-                    Environment.DIRECTORY_DOWNLOADS,
-                    "BG Downloads/" + filename
-            );
+            // A file URI inside the public Downloads folder allows
+            // DownloadManager to create and use the BG Downloads subfolder.
+            // Passing "BG Downloads/name" as a public-dir subPath is treated as
+            // a filename hint by some Android versions and can silently flatten it.
+            File downloadsRoot = Environment.getExternalStoragePublicDirectory(
+                    Environment.DIRECTORY_DOWNLOADS);
+            File targetFile = new File(new File(downloadsRoot, "BG Downloads"), filename);
+            request.setDestinationUri(Uri.fromFile(targetFile));
+            if (pendingDownloadMimeType != null && !pendingDownloadMimeType.trim().isEmpty()) {
+                request.setMimeType(pendingDownloadMimeType);
+            }
             request.allowScanningByMediaScanner();
             long downloadId = manager.enqueue(request);
             creatorDownloads.put(downloadId, new CreatorDownloadItem(downloadId, filename));
@@ -1317,9 +1340,20 @@ public final class MainActivity extends Activity {
         if (imageMimeType == null) imageMimeType = "image/jpeg";
         final String finalMimeType = imageMimeType;
         String filename = URLUtil.guessFileName(imageUrl, null, finalMimeType);
+        if (filename == null || filename.trim().isEmpty() || filename.trim().startsWith(".")) {
+            String extensionForName = MimeTypeMap.getSingleton()
+                    .getExtensionFromMimeType(finalMimeType);
+            if (extensionForName == null || extensionForName.trim().isEmpty()) {
+                extensionForName = "jpg";
+            }
+            filename = "imagem-" + new SimpleDateFormat(
+                    "yyyyMMdd-HHmmss-SSS", Locale.ROOT
+            ).format(new Date()) + "." + extensionForName;
+        }
+        final String displayFilename = filename;
         new AlertDialog.Builder(this)
                 .setTitle("Baixar imagem?")
-                .setMessage(filename + "\n\nA imagem será salva em Downloads/BG Downloads.")
+                .setMessage(displayFilename + "\n\nA imagem será salva em Downloads/BG Downloads.")
                 .setPositiveButton("Baixar imagem", (dialog, which) -> {
                     String userAgent = creatorWebView != null
                             ? creatorWebView.getSettings().getUserAgentString() : null;
