@@ -162,6 +162,11 @@ jobs:
           ! grep -Fq 'hasSuccessfulLatestCreatorDownload' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'new LinearLayout.LayoutParams(dp(44), dp(44))' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'showCreatorImageDownloadDialog' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'save.setText("⬇  SALVAR IMAGEM");' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'createMediaButton("CANCELAR"' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'loadCreatorImagePreview(displayUrl, preview, placeholder)' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'requestCreatorWebDownload(displayUrl, userAgent, null, finalMimeType, displayFilename)' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          ! grep -Fq 'new AlertDialog.Builder(this)' app/src/main/java/com/bittergiggle/android/MainActivity.java
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/apk-signature.txt" 2>&1
           for scheme in "Verified using v1 scheme (JAR signing): true" "Verified using v2 scheme (APK Signature Scheme v2): true" "Verified using v3 scheme (APK Signature Scheme v3): true"; do
             grep -Fq "$scheme" "$RUNNER_TEMP/apk-signature.txt"
@@ -260,7 +265,8 @@ jobs:
           - Menu com links oficiais de Fuchsia The Jellyfish: página do projeto Bittergiggle, devlogs, perfil e redes sociais.
           - As páginas abrem dentro do aplicativo em um navegador WebView com AndroidX WebKit 1.15.0.
           - Downloads de arquivos iniciados em páginas HTTPS são salvos em Downloads/BG Downloads.
-          - Pressionar uma imagem por alguns instantes oferece a opção Baixar imagem, também em Downloads/BG Downloads.
+          - Pressionar uma imagem por alguns instantes abre uma tela própria do Bittergiggle, com prévia e botões grandes SALVAR IMAGEM/CANCELAR.
+          - O botão SALVAR IMAGEM inicia o download da imagem na pasta Downloads/BG Downloads, sem depender da janela padrão do Android.
           - Botão ⬇ dentro do navegador mostra o progresso e a lista dos downloads recentes da sessão.
           - Botão de imagem salva somente a arte estática original, sem barras pretas ou controles da interface, em Pictures/Bittergiggle.
           - Botão de download da tela principal salva a trilha sonora incluída no aplicativo em Downloads/Bittergiggle.
