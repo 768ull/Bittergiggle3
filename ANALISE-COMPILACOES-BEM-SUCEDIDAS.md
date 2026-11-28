@@ -108,6 +108,14 @@ O código Android 1.4.6 atual foi mantido; não substituí o `MainActivity.java`
 - A chave de upload só deve ser aceita se corresponder ao certificado registrado no Play Console. O fingerprint observado no AAB da execução #45 coincide com o fingerprint esperado no workflow de referência.
 - As chaves privadas continuam nos backups do repositório privado original. Nenhuma chave foi adicionada ao repositório público `Bittergiggle3`.
 
+## 6. Diferenças do código 1.4.6 em relação ao último build comprovado
+
+A comparação dos arquivos-fonte mostra que a configuração Gradle manteve a mesma estrutura de assinatura, variantes e opções de empacotamento da versão 1.4.4 comprovada. As alterações de versão são `versionCode 10 → 12` e `versionName 1.4.4 → 1.4.6`.
+
+O `MainActivity.java` atual é maior que o usado no build #45 (aproximadamente 24,6 KB contra 17,3 KB). A versão 1.4.6 inclui a implementação mais recente do painel próprio de velocidade, com métodos adicionais para desenhar as opções e fechar o painel. Mantive esse código, pois substituí-lo pelo código 1.4.4 removeria os ajustes pedidos para a versão nova.
+
+Isso significa que a infraestrutura de compilação já tem uma base comprovada, mas o código do painel 1.4.6 ainda precisa passar pelo primeiro build do repositório novo. Não estou tratando a versão 1.4.6 como compilada antes de esse teste acontecer.
+
 ## Conclusão
 
-O workflow do `Bittergiggle3` agora segue a combinação de JDK, Gradle, SDK, variante APK, tarefas Gradle e verificações observadas nas compilações completas bem-sucedidas. Isso reduz o risco de repetir erros de configuração anteriores, mas a confirmação final só virá quando o token de leitura do repositório privado estiver cadastrado e o primeiro build 1.4.6 terminar com sucesso.
+O workflow do `Bittergiggle3` agora segue a combinação de JDK, Gradle, SDK, variante APK, tarefas Gradle e verificações observadas nas compilações completas bem-sucedidas. A infraestrutura foi alinhada ao histórico, mantendo as mudanças de código 1.4.6. Isso reduz o risco de repetir erros de configuração anteriores, mas a confirmação final só virá quando o token de leitura do repositório privado estiver cadastrado e o primeiro build 1.4.6 terminar com sucesso.
