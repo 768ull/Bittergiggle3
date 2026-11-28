@@ -78,6 +78,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
     private static final long EXIT_ANIMATION_DURATION_MS = 1400L;
@@ -1038,6 +1039,45 @@ public final class MainActivity extends Activity {
         requestCreatorWebDownload(url, userAgent, null, mime);
     }
 
+    private void downloadCreatorMediaAtPoint(WebView webView, float touchX, float touchY) {
+        if (webView == null) return;
+        float viewWidth = Math.max(1f, webView.getWidth());
+        float viewHeight = Math.max(1f, webView.getHeight());
+        String x = Float.toString(touchX / viewWidth);
+        String y = Float.toString(touchY / viewHeight);
+        String script = "(function(){"
+                + "var px=(" + x + ")*window.innerWidth;"
+                + "var py=(" + y + ")*window.innerHeight;"
+                + "var e=document.elementFromPoint(px,py);"
+                + "if(!e)return null;"
+                + "var m=e.closest?e.closest('video,audio'):null;"
+                + "var a=e.closest?e.closest('a'):null;"
+                + "var s='';"
+                + "if(m){s=m.currentSrc||m.src||'';"
+                + "if(!s){var n=m.querySelector('source[src]');"
+                + "if(n)s=n.src||n.getAttribute('src')||'';}}"
+                + "return {kind:m?m.tagName.toLowerCase():'',src:s,"
+                + "href:a?(a.href||''):''};"
+                + "})()";
+        webView.evaluateJavascript(script, result -> {
+            if (result == null || "null".equals(result)) return;
+            try {
+                JSONObject media = new JSONObject(result);
+                String kind = media.optString("kind", "");
+                String src = media.optString("src", "");
+                String href = media.optString("href", "");
+                if (!src.isEmpty() && ("video".equals(kind) || "audio".equals(kind))) {
+                    startCreatorLongPressDownload(
+                            src, "audio".equals(kind) ? "audio/*" : "video/mp4");
+                } else if (isKnownCreatorDownloadLink(href)) {
+                    startCreatorLongPressDownload(href, null);
+                }
+            } catch (Exception exception) {
+                android.util.Log.w("Bittergiggle", "Não foi possível identificar a mídia pressionada.", exception);
+            }
+        });
+    }
+
     private FrameLayout createCreatorDownloadsControl() {
         FrameLayout control = new FrameLayout(this);
 
@@ -1250,23 +1290,35 @@ public final class MainActivity extends Activity {
         });
         creatorWebView.setDownloadListener((downloadUrl, userAgent, disposition, mimeType, length) ->
                 requestCreatorWebDownload(downloadUrl, userAgent, disposition, mimeType));
+        final float[] creatorWebLastTouch = new float[]{-1f, -1f};
+        creatorWebView.setOnTouchListener((view, event) -> {
+            int action = event.getActionMasked();
+            if (action == android.view.MotionEvent.ACTION_DOWN
+                    || action == android.view.MotionEvent.ACTION_MOVE) {
+                creatorWebLastTouch[0] = event.getX();
+                creatorWebLastTouch[1] = event.getY();
+            }
+            return false;
+        });
         creatorWebView.setOnLongClickListener(view -> {
-            WebView.HitTestResult hit = ((WebView) view).getHitTestResult();
-            if (hit == null || hit.getExtra() == null) return false;
-            int hitType = hit.getType();
-            if (hitType == WebView.HitTestResult.IMAGE_TYPE
-                    || hitType == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) {
-                showCreatorImageDownloadDialog(hit.getExtra());
-                return true;
+            WebView webView = (WebView) view;
+            WebView.HitTestResult hit = webView.getHitTestResult();
+            if (hit != null && hit.getExtra() != null) {
+                int hitType = hit.getType();
+                if (hitType == WebView.HitTestResult.IMAGE_TYPE
+                        || hitType == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) {
+                    showCreatorImageDownloadDialog(hit.getExtra());
+                    return true;
+                }
+                if (hitType == WebView.HitTestResult.SRC_ANCHOR_TYPE
+                        && isKnownCreatorDownloadLink(hit.getExtra())) {
+                    startCreatorLongPressDownload(hit.getExtra(), null);
+                    return true;
+                }
             }
-            if (hitType == WebView.HitTestResult.VIDEO_TYPE
-                    || hitType == WebView.HitTestResult.SRC_VIDEO_ANCHOR_TYPE) {
-                startCreatorLongPressDownload(hit.getExtra(), "video/mp4");
-                return true;
-            }
-            if (hitType == WebView.HitTestResult.SRC_ANCHOR_TYPE
-                    && isKnownCreatorDownloadLink(hit.getExtra())) {
-                startCreatorLongPressDownload(hit.getExtra(), null);
+            if (creatorWebLastTouch[0] >= 0f && creatorWebLastTouch[1] >= 0f) {
+                downloadCreatorMediaAtPoint(
+                        webView, creatorWebLastTouch[0], creatorWebLastTouch[1]);
                 return true;
             }
             return false;
