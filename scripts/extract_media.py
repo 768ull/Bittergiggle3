@@ -600,11 +600,11 @@ def main() -> None:
     values_dir.mkdir(parents=True, exist_ok=True)
     media_info = values_dir / "bittergiggle_media.xml"
     media_info.write_text(
-        '<?xml version="1.0" encoding="utf-8"?>\\n'
-        '<resources>\\n'
-        f'    <string name="bittergiggle_audio_file_extension" translatable="false">{escape(audio_extension)}</string>\\n'
-        f'    <string name="bittergiggle_audio_mime_type" translatable="false">{escape(audio_mime_type)}</string>\\n'
-        '</resources>\\n',
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<resources>\n'
+        f'    <string name="bittergiggle_audio_file_extension" translatable="false">{escape(audio_extension)}</string>\n'
+        f'    <string name="bittergiggle_audio_mime_type" translatable="false">{escape(audio_mime_type)}</string>\n'
+        '</resources>\n',
         encoding="utf-8"
     )
 
