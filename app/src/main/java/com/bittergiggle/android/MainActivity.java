@@ -1217,7 +1217,6 @@ public final class MainActivity extends Activity {
             request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
             request.setAllowedOverMetered(true);
             request.setAllowedOverRoaming(false);
-            request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
             if (pendingDownloadUserAgent != null && !pendingDownloadUserAgent.isEmpty()) {
                 request.addRequestHeader("User-Agent", pendingDownloadUserAgent);
             }
@@ -1227,6 +1226,7 @@ public final class MainActivity extends Activity {
                     Environment.DIRECTORY_DOWNLOADS,
                     "BG Downloads/" + filename
             );
+            request.allowScanningByMediaScanner();
             long downloadId = manager.enqueue(request);
             creatorDownloads.put(downloadId, new CreatorDownloadItem(downloadId, filename));
             while (creatorDownloads.size() > MAX_TRACKED_CREATOR_DOWNLOADS) {
@@ -1344,9 +1344,7 @@ public final class MainActivity extends Activity {
             } else if (activeItem != null && activeItem.status == DownloadManager.STATUS_RUNNING
                     && activeItem.progress > 0) {
                 creatorWebDownloadsButton.setText("⬇ " + activeItem.progress + "%");
-            } else if (!creatorDownloads.isEmpty()
-                    && creatorDownloads.values().stream().reduce((first, second) -> second)
-                    .map(item -> item.status == DownloadManager.STATUS_SUCCESSFUL).orElse(false)) {
+            } else if (hasSuccessfulLatestCreatorDownload()) {
                 creatorWebDownloadsButton.setText("⬇✓");
             } else {
                 creatorWebDownloadsButton.setText("⬇");
@@ -1358,6 +1356,12 @@ public final class MainActivity extends Activity {
             );
         }
         rebuildCreatorDownloadPanelRows();
+    }
+
+    private boolean hasSuccessfulLatestCreatorDownload() {
+        CreatorDownloadItem latest = null;
+        for (CreatorDownloadItem item : creatorDownloads.values()) latest = item;
+        return latest != null && latest.status == DownloadManager.STATUS_SUCCESSFUL;
     }
 
     private void showCreatorDownloadPanel() {
