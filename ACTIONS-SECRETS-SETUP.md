@@ -1,60 +1,59 @@
-# Configuração dos segredos do GitHub Actions
+# Configuração do segredo de assinatura do APK
 
-O workflow não acessa mais o repositório privado antigo e **não usa token de acesso pessoal**. Os quatro pacotes originais necessários à extração de mídia já estão incluídos em `Bittergiggle3`.
+O workflow não acessa o repositório privado antigo e **não usa token de acesso pessoal**. Os pacotes originais necessários à extração de mídia já estão incluídos em `Bittergiggle3`.
 
-Para assinar os arquivos e manter a compatibilidade com as versões anteriores, o GitHub Actions precisa receber os dois keystores originais por meio de segredos criptografados do próprio repositório.
+Esta compilação gera somente o APK para instalação direta. Ela **não gera AAB nem envia arquivos à Google Play**; por isso, nenhuma chave de upload da Google Play é necessária.
 
-## Segredos necessários
+## Dois segredos necessários
 
 No repositório `768ull/Bittergiggle3`, abra:
 
 **Settings → Secrets and variables → Actions → New repository secret**
 
-Cadastre estes quatro segredos:
+Cadastre:
 
 | Nome do segredo | Valor |
 |---|---|
-| `ANDROID_KEYSTORE_BASE64` | Conteúdo Base64 do arquivo `bittergiggle-release.p12` |
-| `ANDROID_KEYSTORE_PASSWORD` | Senha do keystore principal do APK |
-| `ANDROID_PLAY_UPLOAD_KEYSTORE_BASE64` | Conteúdo Base64 do arquivo `bittergiggle-play-upload.p12` |
-| `ANDROID_PLAY_UPLOAD_KEYSTORE_PASSWORD` | Senha do keystore de upload da Google Play |
+| `ANDROID_KEYSTORE_BASE64` | Conteúdo Base64 do arquivo original `bittergiggle-release.p12` |
+| `ANDROID_KEYSTORE_PASSWORD` | Senha desse keystore |
 
-## Onde encontrar os arquivos
+## Onde encontrar a chave original
 
-Os backups originais permanecem nas Releases privadas do repositório antigo `768ull/Bittergiggle`:
+O backup original fica na Release privada `bittergiggle-android-signing-key` do repositório antigo `768ull/Bittergiggle`:
 
-- Release `bittergiggle-android-signing-key`: `bittergiggle-release.p12` e `ANDROID_KEYSTORE_PASSWORD.txt`.
-- Release `bittergiggle-android-play-upload-key`: `bittergiggle-play-upload.p12` e `ANDROID_PLAY_UPLOAD_KEYSTORE_PASSWORD.txt`.
+- `bittergiggle-release.p12`
+- `ANDROID_KEYSTORE_PASSWORD.txt`
 
-Baixe os dois arquivos P12 e copie cada senha para o segredo correspondente. Não envie os arquivos P12 ou as senhas para commits, Issues, comentários ou para este repositório público.
+Baixe o arquivo P12 e copie a senha do arquivo TXT para o segundo segredo. Não envie o P12 ou a senha para commits, Issues, comentários ou para este repositório público.
 
-## Converter os arquivos P12 para Base64
+## Converter para Base64
 
-No Linux ou macOS, execute:
+No Linux ou macOS:
 
 ```bash
 base64 -w 0 bittergiggle-release.p12
-base64 -w 0 bittergiggle-play-upload.p12
 ```
 
-No Windows PowerShell, execute um comando para cada arquivo:
+No Windows PowerShell:
 
 ```powershell
 [Convert]::ToBase64String([IO.File]::ReadAllBytes("bittergiggle-release.p12"))
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("bittergiggle-play-upload.p12"))
 ```
 
-Copie a saída de cada comando para o segredo Base64 correspondente. Não compartilhe essa saída em mensagens públicas.
+Copie a saída para `ANDROID_KEYSTORE_BASE64`. Não compartilhe essa saída em mensagens públicas.
+
+## Por que essa chave é necessária
+
+O APK 1.4.6 deve manter o mesmo certificado usado pela versão anterior para que o Android aceite a instalação como atualização, sem exigir a desinstalação do aplicativo. O workflow confere o fingerprint original antes de compilar e interrompe o processo se a chave não corresponder.
+
+**Não crie uma chave aleatória para substituir essa chave original.** Isso impediria a atualização por cima da instalação já existente.
 
 ## Executar a compilação
 
-Depois de cadastrar os quatro segredos:
+Depois de cadastrar os dois segredos:
 
 1. Abra **Actions** no repositório.
 2. Selecione **Build Bittergiggle Android 1.4.6**.
 3. Clique em **Run workflow**.
-4. Mantenha `publish_release` ligado para publicar a Release após as verificações; desligue para gerar apenas os artefatos da execução.
 
-O workflow confere os aliases e os fingerprints antes de compilar. Se uma chave não corresponder ao certificado original, a compilação será interrompida em vez de criar uma assinatura incompatível.
-
-**Não é necessário criar nem cadastrar `BITTERGIGGLE_PRIVATE_REPO_TOKEN`.**
+Não é necessário cadastrar `BITTERGIGGLE_PRIVATE_REPO_TOKEN`, chave de upload da Google Play ou credenciais da API da Play Store.
