@@ -159,8 +159,27 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Check optional Android developer-verification configuration
+        id: developer_verification
+        shell: bash
+        env:
+          BUILD_DEVELOPER_VERIFICATION_APK: ${{ inputs.build_developer_verification_apk }}
+          ANDROID_DEV_VERIFICATION_SNIPPET: ${{ secrets.ANDROID_DEV_VERIFICATION_SNIPPET }}
+        run: |
+          set -euo pipefail
+          if [[ "$BUILD_DEVELOPER_VERIFICATION_APK" != "true" ]]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Developer verification APK was not requested; skipping."
+          elif [[ -z "${ANDROID_DEV_VERIFICATION_SNIPPET//[[:space:]]/}" ]]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::ANDROID_DEV_VERIFICATION_SNIPPET is not configured. Skipping only the optional developer-verification APK; the regular signed APK build can continue."
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "Developer verification snippet is configured."
+          fi
+
       - name: Build Android developer-verification APK (optional)
-        if: ${{ inputs.build_developer_verification_apk }}
+        if: ${{ steps.developer_verification.outputs.enabled == 'true' }}
         env:
           ANDROID_DEV_VERIFICATION_SNIPPET: ${{ secrets.ANDROID_DEV_VERIFICATION_SNIPPET }}
         run: |
@@ -189,7 +208,7 @@ jobs:
           (cd "$RUNNER_TEMP/bittergiggle-developer-verification" && sha256sum Bittergiggle-Developer-Verification.apk > SHA256SUMS.txt)
 
       - name: Upload Android developer-verification APK (optional)
-        if: ${{ inputs.build_developer_verification_apk }}
+        if: ${{ steps.developer_verification.outputs.enabled == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: Bittergiggle-Android-Developer-Verification
