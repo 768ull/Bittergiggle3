@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Publish the validated 1.4.6 APK/AAB as a GitHub Release"
+        description: "Publish the validated 1.4.6 APK as a GitHub Release"
         required: true
         type: boolean
         default: true
@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   build:
-    name: Build and validate signed Android APK/AAB
+    name: Build and validate signed Android APK
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -89,18 +89,16 @@ jobs:
           find app/src/main/res/raw -maxdepth 1 -type f -name 'bittergiggle_theme.*' -size +0c | grep -q .
           test -s app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
 
-      - name: Restore original APK and Play upload keys from repository Actions secrets
+      - name: Restore original APK update key from repository Actions secrets
         shell: bash
         env:
           APK_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           APK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          PLAY_KEYSTORE_BASE64: ${{ secrets.ANDROID_PLAY_UPLOAD_KEYSTORE_BASE64 }}
-          PLAY_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_PLAY_UPLOAD_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
-          for name in APK_KEYSTORE_BASE64 APK_KEYSTORE_PASSWORD PLAY_KEYSTORE_BASE64 PLAY_KEYSTORE_PASSWORD; do
+          for name in APK_KEYSTORE_BASE64 APK_KEYSTORE_PASSWORD; do
             if [[ -z "${!name:-}" ]]; then
-              echo "::error::Missing repository Actions secret: $name (see ACTIONS-SECRETS-SETUP.md)."
+              echo "::error::Missing repository Actions secret: $name. This is the original Android APK update-signing key, not a Google Play API credential. See ACTIONS-SECRETS-SETUP.md."
               exit 1
             fi
           done
@@ -109,28 +107,18 @@ jobs:
           mkdir -p "$key_dir"
           chmod 700 "$key_dir"
           printf '%s' "$APK_KEYSTORE_BASE64" | base64 --decode > "$key_dir/bittergiggle-release.p12"
-          printf '%s' "$PLAY_KEYSTORE_BASE64" | base64 --decode > "$key_dir/bittergiggle-play-upload.p12"
           test -s "$key_dir/bittergiggle-release.p12"
-          test -s "$key_dir/bittergiggle-play-upload.p12"
-          chmod 600 "$key_dir"/*.p12
-
+          chmod 600 "$key_dir/bittergiggle-release.p12"
           echo "::add-mask::$APK_KEYSTORE_PASSWORD"
-          echo "::add-mask::$PLAY_KEYSTORE_PASSWORD"
           keytool -list -keystore "$key_dir/bittergiggle-release.p12" -storetype PKCS12 -storepass "$APK_KEYSTORE_PASSWORD" -alias bittergiggle-release >/dev/null
-          keytool -list -keystore "$key_dir/bittergiggle-play-upload.p12" -storetype PKCS12 -storepass "$PLAY_KEYSTORE_PASSWORD" -alias bittergiggle-play-upload >/dev/null
           apk_key_sha="$(keytool -exportcert -keystore "$key_dir/bittergiggle-release.p12" -storetype PKCS12 -storepass "$APK_KEYSTORE_PASSWORD" -alias bittergiggle-release | sha256sum | awk '{print $1}')"
-          play_key_sha="$(keytool -exportcert -keystore "$key_dir/bittergiggle-play-upload.p12" -storetype PKCS12 -storepass "$PLAY_KEYSTORE_PASSWORD" -alias bittergiggle-play-upload | sha256sum | awk '{print $1}')"
           expected_apk_key_sha="bbce40fd0aa0ca559a1dc5c59d7ba61c5fb933179d156c95ea00ba0aae050bcc"
-          expected_play_key_sha="a2cc085684d32f96b8cdfe1bea6f1c08930ee93941ce55cc96ef9d4b48740155"
           [[ "$apk_key_sha" == "$expected_apk_key_sha" ]] || { echo "::error::APK update certificate mismatch; refusing to build."; exit 1; }
-          [[ "$play_key_sha" == "$expected_play_key_sha" ]] || { echo "::error::Play upload certificate mismatch; refusing to build."; exit 1; }
           {
             echo "ANDROID_KEYSTORE_FILE=$key_dir/bittergiggle-release.p12"
             echo "ANDROID_KEYSTORE_PASSWORD=$APK_KEYSTORE_PASSWORD"
-            echo "ANDROID_PLAY_UPLOAD_KEYSTORE_FILE=$key_dir/bittergiggle-play-upload.p12"
-            echo "ANDROID_PLAY_UPLOAD_KEYSTORE_PASSWORD=$PLAY_KEYSTORE_PASSWORD"
           } >> "$GITHUB_ENV"
-          echo "Both original signing keystores and their expected certificates were verified."
+          echo "The original APK update-signing key and certificate were verified."
 
       - name: Install Gradle 9.8.2 (known-good with JDK 27)
         run: |
@@ -139,15 +127,13 @@ jobs:
           echo "$RUNNER_TEMP/gradle-9.8.2/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/gradle-9.8.2/bin/gradle" --version
 
-      - name: Build APK (known-good Debug package) and Play AAB
+      - name: Build and validate APK (known-good Debug package)
         run: |
           set -euo pipefail
           gradle --no-daemon --stacktrace clean :app:assembleDebug
-          gradle --no-daemon --stacktrace :app:bundlePlay
           apk="app/build/outputs/apk/debug/app-debug.apk"
           idsig="$apk.idsig"
-          aab="app/build/outputs/bundle/play/app-play.aab"
-          test -s "$apk" && test -s "$idsig" && test -s "$aab"
+          test -s "$apk" && test -s "$idsig"
           test "$(stat -c '%s' "$apk")" -ge 2000000
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
           grep -Fq "package: name='com.bittergiggle.android' versionCode='12' versionName='1.4.6'" "$RUNNER_TEMP/badging.txt"
@@ -156,20 +142,10 @@ jobs:
             grep -Fq "$scheme" "$RUNNER_TEMP/apk-signature.txt"
           done
           grep -Fq "Signer #1 certificate SHA-256 digest: bbce40fd0aa0ca559a1dc5c59d7ba61c5fb933179d156c95ea00ba0aae050bcc" "$RUNNER_TEMP/apk-signature.txt"
-          unzip -t "$aab" >/dev/null
-          jarsigner -verify "$aab" >/dev/null
-          expected_play_cert_sha="$(keytool -exportcert -keystore "$ANDROID_PLAY_UPLOAD_KEYSTORE_FILE" -storetype PKCS12 -storepass "$ANDROID_PLAY_UPLOAD_KEYSTORE_PASSWORD" -alias bittergiggle-play-upload | sha256sum | awk '{print $1}')"
-          actual_play_cert_sha="$(keytool -printcert -jarfile "$aab" 2>/dev/null | awk -F': ' '/SHA256:/{gsub(/:/,"",$2); print tolower($2); exit}')"
-          if [[ -z "$actual_play_cert_sha" || "$actual_play_cert_sha" != "$expected_play_cert_sha" ]]; then
-            echo "::error::The AAB signer does not match the original Google Play upload key."
-            exit 1
-          fi
-          echo "AAB Google Play upload certificate SHA-256: $actual_play_cert_sha"
           mkdir -p "$RUNNER_TEMP/bittergiggle-output"
           install -m 0644 "$apk" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk"
           install -m 0644 "$idsig" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk.idsig"
-          install -m 0644 "$aab" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.aab"
-          (cd "$RUNNER_TEMP/bittergiggle-output" && sha256sum Bittergiggle-Android.apk Bittergiggle-Android.apk.idsig Bittergiggle-Android.aab > SHA256SUMS.txt)
+          (cd "$RUNNER_TEMP/bittergiggle-output" && sha256sum Bittergiggle-Android.apk Bittergiggle-Android.apk.idsig > SHA256SUMS.txt)
           cat "$RUNNER_TEMP/bittergiggle-output/SHA256SUMS.txt"
 
       - name: Upload build artifacts
@@ -179,7 +155,6 @@ jobs:
           path: |
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android.apk
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android.apk.idsig
-            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android.aab
             ${{ runner.temp }}/bittergiggle-output/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
@@ -231,7 +206,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="v1.4.6"
-          files=("$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk.idsig" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.aab")
+          files=("$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk.idsig")
           notes="$RUNNER_TEMP/release-notes.md"
           cat > "$notes" <<'EOF'
           ## Bittergiggle for the Android — 1.4.6
@@ -240,7 +215,6 @@ jobs:
 
           - APK assinado com o mesmo certificado de atualização da versão 1.4.4.
           - Assinaturas APK V1/V2/V3 verificadas; sidecar V4 incluído.
-          - AAB assinado com a chave separada de upload Google Play.
           - Build validado antes da publicação.
           EOF
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
