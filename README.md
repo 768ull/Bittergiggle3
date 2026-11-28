@@ -21,3 +21,7 @@ Consulte [ANDROID-PLAY-PUBLISHING.md](ANDROID-PLAY-PUBLISHING.md) antes de alter
 Android 1.4.6 — package name `com.bittergiggle.android`, versionCode 12.
 
 O workflow valida as assinaturas e gera APK, sidecar V4 `.idsig`, AAB e checksums. Os arquivos são publicados como artefatos da execução; a publicação de uma Release pode ser ativada no workflow.
+
+## Histórico de compilações
+
+Consulte [a análise das 23 compilações Android que deram certo](ANALISE-COMPILACOES-BEM-SUCEDIDAS.md) para ver os workflows e fingerprints de assinatura que foram confirmados nos logs do repositório original.
