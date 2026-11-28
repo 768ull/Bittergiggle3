@@ -529,7 +529,7 @@ public final class MainActivity extends Activity {
     }
 
     private String createMediaTimestamp() {
-        return new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
+        return new SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(new Date());
     }
 
     private void saveStaticArtwork() {
