@@ -1,59 +1,50 @@
-# Configuração do segredo de assinatura do APK
+# Configuração da nova chave de assinatura do APK
 
-O workflow não acessa o repositório privado antigo e **não usa token de acesso pessoal**. Os pacotes originais necessários à extração de mídia já estão incluídos em `Bittergiggle3`.
+O Bittergiggle3 agora usa uma chave de assinatura nova, exclusiva deste repositório. Ela não depende do keystore antigo nem de credenciais da Google Play.
 
-Esta compilação gera somente o APK para instalação direta. Ela **não gera AAB nem envia arquivos à Google Play**; por isso, nenhuma chave de upload da Google Play é necessária.
+## Arquivo da chave
 
-## Dois segredos necessários
+Use o pacote **Bittergiggle3-New-Signing-Key.zip** disponibilizado nesta conversa. Ele contém:
 
-No repositório `768ull/Bittergiggle3`, abra:
+- `bittergiggle-release.p12`: keystore PKCS12 privado.
+- `ANDROID_KEYSTORE_PASSWORD.txt`: senha do keystore.
+- `ANDROID_KEYSTORE_BASE64.txt`: conteúdo Base64 do keystore para cadastrar no GitHub.
+- `ANDROID_SIGNING_CERT_SHA256.txt`: fingerprint público usado pelo workflow para validar a assinatura.
+- `INSTRUCOES.txt`: estas instruções resumidas.
 
-**Settings → Secrets and variables → Actions → New repository secret**
+Guarde uma cópia segura do ZIP. Todas as futuras versões do Bittergiggle3 precisam usar exatamente este mesmo P12 e a mesma senha. Não gere uma nova chave a cada build.
 
-Cadastre:
+## Cadastrar os dois segredos
 
-| Nome do segredo | Valor |
+No repositório `768ull/Bittergiggle3`, abra **Settings → Secrets and variables → Actions → New repository secret**:
+
+| Nome exato do secret | Valor a cadastrar |
 |---|---|
-| `ANDROID_KEYSTORE_BASE64` | Conteúdo Base64 do arquivo original `bittergiggle-release.p12` |
-| `ANDROID_KEYSTORE_PASSWORD` | Senha desse keystore |
+| `ANDROID_KEYSTORE_BASE64` | Todo o conteúdo de `ANDROID_KEYSTORE_BASE64.txt` |
+| `ANDROID_KEYSTORE_PASSWORD` | Conteúdo de `ANDROID_KEYSTORE_PASSWORD.txt` |
 
-## Onde encontrar a chave original
+Cadastre os dois como **Repository secrets**. Não coloque o P12, a senha ou o Base64 em commits, Issues, comentários ou arquivos do repositório.
 
-O backup original fica na Release privada `bittergiggle-android-signing-key` do repositório antigo `768ull/Bittergiggle`:
+## Fingerprint conferido pelo workflow
 
-- `bittergiggle-release.p12`
-- `ANDROID_KEYSTORE_PASSWORD.txt`
+`53f5bff71cddaf9702a4f9a083287ddd8d2f42104ad7498d0ac2dc4f889e04f7`
 
-Baixe o arquivo P12 e copie a senha do arquivo TXT para o segundo segredo. Não envie o P12 ou a senha para commits, Issues, comentários ou para este repositório público.
+O workflow verifica esse certificado antes de compilar e novamente no APK final. Se não corresponder, a compilação será interrompida.
 
-## Converter para Base64
+## Atenção: primeira instalação com a chave nova
 
-No Linux ou macOS:
+A chave nova é diferente da usada nas versões antigas do Bittergiggle. O Android não permite instalar um APK com assinatura diferente por cima do aplicativo antigo.
 
-```bash
-base64 -w 0 bittergiggle-release.p12
-```
+Antes de instalar o primeiro APK assinado com esta nova chave, será necessário desinstalar a instalação anterior do Bittergiggle. **Isso pode apagar os dados locais do aplicativo**, então faça backup do que for importante antes de desinstalar.
 
-No Windows PowerShell:
+Depois disso, as próximas versões assinadas com esta mesma chave poderão atualizar normalmente.
 
-```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("bittergiggle-release.p12"))
-```
+## Compilação
 
-Copie a saída para `ANDROID_KEYSTORE_BASE64`. Não compartilhe essa saída em mensagens públicas.
-
-## Por que essa chave é necessária
-
-O APK 1.4.6 deve manter o mesmo certificado usado pela versão anterior para que o Android aceite a instalação como atualização, sem exigir a desinstalação do aplicativo. O workflow confere o fingerprint original antes de compilar e interrompe o processo se a chave não corresponder.
-
-**Não crie uma chave aleatória para substituir essa chave original.** Isso impediria a atualização por cima da instalação já existente.
-
-## Executar a compilação
-
-Depois de cadastrar os dois segredos:
+Depois de cadastrar os dois secrets:
 
 1. Abra **Actions** no repositório.
 2. Selecione **Build Bittergiggle Android 1.4.6**.
-3. Clique em **Run workflow**.
+3. Clique em **Run workflow** e mantenha a branch `main`.
 
-Não é necessário cadastrar `BITTERGIGGLE_PRIVATE_REPO_TOKEN`, chave de upload da Google Play ou credenciais da API da Play Store.
+O workflow gera o APK para instalação direta. Ele não gera AAB e não exige chave de upload nem token da Google Play.
