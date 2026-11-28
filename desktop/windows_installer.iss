@@ -3,13 +3,13 @@
 [Setup]
 AppId={{8F8F26C1-3EF2-4BA1-A01C-F0B700B6D7E3}
 AppName=Bittergiggle for the Windows
-AppVersion=2.0.1
+AppVersion=2.0.2
 AppPublisher=Bittergiggle
 DefaultDirName={localappdata}\Programs\Bittergiggle for the Windows
 DefaultGroupName=Bittergiggle for the Windows
 DisableProgramGroupPage=yes
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
+ArchitecturesAllowed=win64
+ArchitecturesInstallIn64BitMode=win64
 MinVersion=6.1
 PrivilegesRequired=lowest
 OutputDir=..\dist-packages\windows
