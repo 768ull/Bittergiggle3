@@ -1,6 +1,6 @@
-# Bittergiggle for Windows and Linux — Desktop 2.0.0
+# Bittergiggle for Windows and Linux — Desktop 2.0.1
 
-Desktop 2.0.0 is the Windows and Linux edition maintained in the third Bittergiggle repository. It uses the original PS Vita artwork and OGG source track, and brings desktop equivalents of the features in Bittergiggle Android 1.5.12. The app is a native desktop GUI using PySide6/Qt; its integrated browser uses Qt WebEngine (Chromium engine) and remains inside the app.
+Desktop 2.0.1 is the Windows and Linux edition maintained in the third Bittergiggle repository. It uses the original PS Vita artwork and OGG source track, and brings desktop equivalents of the features in Bittergiggle Android 1.5.12. The app is a native desktop GUI using PySide6/Qt; its integrated browser uses Qt WebEngine (Chromium engine) and remains inside the app.
 
 ## Shared features
 
@@ -24,13 +24,13 @@ Desktop 2.0.0 is the Windows and Linux edition maintained in the third Bittergig
 - Bittergiggle-for-the-Windows-x64.msi — 64-bit Windows Installer package.
 - Bittergiggle-for-the-Windows-Portable-x64.zip — extract and run Bittergiggle.exe.
 
-Supported target: Windows 10 or newer, x64. Windows 11 ARM64 can run the x64 build with Windows emulation. The app requires the Qt WebEngine runtime bundled into the packages. Windows installers are not Authenticode-signed; SmartScreen may display a warning.
+Supported Windows host: Windows 10 version 1809 or newer, x64. Qt 6.8 (including the bundled Qt WebEngine) requires Windows 10 1809 or later. The EXE installer has a lower Windows-version gate (Windows 7 level) so Wine-based launchers such as GameHub are not rejected by the installer before installation; this does not make the Qt application officially supported on Windows 7, and GameHub runtime compatibility still depends on its Wine/graphics implementation. Windows 11 ARM64 can run the x64 build with Windows emulation. Windows installers are not Authenticode-signed; SmartScreen may display a warning.
 
 ## Linux packages
 
 - Bittergiggle-for-the-Linux-x86_64.AppImage — portable AppImage; mark executable and run.
-- bittergiggle_2.0.0_amd64.deb — Debian/Ubuntu.
-- bittergiggle-2.0.0-1.x86_64.rpm — Fedora/RHEL/openSUSE family.
+- bittergiggle_2.0.1_amd64.deb — Debian/Ubuntu.
+- bittergiggle-2.0.1-1.x86_64.rpm — Fedora/RHEL/openSUSE family.
 - Bittergiggle-for-the-Linux-Portable-x86_64.tar.gz — portable PyInstaller folder.
 
 The published Linux packages target x86_64 and are built on Ubuntu 22.04. They require glibc 2.35 or newer and the host's supported X11/Wayland, graphics and audio libraries. ARM64/aarch64 Linux packages are not produced in this release. Linux packages are not GPG-signed.
