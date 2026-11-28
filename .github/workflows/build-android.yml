@@ -150,6 +150,8 @@ jobs:
           grep -Fq 'setOnLongClickListener' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'new File(new File(downloadsRoot, "BG Downloads"), filename)' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'request.setDestinationUri(Uri.fromFile(targetFile));' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'request.addRequestHeader("Referer", referer);' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'request.setMimeType(pendingDownloadMimeType);' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'filename.trim().startsWith(".")' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'imagem-' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'creatorWebDownloadsButton = createCreatorDownloadsControl();' app/src/main/java/com/bittergiggle/android/MainActivity.java
