@@ -1288,6 +1288,10 @@ public final class MainActivity extends Activity {
             }
             String cookie = CookieManager.getInstance().getCookie(pendingDownloadUrl);
             if (cookie != null && !cookie.isEmpty()) request.addRequestHeader("Cookie", cookie);
+            String referer = creatorWebView != null ? creatorWebView.getUrl() : null;
+            if (referer != null && referer.startsWith("https://")) {
+                request.addRequestHeader("Referer", referer);
+            }
             // A file URI inside the public Downloads folder allows
             // DownloadManager to create and use the BG Downloads subfolder.
             // Passing "BG Downloads/name" as a public-dir subPath is treated as
