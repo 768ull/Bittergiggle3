@@ -141,13 +141,18 @@ jobs:
             local delay=0
             while (( attempt <= 4 )); do
               set +e
-              gradle "$@" 2>&1 | tee "$log_file"
+              if [[ "$attempt" -eq 1 ]]; then
+                gradle "$@" 2>&1 | tee "$log_file"
+              else
+                gradle --refresh-dependencies "$@" 2>&1 | tee "$log_file"
+              fi
               status=${PIPESTATUS[0]}
               set -e
               if [[ "$status" -eq 0 ]]; then
                 return 0
               fi
-              if ! grep -Eiq 'status code 429|Too Many Requests|HTTP 429' "$log_file"; then
+              # Gradle can hide the original HTTP 429 behind generic dependency-resolution messages.
+              if ! grep -Eiq 'status code 429|Too Many Requests|HTTP 429|Could not (find|resolve)|Could not GET|Could not HEAD' "$log_file"; then
                 return "$status"
               fi
               if [[ "$attempt" -eq 4 ]]; then
