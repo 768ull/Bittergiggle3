@@ -1,15 +1,15 @@
-name: Build Bittergiggle Android 1.4.7
+name: Build Bittergiggle Android 1.4.8
 
 # Serialize Android releases so one run cannot publish stale APK files over another.
 concurrency:
-  group: bittergiggle-android-1.4.7-${{ github.ref }}
+  group: bittergiggle-android-1.4.8-${{ github.ref }}
   cancel-in-progress: false
 
 on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Publish the validated 1.4.7 APK as a GitHub Release"
+        description: "Publish the validated 1.4.8 APK as a GitHub Release"
         required: true
         type: boolean
         default: true
@@ -139,12 +139,14 @@ jobs:
           test -s "$apk" && test -s "$idsig"
           test "$(stat -c '%s' "$apk")" -ge 2000000
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.bittergiggle.android' versionCode='13' versionName='1.4.7'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android' versionCode='14' versionName='1.4.8'" "$RUNNER_TEMP/badging.txt"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_background" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_theme" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_audio_file_extension" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_audio_mime_type" "$RUNNER_TEMP/resources.txt"
+          gradle --no-daemon :app:dependencies --configuration debugRuntimeClasspath > "$RUNNER_TEMP/android-dependencies.txt"
+          grep -Fq "androidx.webkit:webkit:1.15.0" "$RUNNER_TEMP/android-dependencies.txt"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/apk-signature.txt" 2>&1
           for scheme in "Verified using v1 scheme (JAR signing): true" "Verified using v2 scheme (APK Signature Scheme v2): true" "Verified using v3 scheme (APK Signature Scheme v3): true"; do
             grep -Fq "$scheme" "$RUNNER_TEMP/apk-signature.txt"
@@ -159,7 +161,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: Bittergiggle-Android-1.4.7
+          name: Bittergiggle-Android-1.4.8
           path: |
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android.apk
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android.apk.idsig
@@ -226,32 +228,34 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Publish Release v1.4.7
+      - name: Publish Release v1.4.8
         if: ${{ inputs.publish_release }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="v1.4.7"
+          tag="v1.4.8"
           files=("$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk.idsig")
           notes="$RUNNER_TEMP/release-notes.md"
           cat > "$notes" <<'EOF'
-          ## Bittergiggle for the Android — 1.4.7
+          ## Bittergiggle for the Android — 1.4.8
 
-          Aplicativo Android nativo com controles de áudio e exportação dos arquivos de mídia.
+          Aplicativo Android nativo com exportação de mídia e menu de links do criador.
 
+          - Menu com links oficiais de Fuchsia The Jellyfish: página do projeto Bittergiggle, devlogs, perfil e redes sociais.
+          - As páginas abrem dentro do aplicativo em um navegador WebView com AndroidX WebKit 1.15.0.
+          - Downloads iniciados em páginas HTTPS são encaminhados ao Gerenciador de Downloads do Android.
           - Botão de imagem salva somente a arte estática original, sem barras pretas ou controles da interface, em Pictures/Bittergiggle.
           - Botão de download salva a trilha sonora incluída no aplicativo em Downloads/Bittergiggle.
-          - Arte e música são empacotadas dentro do APK; não precisam ser baixadas da internet para aparecer ou tocar.
+          - Arte e música permanecem empacotadas dentro do APK.
           - Controle de velocidade do áudio de 0,5× a 2×, com preferência salva no aparelho.
           - APK assinado com a chave exclusiva do Bittergiggle3; assinaturas V1/V2/V3 verificadas e sidecar V4 incluído.
-          - Build validado antes da publicação.
           EOF
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.4.7" --notes-file "$notes"
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.4.8" --notes-file "$notes"
           else
-            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.4.7" --notes-file "$notes"
+            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.4.8" --notes-file "$notes"
           fi
 
       - name: Remove temporary private source and signing files
