@@ -1,6 +1,6 @@
-# Bittergiggle for Windows and Linux — Desktop 2.0.2
+# Bittergiggle for Windows and Linux — Desktop 2.0.3
 
-Desktop 2.0.2 is the Windows and Linux edition maintained in the third Bittergiggle repository. It uses the original PS Vita artwork and OGG source track, and brings desktop equivalents of the features in Bittergiggle Android 1.5.12. The app is a native desktop GUI using PySide6/Qt; its integrated browser uses Qt WebEngine (Chromium engine) and remains inside the app.
+Desktop 2.0.3 is the Windows and Linux edition maintained in the third Bittergiggle repository. It uses the original PS Vita artwork and OGG source track, and brings desktop equivalents of the features in Bittergiggle Android 1.5.12. The app is a native desktop GUI using PySide6/Qt; its integrated browser uses Qt WebEngine (Chromium engine) and remains inside the app.
 
 ## Shared features
 
@@ -24,13 +24,13 @@ Desktop 2.0.2 is the Windows and Linux edition maintained in the third Bittergig
 - Bittergiggle-for-the-Windows-x64.msi — 64-bit Windows Installer package.
 - Bittergiggle-for-the-Windows-Portable-x64.zip — extract and run Bittergiggle.exe.
 
-Supported Windows host: Windows 10 version 1809 or newer, x64. Qt 6.8 (including the bundled Qt WebEngine) requires Windows 10 1809 or later. The EXE installer now checks for a 64-bit Windows environment instead of requiring the x64-compatible architecture flag, because Wine-based launchers may expose a different CPU capability to setup. The application payload remains x64; on Windows ARM64, use Windows 11 with x64 emulation. GameHub runtime compatibility on Android still depends on its Wine/Box64 and graphics implementation. Windows installers are not Authenticode-signed; SmartScreen may display a warning.
+Supported Windows host: Windows 10 version 1809 or newer, x64. Qt 6.8 (including the bundled Qt WebEngine) requires Windows 10 1809 or later. The EXE installer uses ZIP/Deflate compression with independent per-file streams (no solid compression) to reduce memory pressure and avoid a single large LZMA2 stream in Wine-based environments. Its setup smoke test compares the SHA-256 of Qt6ShaderTools.dll before and after extraction. It checks for a 64-bit Windows environment instead of requiring the x64-compatible architecture flag, because Wine-based launchers may expose a different CPU capability to setup. The application payload remains x64; on Windows ARM64, use Windows 11 with x64 emulation. GameHub runtime compatibility on Android still depends on its Wine/Box64 and graphics implementation. Windows installers are not Authenticode-signed; SmartScreen may display a warning.
 
 ## Linux packages
 
 - Bittergiggle-for-the-Linux-x86_64.AppImage — portable AppImage; mark executable and run.
-- bittergiggle_2.0.2_amd64.deb — Debian/Ubuntu.
-- bittergiggle-2.0.2-1.x86_64.rpm — Fedora/RHEL/openSUSE family.
+- bittergiggle_2.0.3_amd64.deb — Debian/Ubuntu.
+- bittergiggle-2.0.3-1.x86_64.rpm — Fedora/RHEL/openSUSE family.
 - Bittergiggle-for-the-Linux-Portable-x86_64.tar.gz — portable PyInstaller folder.
 
 The published Linux packages target x86_64 and are built on Ubuntu 22.04. They require glibc 2.35 or newer and the host's supported X11/Wayland, graphics and audio libraries. ARM64/aarch64 Linux packages are not produced in this release. Linux packages are not GPG-signed.

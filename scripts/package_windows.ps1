@@ -81,6 +81,14 @@ $installedExe = Join-Path $smokeInstall "Bittergiggle.exe"
 if (!(Test-Path $installedExe)) { throw "Installed executable was not found in the smoke-test directory" }
 if (!(Test-Path (Join-Path $smokeInstall "_internal\PySide6"))) { throw "Qt/PySide6 runtime was not included in the installer" }
 if (!(Test-Path (Join-Path $smokeInstall "_internal\base_library.zip"))) { throw "Python runtime archive is missing from the installer" }
+$qtSourceDll = Join-Path $dist "_internal\PySide6\Qt6ShaderTools.dll"
+$qtInstalledDll = Join-Path $smokeInstall "_internal\PySide6\Qt6ShaderTools.dll"
+if (!(Test-Path $qtSourceDll)) { throw "Qt6ShaderTools.dll is missing from the PyInstaller build" }
+if (!(Test-Path $qtInstalledDll)) { throw "Qt6ShaderTools.dll is missing from the installed package" }
+$sourceQtHash = (Get-FileHash -LiteralPath $qtSourceDll -Algorithm SHA256).Hash
+$installedQtHash = (Get-FileHash -LiteralPath $qtInstalledDll -Algorithm SHA256).Hash
+if ($sourceQtHash -ne $installedQtHash) { throw "Qt6ShaderTools.dll changed during installer extraction (SHA-256 mismatch)" }
+Write-Host "Qt6ShaderTools.dll SHA-256 verified after installation: $installedQtHash"
 $webEngineProcess = Get-ChildItem -LiteralPath (Join-Path $smokeInstall "_internal") -Filter "QtWebEngineProcess.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
 if (!$webEngineProcess) { throw "QtWebEngineProcess.exe was not bundled" }
 $env:QT_QPA_PLATFORM = "offscreen"

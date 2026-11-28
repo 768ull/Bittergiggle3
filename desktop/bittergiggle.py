@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
     QWidget, QHeaderView, QAbstractItemView,
 )
 
-APP_VERSION = "2.0.2"
+APP_VERSION = "2.0.3"
 ARTWORK_SIZE = (960, 544)
 SHUTDOWN_SECONDS = 1.4
 PLAYBACK_SPEEDS = (0.50, 0.75, 1.00, 1.25, 1.50, 1.75, 2.00)

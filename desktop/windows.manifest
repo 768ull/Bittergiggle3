@@ -3,7 +3,7 @@
   <assemblyIdentity
     type="win32"
     name="Bittergiggle.Desktop"
-    version="2.0.2.0"
+    version="2.0.3.0"
     processorArchitecture="amd64" />
   <description>Bittergiggle for the Windows</description>
   <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">

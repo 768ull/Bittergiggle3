@@ -3,7 +3,7 @@
 [Setup]
 AppId={{8F8F26C1-3EF2-4BA1-A01C-F0B700B6D7E3}
 AppName=Bittergiggle for the Windows
-AppVersion=2.0.2
+AppVersion=2.0.3
 AppPublisher=Bittergiggle
 DefaultDirName={localappdata}\Programs\Bittergiggle for the Windows
 DefaultGroupName=Bittergiggle for the Windows
@@ -16,8 +16,8 @@ OutputDir=..\dist-packages\windows
 OutputBaseFilename=Bittergiggle-for-the-Windows-Setup
 SetupIconFile={#AppSource}\_internal\assets\Bittergiggle.ico
 UninstallDisplayIcon={app}\Bittergiggle.exe
-Compression=lzma2
-SolidCompression=yes
+Compression=zip/9
+SolidCompression=no
 WizardStyle=modern
 
 [Languages]

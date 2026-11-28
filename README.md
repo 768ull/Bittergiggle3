@@ -63,4 +63,4 @@ A versão desktop usa uma interface nativa, navegador Chromium interno, gerencia
 
 ### Compilação desktop
 
-A ação independente **Build Bittergiggle Desktop 2.0.2 for Windows and Linux** está em [Actions](https://github.com/768ull/Bittergiggle3/actions/workflows/build-desktop.yml). Ela pode ser iniciada manualmente em **Actions → Build Bittergiggle Desktop 2.0.2 for Windows and Linux → Run workflow**. A ação Android permanece separada em seu próprio workflow.
+A ação independente **Build Bittergiggle Desktop 2.0.3 for Windows and Linux** está em [Actions](https://github.com/768ull/Bittergiggle3/actions/workflows/build-desktop.yml). Ela pode ser iniciada manualmente em **Actions → Build Bittergiggle Desktop 2.0.3 for Windows and Linux → Run workflow**. A ação Android permanece separada em seu próprio workflow.
