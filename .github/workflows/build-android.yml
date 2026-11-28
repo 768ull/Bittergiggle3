@@ -194,7 +194,7 @@ jobs:
           grep -Fq 'creatorWebDownloadsProgress.setText("");' app/src/main/java/com/bittergiggle/android/MainActivity.java
           ! grep -Fq 'creatorWebDownloadsIcon.setText("✓")' app/src/main/java/com/bittergiggle/android/MainActivity.java
           ! grep -Fq 'hasSuccessfulLatestCreatorDownload' app/src/main/java/com/bittergiggle/android/MainActivity.java
-          grep -Fq 'new LinearLayout.LayoutParams(dp(44), dp(44))' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'new LinearLayout.LayoutParams(dp(40), dp(44))' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'showCreatorImageDownloadDialog' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'save.setText("⬇  SALVAR IMAGEM");' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'createMediaButton("CANCELAR"' app/src/main/java/com/bittergiggle/android/MainActivity.java
