@@ -387,8 +387,6 @@ public final class MainActivity extends Activity {
     }
 
     private Button createExitButton() {
-
-    private Button createExitButton() {
         Button button = new Button(this);
         button.setText("❌");
         button.setTextColor(Color.WHITE);

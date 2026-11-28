@@ -220,6 +220,8 @@ jobs:
           grep -Fq 'startCreatorLongPressDownload' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'isKnownCreatorDownloadLink' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'playPauseButton = createMediaButton("⏸️", "Pausar música");' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          test "$(grep -Fc 'private Button createExitButton() {' app/src/main/java/com/bittergiggle/android/MainActivity.java)" -eq 1
+          ! grep -Fq 'private Button createExitButton() {\n' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private boolean userPausedPlayback;' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private void toggleBackgroundMusic()' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'userPausedPlayback = true;' app/src/main/java/com/bittergiggle/android/MainActivity.java
