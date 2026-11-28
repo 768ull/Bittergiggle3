@@ -149,7 +149,11 @@ jobs:
           grep -Fq "androidx.webkit:webkit:1.15.0" "$RUNNER_TEMP/android-dependencies.txt"
           grep -Fq 'setOnLongClickListener' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'BG Downloads/' app/src/main/java/com/bittergiggle/android/MainActivity.java
-          grep -Fq 'creatorWebDownloadsButton.setText("⬇ " + activeItem.progress + "%")' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'creatorWebDownloadsButton = createCreatorDownloadsControl();' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'creatorWebDownloadsProgress.setText(' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'creatorWebDownloadsIcon.setText("↓")' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'creatorWebDownloadsIcon.setText("✓")' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'new LinearLayout.LayoutParams(dp(44), dp(44))' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'showCreatorImageDownloadDialog' app/src/main/java/com/bittergiggle/android/MainActivity.java
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/apk-signature.txt" 2>&1
           for scheme in "Verified using v1 scheme (JAR signing): true" "Verified using v2 scheme (APK Signature Scheme v2): true" "Verified using v3 scheme (APK Signature Scheme v3): true"; do
