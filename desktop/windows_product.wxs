@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="Bittergiggle for the Windows" Language="1033"
+           Version="2.0.0" Manufacturer="Bittergiggle"
+           UpgradeCode="D3B45136-F132-4D37-9FC6-FB831F9F5F6A">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Bittergiggle for the Windows is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="BittergiggleIcon" SourceFile="$(var.SourceDir)\_internal\assets\Bittergiggle.ico" />
+    <Property Id="ARPPRODUCTICON" Value="BittergiggleIcon" />
+    <Feature Id="ProductFeature" Title="Bittergiggle for the Windows" Level="1">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLFOLDER" Name="Bittergiggle for the Windows" />
+      </Directory>
+      <Directory Id="CommonProgramsFolder" />
+    </Directory>
+    <DirectoryRef Id="CommonProgramsFolder">
+      <Component Id="StartMenuShortcut" Guid="*">
+        <Shortcut Id="StartMenuShortcut" Name="Bittergiggle for the Windows"
+                  Target="[INSTALLFOLDER]Bittergiggle.exe"
+                  WorkingDirectory="INSTALLFOLDER" />
+        <RemoveFolder Id="RemoveProgramMenuFolder" On="uninstall" />
+        <RegistryValue Root="HKLM" Key="Software\Bittergiggle\Windows"
+                       Name="installed" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+  </Product>
+</Wix>

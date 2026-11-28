@@ -50,3 +50,17 @@ O arquivo P12 e a senha devem permanecer fora do repositório público e ser gua
 Android 1.5.12 — package name `com.bittergiggle.android`, versionCode 28.
 
 O workflow valida o APK e suas assinaturas V1/V2/V3, gera o sidecar V4 `.idsig` e checksums, e pode publicar a Release após as validações.
+
+
+## Versões para Windows e Linux
+
+O mesmo repositório também contém a edição desktop, independente do aplicativo Android:
+
+- **Windows 10 ou superior (x64):** instalador EXE, pacote MSI e ZIP portátil.
+- **Linux (x86_64):** AppImage, DEB, RPM e TAR.GZ portátil.
+
+A versão desktop usa uma interface nativa, navegador Chromium interno, gerenciador de downloads com pausar/retomar/cancelar/excluir, visualizador de mídia e controles de música original/invertida. Consulte [DESKTOP_README.md](DESKTOP_README.md).
+
+### Compilação desktop
+
+A ação independente **Build Bittergiggle Desktop 2.0.0 for Windows and Linux** está em [Actions](https://github.com/768ull/Bittergiggle3/actions/workflows/build-desktop.yml). Ela pode ser iniciada manualmente em **Actions → Build Bittergiggle Desktop 2.0.0 for Windows and Linux → Run workflow**. A ação Android permanece separada em seu próprio workflow.

@@ -1,0 +1,238 @@
+name: Build Bittergiggle Desktop 2.0.0 for Windows and Linux
+
+concurrency:
+  group: bittergiggle-desktop-2.0.0-${{ github.ref }}
+  cancel-in-progress: false
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - "scripts/prepare_desktop_assets.py"
+      - "scripts/package_windows.ps1"
+      - "scripts/package_linux.sh"
+      - "requirements-desktop.txt"
+      - "bittergiggle (1).vpk"
+      - "DESKTOP_README.md"
+      - ".github/workflows/build-desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  prepare_release:
+    name: Prepare draft desktop release
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Create or reset draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="desktop-v2.0.0"
+          notes="$RUNNER_TEMP/bittergiggle-desktop-release.md"
+          cat > "$notes" <<'EOF'
+          ## Bittergiggle Desktop 2.0.0 — Windows and Linux
+
+          A complete desktop edition based on the original Windows/Linux project, expanded to match the desktop equivalents of Bittergiggle Android 1.5.12.
+
+          - Native desktop application with the original 960x544 artwork and verified PS Vita media.
+          - Original and genuinely time-reversed looping soundtracks, pause/resume and saved playback speed from 0.5x to 2.0x.
+          - Save the original artwork and download either soundtrack separately.
+          - Creator links and an integrated Chromium-based browser with address/search, back, forward, home, reload and zoom.
+          - In-app download manager with progress, pause, resume, cancel, delete and file opening.
+          - Right-click image/media saving and direct file-link downloads.
+          - Internal image/audio/video viewing and operating-system file opening for other formats.
+          - Synchronized 1.4-second image/audio fade on exit.
+
+          WINDOWS: 64-bit EXE installer, MSI and portable ZIP. Windows 10 or newer; x64. Windows 11 ARM64 can use x64 emulation.
+          LINUX: x86_64 AppImage, DEB, RPM and portable TAR.GZ. Built on Ubuntu 22.04; glibc 2.35 or newer.
+
+          Windows installers are not Authenticode-signed. Linux packages are not GPG-signed. SHA256SUMS.txt and a combined installer ZIP are generated after both platform jobs pass.
+          EOF
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --draft --title "Bittergiggle Desktop for Windows and Linux 2.0.0" --notes-file "$notes"
+          else
+            gh release create "$tag" --draft --title "Bittergiggle Desktop for Windows and Linux 2.0.0" --notes-file "$notes" --target "$GITHUB_SHA"
+          fi
+
+  windows:
+    name: Windows EXE, MSI and portable ZIP
+    needs: [prepare_release]
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install desktop build dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-desktop.txt
+      - name: Check desktop Python syntax
+        run: python -m py_compile desktop/bittergiggle.py scripts/prepare_desktop_assets.py
+      - name: Verify original media and generate inverted soundtrack
+        run: python scripts/prepare_desktop_assets.py
+      - name: Build and self-test Windows app
+        shell: pwsh
+        run: |
+          $pyInstallerArgs = @(
+            "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--onedir",
+            "--name", "Bittergiggle",
+            "--icon", "desktop/assets/Bittergiggle.ico",
+            "--version-file", "desktop/windows_version_info.txt",
+            "--add-data", "desktop/assets;assets",
+            "--collect-all", "PySide6.QtWebEngineCore",
+            "--collect-all", "PySide6.QtWebEngineWidgets",
+            "--collect-all", "PySide6.QtMultimedia",
+            "--collect-all", "PySide6.QtMultimediaWidgets",
+            "--collect-all", "shiboken6",
+            "--collect-all", "soundfile",
+            "--hidden-import", "PySide6.QtWebEngineCore",
+            "--hidden-import", "PySide6.QtWebEngineWidgets",
+            "--hidden-import", "PySide6.QtMultimedia",
+            "--hidden-import", "PySide6.QtMultimediaWidgets",
+            "desktop/bittergiggle.py"
+          )
+          python @pyInstallerArgs
+          if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
+          $env:QT_QPA_PLATFORM = "offscreen"
+          & "dist\Bittergiggle\Bittergiggle.exe" --self-test
+          if ($LASTEXITCODE -ne 0) { throw "Windows executable self-test failed" }
+      - name: Create Windows installers and smoke-test installation
+        shell: pwsh
+        run: ./scripts/package_windows.ps1
+      - name: Upload Windows packages to draft Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $releaseAssets = @(
+            "dist-packages/windows/Bittergiggle-for-the-Windows-Setup.exe",
+            "dist-packages/windows/Bittergiggle-for-the-Windows-x64.msi",
+            "dist-packages/windows/Bittergiggle-for-the-Windows-Portable-x64.zip"
+          )
+          gh release upload desktop-v2.0.0 @releaseAssets --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Could not upload Windows packages" }
+
+  linux:
+    name: Linux AppImage, DEB, RPM and portable TAR.GZ
+    needs: [prepare_release]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install Linux system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            patchelf desktop-file-utils dpkg-dev rpm wget file \
+            libgl1 libegl1 libx11-6 libx11-xcb1 libxext6 libxrender1 \
+            libxrandr2 libxcursor1 libxinerama1 libxi6 libxkbcommon0 \
+            libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 \
+            libxcb-shape0 libxcb-xinerama0 libxcb-randr0 libxcb-render-util0 \
+            libxcb-xfixes0 libxcb-sync1 libxcb-xkb1 libnss3 libasound2
+      - name: Install desktop build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-desktop.txt
+      - name: Check desktop Python syntax
+        run: python -m py_compile desktop/bittergiggle.py scripts/prepare_desktop_assets.py
+      - name: Verify original media and generate inverted soundtrack
+        run: python scripts/prepare_desktop_assets.py
+      - name: Build and self-test Linux app
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python -m PyInstaller --noconfirm --clean --windowed --onedir \
+            --name Bittergiggle \
+            --icon desktop/assets/Bittergiggle-icon.png \
+            --add-data "desktop/assets:assets" \
+            --collect-all PySide6.QtWebEngineCore \
+            --collect-all PySide6.QtWebEngineWidgets \
+            --collect-all PySide6.QtMultimedia \
+            --collect-all PySide6.QtMultimediaWidgets \
+            --collect-all shiboken6 \
+            --collect-all soundfile \
+            --hidden-import PySide6.QtWebEngineCore \
+            --hidden-import PySide6.QtWebEngineWidgets \
+            --hidden-import PySide6.QtMultimedia \
+            --hidden-import PySide6.QtMultimediaWidgets \
+            desktop/bittergiggle.py
+          QT_QPA_PLATFORM=offscreen dist/Bittergiggle/Bittergiggle --self-test
+      - name: Create Linux packages
+        run: bash scripts/package_linux.sh
+      - name: Upload Linux packages to draft Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload desktop-v2.0.0 dist-packages/linux/* --clobber
+
+  publish:
+    name: Validate all seven packages and publish release
+    needs: [windows, linux]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify package files, create checksums and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="desktop-v2.0.0"
+          mkdir -p release-assets
+          gh release download "$tag" --dir release-assets
+          cd release-assets
+          rm -f SHA256SUMS.txt LEIA-ME.txt Bittergiggle-Windows-Linux-Installers.zip
+          expected=(
+            "Bittergiggle-for-the-Windows-Setup.exe"
+            "Bittergiggle-for-the-Windows-x64.msi"
+            "Bittergiggle-for-the-Windows-Portable-x64.zip"
+            "Bittergiggle-for-the-Linux-x86_64.AppImage"
+            "bittergiggle_2.0.0_amd64.deb"
+            "bittergiggle-2.0.0-1.x86_64.rpm"
+            "Bittergiggle-for-the-Linux-Portable-x86_64.tar.gz"
+          )
+          for asset in "${expected[@]}"; do
+            test -s "$asset" || { echo "Missing or empty release asset: $asset"; exit 1; }
+            echo "Verified $asset: $(stat -c '%s bytes' "$asset")"
+          done
+          cat > LEIA-ME.txt <<'EOF'
+          BITTERGIGGLE DESKTOP 2.0.0 — WINDOWS / LINUX
+
+          WINDOWS
+          - EXE: Bittergiggle-for-the-Windows-Setup.exe
+          - MSI: Bittergiggle-for-the-Windows-x64.msi
+          - Portable: Bittergiggle-for-the-Windows-Portable-x64.zip
+
+          LINUX x86_64
+          - AppImage: Bittergiggle-for-the-Linux-x86_64.AppImage
+          - DEB: bittergiggle_2.0.0_amd64.deb
+          - RPM: bittergiggle-2.0.0-1.x86_64.rpm
+          - Portable: Bittergiggle-for-the-Linux-Portable-x86_64.tar.gz
+
+          The internal browser is Chromium-based and opens inside Bittergiggle. Audio files are saved in Downloads/Bittergiggle; browser downloads use Downloads/BG Downloads.
+          Windows installers are not Authenticode-signed. Linux packages are not GPG-signed.
+          EOF
+          sha256sum "${expected[@]}" LEIA-ME.txt > SHA256SUMS.txt
+          zip -9 -q Bittergiggle-Windows-Linux-Installers.zip "${expected[@]}" LEIA-ME.txt SHA256SUMS.txt
+          sha256sum Bittergiggle-Windows-Linux-Installers.zip >> SHA256SUMS.txt
+          cd ..
+          gh release upload "$tag" \
+            release-assets/LEIA-ME.txt \
+            release-assets/SHA256SUMS.txt \
+            release-assets/Bittergiggle-Windows-Linux-Installers.zip --clobber
+          gh release edit "$tag" --draft=false
+          state=$(gh release view "$tag" --json isDraft --jq .isDraft)
+          test "$state" = "false"
+          echo "All seven Windows/Linux packages were verified and release $tag was published."

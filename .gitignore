@@ -16,3 +16,11 @@ media-report.txt
 *.pem
 *.idsig
 *.properties.local
+
+# Generated desktop media and PyInstaller outputs
+desktop/assets/
+dist/
+dist-packages/
+*.spec
+__pycache__/
+*.py[cod]
