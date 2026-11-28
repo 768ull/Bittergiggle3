@@ -15,7 +15,7 @@ O arquivo P12 e a senha não ficam no código-fonte. Consulte [ACTIONS-SECRETS-S
 
 Fingerprint SHA-256 do novo certificado:
 
-`53f5bff71cddaf9702a4f9a083287ddd8d2f42104ad7498d0ac2dc4f889e04f7`
+`cc1b9802d33f350af2944b151a1f2dfd7f82064fb872bb5d9d6a01b4d25e7a06`
 
 O workflow compara o fingerprint antes da compilação e valida novamente o APK final.
 
