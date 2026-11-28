@@ -37,6 +37,7 @@ import android.view.WindowInsetsController;
 import android.view.animation.DecelerateInterpolator;
 import android.webkit.CookieManager;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -215,10 +216,12 @@ public final class MainActivity extends Activity {
 
         linksButton = createMediaButton("🔗", "Abrir links do criador Fuchsia The Jellyfish");
         FrameLayout.LayoutParams linksButtonParams = new FrameLayout.LayoutParams(
-                dp(40), dp(40), Gravity.TOP | Gravity.END
+                dp(40), dp(40), Gravity.TOP | Gravity.START
         );
-        linksButtonParams.topMargin = dp(218);
-        linksButtonParams.setMarginEnd(dp(10));
+        // Put the fifth button in the opposite pillarbox so it stays visible
+        // on short landscape screens without covering the artwork.
+        linksButtonParams.topMargin = dp(10);
+        linksButtonParams.setMarginStart(dp(10));
         screen.addView(linksButton, linksButtonParams);
         linksButton.setOnClickListener(view -> {
             if (creatorLinksMenuOverlay != null) dismissCreatorLinksMenu();
@@ -993,6 +996,11 @@ public final class MainActivity extends Activity {
 
         creatorWebView.setWebViewClient(new WebViewClient() {
             @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return shouldOverrideUrlLoading(view, request.getUrl().toString());
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, String nextUrl) {
                 Uri next = Uri.parse(nextUrl);
                 if (!"https".equalsIgnoreCase(next.getScheme())) {
@@ -1038,7 +1046,7 @@ public final class MainActivity extends Activity {
 
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-                closeCreatorBrowser();
+                closeCreatorBrowser(false);
                 Toast.makeText(MainActivity.this,
                         "A página foi fechada porque o componente WebView reiniciou.",
                         Toast.LENGTH_LONG).show();
@@ -1082,6 +1090,10 @@ public final class MainActivity extends Activity {
     }
 
     private void closeCreatorBrowser() {
+        closeCreatorBrowser(true);
+    }
+
+    private void closeCreatorBrowser(boolean clearPageBeforeDestroy) {
         WebView old = creatorWebView;
         creatorWebView = null;
         creatorWebProgress = null;
@@ -1094,7 +1106,7 @@ public final class MainActivity extends Activity {
         }
         if (old != null) {
             old.stopLoading();
-            old.loadUrl("about:blank");
+            if (clearPageBeforeDestroy) old.loadUrl("about:blank");
             old.setWebChromeClient(null);
             old.setWebViewClient(new WebViewClient());
             old.destroy();
