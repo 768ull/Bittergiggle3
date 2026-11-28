@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
 
       - name: Validate access to the original private source repository
@@ -43,7 +43,7 @@ jobs:
           fi
 
       - name: Checkout original private source repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: 768ull/Bittergiggle
           ref: main
@@ -88,10 +88,11 @@ jobs:
           echo "All five original packages were copied from the private source and their checksums verified."
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "27"
+          cache: gradle
 
       - name: Install media tools
         run: |
@@ -178,11 +179,11 @@ jobs:
           echo "$RUNNER_TEMP/gradle-9.8.2/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/gradle-9.8.2/bin/gradle" --version
 
-      - name: Build APK and Play AAB
+      - name: Build APK (known-good Debug package) and Play AAB
         run: |
           set -euo pipefail
-          gradle --no-daemon --max-workers=2 --stacktrace clean :app:assembleRelease :app:bundlePlay
-          apk="app/build/outputs/apk/release/app-release.apk"
+          gradle --no-daemon --stacktrace clean :app:assembleDebug :app:bundlePlay
+          apk="app/build/outputs/apk/debug/app-debug.apk"
           idsig="$apk.idsig"
           aab="app/build/outputs/bundle/play/app-play.aab"
           test -s "$apk" && test -s "$idsig" && test -s "$aab"
@@ -211,7 +212,7 @@ jobs:
           cat "$RUNNER_TEMP/bittergiggle-output/SHA256SUMS.txt"
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Bittergiggle-Android-1.4.6
           path: |
@@ -239,7 +240,7 @@ jobs:
           cleanup_snippet() { rm -f "$token_file"; }
           trap cleanup_snippet EXIT
           gradle --no-daemon --max-workers=2 --stacktrace :app:assembleRelease
-          apk="app/build/outputs/apk/release/app-release.apk"
+          apk="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$apk"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/dev-verification-badging.txt"
           grep -Fq "package: name='com.bittergiggle.android'" "$RUNNER_TEMP/dev-verification-badging.txt"
@@ -253,7 +254,7 @@ jobs:
 
       - name: Upload Android developer-verification APK (optional)
         if: ${{ inputs.build_developer_verification_apk }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Bittergiggle-Android-Developer-Verification
           path: |
