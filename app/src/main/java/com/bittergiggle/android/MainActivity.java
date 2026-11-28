@@ -78,9 +78,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import org.json.JSONArray;
-import org.json.JSONObject;
-import org.json.JSONTokener;
 
 public final class MainActivity extends Activity {
     private static final long EXIT_ANIMATION_DURATION_MS = 1400L;
@@ -163,8 +160,6 @@ public final class MainActivity extends Activity {
     private Button creatorDownloadedAudioPlayButton;
     private boolean creatorDownloadedAudioPrepared;
     private boolean resumeDownloadedMediaAfterPause;
-    private FrameLayout creatorPageMediaOverlay;
-    private LinearLayout creatorPageMediaRows;
     private final Map<Long, CreatorDownloadItem> creatorDownloads = new LinkedHashMap<>();
     private final Handler creatorDownloadHandler = new Handler(Looper.getMainLooper());
     private final Handler creatorMediaHandler = new Handler(Looper.getMainLooper());
@@ -996,177 +991,51 @@ public final class MainActivity extends Activity {
         showCreatorWebView(link[0], link[2]);
     }
 
-    private void scanCreatorPageMedia() {
-        if (creatorWebView == null) return;
-        Toast.makeText(this, "Procurando áudios e vídeos nesta página…", Toast.LENGTH_SHORT).show();
-        String script = "(function(){"
-                + "var result=[], seen={};"
-                + "['audio','video'].forEach(function(tag){"
-                + "document.querySelectorAll(tag).forEach(function(el){"
-                + "var sources=[];"
-                + "if(el.currentSrc||el.src) sources.push({url:el.currentSrc||el.src,type:el.getAttribute('type')||''});"
-                + "el.querySelectorAll('source[src]').forEach(function(src){sources.push({url:src.src,type:src.type||''});});"
-                + "sources.forEach(function(source){"
-                + "var url=source.url||'';"
-                + "if(!/^https:\\/\\//i.test(url)||/\\.(m3u8|mpd)(?:[?#]|$)/i.test(url)||seen[url]) return;"
-                + "seen[url]=true;"
-                + "var mime=source.type||'';"
-                + "if(!/^audio\\//i.test(mime)&&!/^video\\//i.test(mime)) mime=tag==='video'?'video/mp4':'audio/mpeg';"
-                + "result.push({url:url,mime:mime,kind:tag});"
-                + "});"
-                + "});"
-                + "});"
-                + "return JSON.stringify(result);"
-                + "})()";
-        creatorWebView.evaluateJavascript(script, value -> {
-            try {
-                Object decoded = new JSONTokener(value == null ? "null" : value).nextValue();
-                JSONArray sources;
-                if (decoded instanceof String) {
-                    sources = new JSONArray((String) decoded);
-                } else if (decoded instanceof JSONArray) {
-                    sources = (JSONArray) decoded;
-                } else {
-                    sources = new JSONArray();
-                }
-                if (sources.length() == 0) {
-                    Toast.makeText(this,
-                            "Não encontrei arquivos diretos de áudio ou vídeo nesta página. Transmissões protegidas ou temporárias não podem ser baixadas por este botão.",
-                            Toast.LENGTH_LONG).show();
-                    return;
-                }
-                showCreatorPageMediaPanel(sources);
-            } catch (Exception error) {
-                android.util.Log.w("Bittergiggle", "Não foi possível ler as mídias da página.", error);
-                Toast.makeText(this, "Não foi possível identificar as mídias desta página.",
-                        Toast.LENGTH_LONG).show();
-            }
-        });
+    private boolean isKnownCreatorDownloadLink(String url) {
+        if (url == null || !url.startsWith("https://")) return false;
+        String path = Uri.parse(url).getPath();
+        if (path == null) return false;
+        String extension = MimeTypeMap.getFileExtensionFromUrl(path);
+        if (extension == null || extension.trim().isEmpty()) return false;
+        switch (extension.toLowerCase(Locale.ROOT)) {
+            case "mp4": case "m4v": case "webm": case "mov": case "mkv":
+            case "mp3": case "m4a": case "aac": case "ogg": case "opus": case "wav": case "flac":
+            case "zip": case "7z": case "rar": case "tar": case "gz":
+            case "pkg": case "vpk": case "wad": case "iso": case "bin": case "cue":
+            case "apk": case "pdf": case "epub": case "txt":
+            case "doc": case "docx": case "xls": case "xlsx": case "ppt": case "pptx":
+                return true;
+            default:
+                return false;
+        }
     }
 
-    private void showCreatorPageMediaPanel(JSONArray sources) {
-        dismissCreatorPageMediaPanel();
-        if (rootLayout == null) return;
-        FrameLayout overlay = new FrameLayout(this);
-        overlay.setBackgroundColor(Color.argb(178, 0, 0, 0));
-        overlay.setClickable(true);
-        overlay.setFocusable(true);
-        overlay.setOnClickListener(view -> dismissCreatorPageMediaPanel());
-
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(12), dp(10), dp(12), dp(10));
-        panel.setBackground(new GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{Color.rgb(31, 43, 34), Color.rgb(12, 17, 14)}
-        ));
-        panel.setElevation(dp(14));
-        panel.setClickable(true);
-        panel.setOnClickListener(view -> { /* consume taps inside the panel */ });
-
-        LinearLayout header = new LinearLayout(this);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = new TextView(this);
-        title.setText("♫ ÁUDIO E VÍDEO DA PÁGINA");
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        header.addView(title, new LinearLayout.LayoutParams(0, dp(42), 1f));
-        Button close = createMediaButton("×", "Fechar lista de mídias");
-        header.addView(close, new LinearLayout.LayoutParams(dp(40), dp(40)));
-        close.setOnClickListener(view -> dismissCreatorPageMediaPanel());
-        panel.addView(header);
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.setVerticalScrollBarEnabled(true);
-        creatorPageMediaRows = new LinearLayout(this);
-        creatorPageMediaRows.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(creatorPageMediaRows, new ScrollView.LayoutParams(
-                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT
-        ));
-        panel.addView(scroll, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
-        ));
-
-        for (int i = 0; i < sources.length(); i++) {
-            JSONObject source = sources.optJSONObject(i);
-            if (source == null) continue;
-            String url = source.optString("url", "");
-            String mime = source.optString("mime", "");
-            String kind = source.optString("kind", "");
-            if (!url.startsWith("https://")
-                    || (!mime.toLowerCase(Locale.ROOT).startsWith("audio/")
-                    && !mime.toLowerCase(Locale.ROOT).startsWith("video/"))) continue;
-
-            String filename = URLUtil.guessFileName(url, null, mime);
-            if (filename == null || filename.trim().isEmpty()) {
-                filename = (kind.equals("video") ? "video" : "audio") + "-" + (i + 1);
-            }
-
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(5), dp(7), dp(5), dp(7));
-            LinearLayout details = new LinearLayout(this);
-            details.setOrientation(LinearLayout.VERTICAL);
-            TextView fileName = new TextView(this);
-            fileName.setText(filename);
-            fileName.setTextColor(Color.WHITE);
-            fileName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-            fileName.setMaxLines(2);
-            fileName.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            details.addView(fileName);
-            TextView typeLabel = new TextView(this);
-            typeLabel.setText(kind.equals("video") ? "VÍDEO" : "ÁUDIO");
-            typeLabel.setTextColor(Color.rgb(194, 211, 197));
-            typeLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
-            details.addView(typeLabel);
-            row.addView(details, new LinearLayout.LayoutParams(0,
-                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-
-            Button download = createMediaButton("BAIXAR", "Baixar " + (kind.equals("video") ? "vídeo" : "áudio"));
-            download.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
-            row.addView(download, new LinearLayout.LayoutParams(dp(88), dp(40)));
-            final String mediaUrl = url;
-            final String mediaMime = mime;
-            final String mediaFilename = filename;
-            download.setOnClickListener(view -> {
-                dismissCreatorPageMediaPanel();
-                String agent = creatorWebView != null
-                        ? creatorWebView.getSettings().getUserAgentString() : null;
-                requestCreatorWebDownload(mediaUrl, agent, null, mediaMime, mediaFilename);
-            });
-            creatorPageMediaRows.addView(row, new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ));
+    private void startCreatorLongPressDownload(String url, String fallbackMimeType) {
+        if (url == null || !url.toLowerCase(Locale.ROOT).startsWith("https://")) {
+            Toast.makeText(this,
+                    "Este conteúdo não tem um endereço HTTPS direto para baixar.",
+                    Toast.LENGTH_LONG).show();
+            return;
         }
-
-        if (creatorPageMediaRows.getChildCount() == 0) {
-            TextView empty = new TextView(this);
-            empty.setText("Não há arquivos diretos compatíveis para baixar nesta página.");
-            empty.setTextColor(Color.WHITE);
-            empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            empty.setPadding(dp(6), dp(14), dp(6), dp(14));
-            creatorPageMediaRows.addView(empty);
+        String lowerUrl = url.toLowerCase(Locale.ROOT);
+        if (lowerUrl.contains(".m3u8") || lowerUrl.contains(".mpd")
+                || lowerUrl.startsWith("blob:")) {
+            Toast.makeText(this,
+                    "Este conteúdo é uma transmissão, não um arquivo direto para baixar.",
+                    Toast.LENGTH_LONG).show();
+            return;
         }
-
-        int width = Math.min(dp(450), Math.max(dp(260), rootLayout.getWidth() - dp(28)));
-        int height = Math.min(dp(380), Math.max(dp(190), rootLayout.getHeight() - dp(28)));
-        overlay.addView(panel, new FrameLayout.LayoutParams(width, height, Gravity.CENTER));
-        creatorPageMediaOverlay = overlay;
-        rootLayout.addView(overlay, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
-        ));
-    }
-
-    private void dismissCreatorPageMediaPanel() {
-        if (creatorPageMediaOverlay != null) {
-            if (rootLayout != null && creatorPageMediaOverlay.getParent() == rootLayout) {
-                rootLayout.removeView(creatorPageMediaOverlay);
-            }
-            creatorPageMediaOverlay = null;
-            creatorPageMediaRows = null;
-        }
+        String path = Uri.parse(url).getPath();
+        String extension = MimeTypeMap.getFileExtensionFromUrl(path);
+        String mime = extension == null || extension.isEmpty()
+                ? fallbackMimeType
+                : MimeTypeMap.getSingleton().getMimeTypeFromExtension(
+                        extension.toLowerCase(Locale.ROOT));
+        if (mime == null || mime.trim().isEmpty()) mime = fallbackMimeType;
+        if (mime == null || mime.trim().isEmpty()) mime = "application/octet-stream";
+        String userAgent = creatorWebView != null
+                ? creatorWebView.getSettings().getUserAgentString() : null;
+        requestCreatorWebDownload(url, userAgent, null, mime);
     }
 
     private FrameLayout createCreatorDownloadsControl() {
@@ -1270,10 +1139,6 @@ public final class MainActivity extends Activity {
         creatorWebDownloadsButton = createCreatorDownloadsControl();
         toolbar.addView(creatorWebDownloadsButton, new LinearLayout.LayoutParams(dp(44), dp(44)));
         creatorWebDownloadsButton.setOnClickListener(view -> showCreatorDownloadPanel());
-
-        Button pageMediaButton = createMediaButton("♫", "Encontrar áudio e vídeo desta página para baixar");
-        toolbar.addView(pageMediaButton, new LinearLayout.LayoutParams(dp(44), dp(44)));
-        pageMediaButton.setOnClickListener(view -> scanCreatorPageMedia());
 
         Button reloadButton = createMediaButton("↻", "Recarregar página");
         toolbar.addView(reloadButton, new LinearLayout.LayoutParams(dp(44), dp(44)));
@@ -1394,6 +1259,16 @@ public final class MainActivity extends Activity {
                 showCreatorImageDownloadDialog(hit.getExtra());
                 return true;
             }
+            if (hitType == WebView.HitTestResult.VIDEO_TYPE
+                    || hitType == WebView.HitTestResult.SRC_VIDEO_ANCHOR_TYPE) {
+                startCreatorLongPressDownload(hit.getExtra(), "video/mp4");
+                return true;
+            }
+            if (hitType == WebView.HitTestResult.SRC_ANCHOR_TYPE
+                    && isKnownCreatorDownloadLink(hit.getExtra())) {
+                startCreatorLongPressDownload(hit.getExtra(), null);
+                return true;
+            }
             return false;
         });
 
@@ -1432,7 +1307,6 @@ public final class MainActivity extends Activity {
     private void closeCreatorBrowser(boolean clearPageBeforeDestroy) {
         dismissCreatorImageDownloadDialog();
         dismissCreatorDownloadPanel();
-        dismissCreatorPageMediaPanel();
         dismissCreatorMediaViewer(false);
         WebView old = creatorWebView;
         creatorWebView = null;
@@ -2451,7 +2325,6 @@ public final class MainActivity extends Activity {
         if (isClosing) return;
         isClosing = true;
         dismissCreatorDownloadPanel();
-        dismissCreatorPageMediaPanel();
         dismissCreatorMediaViewer(false);
         dismissPlaybackSpeedMenu();
 
@@ -2577,10 +2450,6 @@ public final class MainActivity extends Activity {
     public void onBackPressed() {
         if (creatorMediaViewerOverlay != null) {
             dismissCreatorMediaViewer();
-            return;
-        }
-        if (creatorPageMediaOverlay != null) {
-            dismissCreatorPageMediaPanel();
             return;
         }
         if (creatorImageDownloadOverlay != null) {
@@ -2719,7 +2588,6 @@ public final class MainActivity extends Activity {
         creatorMediaHandler.removeCallbacks(creatorDownloadedAudioProgress);
         dismissCreatorImageDownloadDialog();
         dismissCreatorDownloadPanel();
-        dismissCreatorPageMediaPanel();
         dismissCreatorMediaViewer(false);
         dismissPlaybackSpeedMenu();
         dismissCreatorLinksMenu();
