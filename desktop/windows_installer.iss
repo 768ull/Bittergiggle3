@@ -16,7 +16,7 @@ OutputDir=..\dist-packages\windows
 OutputBaseFilename=Bittergiggle-for-the-Windows-Setup
 SetupIconFile={#AppSource}\_internal\assets\Bittergiggle.ico
 UninstallDisplayIcon={app}\Bittergiggle.exe
-Compression=zip/9
+Compression=none
 SolidCompression=no
 WizardStyle=modern
 
