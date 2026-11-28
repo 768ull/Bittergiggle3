@@ -37,6 +37,10 @@ jobs:
             echo "::error::Missing Actions secret BITTERGIGGLE_PRIVATE_REPO_TOKEN. It must be a fine-grained token with Contents: Read-only access to 768ull/Bittergiggle."
             exit 1
           fi
+          if ! GH_TOKEN="$PRIVATE_REPO_TOKEN" gh api repos/768ull/Bittergiggle >/dev/null 2>&1; then
+            echo "::error::The token is present but cannot read 768ull/Bittergiggle. Check that it is fine-grained and has Contents: Read-only access to that repository."
+            exit 1
+          fi
 
       - name: Checkout original private source repository
         uses: actions/checkout@v4
