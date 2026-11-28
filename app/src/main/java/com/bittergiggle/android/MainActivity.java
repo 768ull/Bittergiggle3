@@ -7,6 +7,8 @@ import android.app.Activity;
 import android.app.DownloadManager;
 import android.Manifest;
 import android.content.ContentValues;
+import android.content.ClipData;
+import android.content.Intent;
 import android.database.Cursor;
 import android.content.pm.PackageManager;
 import android.content.pm.PackageInfo;
@@ -47,6 +49,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.URLUtil;
 import android.webkit.MimeTypeMap;
+import androidx.core.content.FileProvider;
 import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
@@ -55,6 +58,9 @@ import android.widget.ProgressBar;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.MediaController;
+import android.widget.SeekBar;
+import android.widget.VideoView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -72,6 +78,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.json.JSONTokener;
 
 public final class MainActivity extends Activity {
     private static final long EXIT_ANIMATION_DURATION_MS = 1400L;
@@ -145,8 +154,44 @@ public final class MainActivity extends Activity {
     private LinearLayout creatorDownloadPanelRows;
     private FrameLayout creatorImageDownloadOverlay;
     private ImageView creatorImagePreview;
+    private FrameLayout creatorMediaViewerOverlay;
+    private ImageView creatorMediaViewerImage;
+    private VideoView creatorMediaVideoView;
+    private MediaPlayer creatorDownloadedAudioPlayer;
+    private SeekBar creatorDownloadedAudioSeekBar;
+    private TextView creatorDownloadedAudioTime;
+    private Button creatorDownloadedAudioPlayButton;
+    private boolean creatorDownloadedAudioPrepared;
+    private boolean resumeDownloadedMediaAfterPause;
+    private FrameLayout creatorPageMediaOverlay;
+    private LinearLayout creatorPageMediaRows;
     private final Map<Long, CreatorDownloadItem> creatorDownloads = new LinkedHashMap<>();
     private final Handler creatorDownloadHandler = new Handler(Looper.getMainLooper());
+    private final Handler creatorMediaHandler = new Handler(Looper.getMainLooper());
+    private final Runnable creatorDownloadedAudioProgress = new Runnable() {
+        @Override
+        public void run() {
+            MediaPlayer current = creatorDownloadedAudioPlayer;
+            if (current == null || !creatorDownloadedAudioPrepared
+                    || creatorDownloadedAudioSeekBar == null) return;
+            try {
+                int duration = current.getDuration();
+                int position = current.getCurrentPosition();
+                if (duration > 0) {
+                    creatorDownloadedAudioSeekBar.setMax(duration);
+                    creatorDownloadedAudioSeekBar.setProgress(position);
+                    if (creatorDownloadedAudioTime != null) {
+                        creatorDownloadedAudioTime.setText(
+                                formatCreatorMediaTime(position) + " / "
+                                        + formatCreatorMediaTime(duration));
+                    }
+                }
+                if (current.isPlaying()) creatorMediaHandler.postDelayed(this, 500L);
+            } catch (IllegalStateException ignored) {
+                // The player may have been released while this progress task was queued.
+            }
+        }
+    };
     private final Runnable creatorDownloadPoller = new Runnable() {
         @Override
         public void run() {
@@ -951,6 +996,179 @@ public final class MainActivity extends Activity {
         showCreatorWebView(link[0], link[2]);
     }
 
+    private void scanCreatorPageMedia() {
+        if (creatorWebView == null) return;
+        Toast.makeText(this, "Procurando áudios e vídeos nesta página…", Toast.LENGTH_SHORT).show();
+        String script = "(function(){"
+                + "var result=[], seen={};"
+                + "['audio','video'].forEach(function(tag){"
+                + "document.querySelectorAll(tag).forEach(function(el){"
+                + "var sources=[];"
+                + "if(el.currentSrc||el.src) sources.push({url:el.currentSrc||el.src,type:el.getAttribute('type')||''});"
+                + "el.querySelectorAll('source[src]').forEach(function(src){sources.push({url:src.src,type:src.type||''});});"
+                + "sources.forEach(function(source){"
+                + "var url=source.url||'';"
+                + "if(!/^https:\\/\\//i.test(url)||/\\.(m3u8|mpd)(?:[?#]|$)/i.test(url)||seen[url]) return;"
+                + "seen[url]=true;"
+                + "var mime=source.type||'';"
+                + "if(!/^audio\\//i.test(mime)&&!/^video\\//i.test(mime)) mime=tag==='video'?'video/mp4':'audio/mpeg';"
+                + "result.push({url:url,mime:mime,kind:tag});"
+                + "});"
+                + "});"
+                + "});"
+                + "return JSON.stringify(result);"
+                + "})()";
+        creatorWebView.evaluateJavascript(script, value -> {
+            try {
+                Object decoded = new JSONTokener(value == null ? "null" : value).nextValue();
+                JSONArray sources;
+                if (decoded instanceof String) {
+                    sources = new JSONArray((String) decoded);
+                } else if (decoded instanceof JSONArray) {
+                    sources = (JSONArray) decoded;
+                } else {
+                    sources = new JSONArray();
+                }
+                if (sources.length() == 0) {
+                    Toast.makeText(this,
+                            "Não encontrei arquivos diretos de áudio ou vídeo nesta página. Transmissões protegidas ou temporárias não podem ser baixadas por este botão.",
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+                showCreatorPageMediaPanel(sources);
+            } catch (Exception error) {
+                android.util.Log.w("Bittergiggle", "Não foi possível ler as mídias da página.", error);
+                Toast.makeText(this, "Não foi possível identificar as mídias desta página.",
+                        Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private void showCreatorPageMediaPanel(JSONArray sources) {
+        dismissCreatorPageMediaPanel();
+        if (rootLayout == null) return;
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.argb(178, 0, 0, 0));
+        overlay.setClickable(true);
+        overlay.setFocusable(true);
+        overlay.setOnClickListener(view -> dismissCreatorPageMediaPanel());
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(12), dp(10), dp(12), dp(10));
+        panel.setBackground(new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.rgb(31, 43, 34), Color.rgb(12, 17, 14)}
+        ));
+        panel.setElevation(dp(14));
+        panel.setClickable(true);
+        panel.setOnClickListener(view -> { /* consume taps inside the panel */ });
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = new TextView(this);
+        title.setText("♫ ÁUDIO E VÍDEO DA PÁGINA");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        header.addView(title, new LinearLayout.LayoutParams(0, dp(42), 1f));
+        Button close = createMediaButton("×", "Fechar lista de mídias");
+        header.addView(close, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        close.setOnClickListener(view -> dismissCreatorPageMediaPanel());
+        panel.addView(header);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(true);
+        creatorPageMediaRows = new LinearLayout(this);
+        creatorPageMediaRows.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(creatorPageMediaRows, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT
+        ));
+        panel.addView(scroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ));
+
+        for (int i = 0; i < sources.length(); i++) {
+            JSONObject source = sources.optJSONObject(i);
+            if (source == null) continue;
+            String url = source.optString("url", "");
+            String mime = source.optString("mime", "");
+            String kind = source.optString("kind", "");
+            if (!url.startsWith("https://")
+                    || (!mime.toLowerCase(Locale.ROOT).startsWith("audio/")
+                    && !mime.toLowerCase(Locale.ROOT).startsWith("video/"))) continue;
+
+            String filename = URLUtil.guessFileName(url, null, mime);
+            if (filename == null || filename.trim().isEmpty()) {
+                filename = (kind.equals("video") ? "video" : "audio") + "-" + (i + 1);
+            }
+
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(5), dp(7), dp(5), dp(7));
+            LinearLayout details = new LinearLayout(this);
+            details.setOrientation(LinearLayout.VERTICAL);
+            TextView fileName = new TextView(this);
+            fileName.setText(filename);
+            fileName.setTextColor(Color.WHITE);
+            fileName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            fileName.setMaxLines(2);
+            fileName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            details.addView(fileName);
+            TextView typeLabel = new TextView(this);
+            typeLabel.setText(kind.equals("video") ? "VÍDEO" : "ÁUDIO");
+            typeLabel.setTextColor(Color.rgb(194, 211, 197));
+            typeLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+            details.addView(typeLabel);
+            row.addView(details, new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+            Button download = createMediaButton("BAIXAR", "Baixar " + (kind.equals("video") ? "vídeo" : "áudio"));
+            download.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+            row.addView(download, new LinearLayout.LayoutParams(dp(88), dp(40)));
+            final String mediaUrl = url;
+            final String mediaMime = mime;
+            final String mediaFilename = filename;
+            download.setOnClickListener(view -> {
+                dismissCreatorPageMediaPanel();
+                String agent = creatorWebView != null
+                        ? creatorWebView.getSettings().getUserAgentString() : null;
+                requestCreatorWebDownload(mediaUrl, agent, null, mediaMime, mediaFilename);
+            });
+            creatorPageMediaRows.addView(row, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ));
+        }
+
+        if (creatorPageMediaRows.getChildCount() == 0) {
+            TextView empty = new TextView(this);
+            empty.setText("Não há arquivos diretos compatíveis para baixar nesta página.");
+            empty.setTextColor(Color.WHITE);
+            empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            empty.setPadding(dp(6), dp(14), dp(6), dp(14));
+            creatorPageMediaRows.addView(empty);
+        }
+
+        int width = Math.min(dp(450), Math.max(dp(260), rootLayout.getWidth() - dp(28)));
+        int height = Math.min(dp(380), Math.max(dp(190), rootLayout.getHeight() - dp(28)));
+        overlay.addView(panel, new FrameLayout.LayoutParams(width, height, Gravity.CENTER));
+        creatorPageMediaOverlay = overlay;
+        rootLayout.addView(overlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+    }
+
+    private void dismissCreatorPageMediaPanel() {
+        if (creatorPageMediaOverlay != null) {
+            if (rootLayout != null && creatorPageMediaOverlay.getParent() == rootLayout) {
+                rootLayout.removeView(creatorPageMediaOverlay);
+            }
+            creatorPageMediaOverlay = null;
+            creatorPageMediaRows = null;
+        }
+    }
+
     private FrameLayout createCreatorDownloadsControl() {
         FrameLayout control = new FrameLayout(this);
 
@@ -1052,6 +1270,10 @@ public final class MainActivity extends Activity {
         creatorWebDownloadsButton = createCreatorDownloadsControl();
         toolbar.addView(creatorWebDownloadsButton, new LinearLayout.LayoutParams(dp(44), dp(44)));
         creatorWebDownloadsButton.setOnClickListener(view -> showCreatorDownloadPanel());
+
+        Button pageMediaButton = createMediaButton("♫", "Encontrar áudio e vídeo desta página para baixar");
+        toolbar.addView(pageMediaButton, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        pageMediaButton.setOnClickListener(view -> scanCreatorPageMedia());
 
         Button reloadButton = createMediaButton("↻", "Recarregar página");
         toolbar.addView(reloadButton, new LinearLayout.LayoutParams(dp(44), dp(44)));
@@ -1210,6 +1432,8 @@ public final class MainActivity extends Activity {
     private void closeCreatorBrowser(boolean clearPageBeforeDestroy) {
         dismissCreatorImageDownloadDialog();
         dismissCreatorDownloadPanel();
+        dismissCreatorPageMediaPanel();
+        dismissCreatorMediaViewer(false);
         WebView old = creatorWebView;
         creatorWebView = null;
         creatorWebProgress = null;
@@ -1609,6 +1833,369 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private String getCreatorDownloadMimeType(CreatorDownloadItem item) {
+        DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+        String mime = null;
+        if (manager != null) {
+            try {
+                mime = manager.getMimeTypeForDownloadedFile(item.id);
+            } catch (Exception ignored) { }
+        }
+        if (mime == null || mime.trim().isEmpty()
+                || "application/octet-stream".equalsIgnoreCase(mime)) {
+            String extension = MimeTypeMap.getFileExtensionFromUrl(item.filename);
+            if (extension != null && !extension.isEmpty()) {
+                String mapped = MimeTypeMap.getSingleton().getMimeTypeFromExtension(
+                        extension.toLowerCase(Locale.ROOT));
+                if (mapped != null) mime = mapped;
+            }
+        }
+        return mime == null || mime.trim().isEmpty() ? "*/*" : mime;
+    }
+
+    private Uri getCreatorDownloadContentUri(CreatorDownloadItem item) {
+        DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+        Uri downloadedUri = manager != null ? manager.getUriForDownloadedFile(item.id) : null;
+        if (downloadedUri != null && "content".equalsIgnoreCase(downloadedUri.getScheme())) {
+            return downloadedUri;
+        }
+        File downloadsRoot = Environment.getExternalStoragePublicDirectory(
+                Environment.DIRECTORY_DOWNLOADS);
+        File targetFile = new File(new File(downloadsRoot, "BG Downloads"), item.filename);
+        if (targetFile.isFile()) {
+            try {
+                return FileProvider.getUriForFile(
+                        this, getPackageName() + ".fileprovider", targetFile);
+            } catch (IllegalArgumentException error) {
+                android.util.Log.e("Bittergiggle", "Não foi possível criar URI segura para o download.", error);
+            }
+        }
+        return downloadedUri;
+    }
+
+    private boolean isCreatorPreviewableMime(String mime) {
+        return mime != null && (mime.startsWith("image/")
+                || mime.startsWith("audio/") || mime.startsWith("video/"));
+    }
+
+    private void openCreatorDownload(CreatorDownloadItem item) {
+        if (item == null || item.status != DownloadManager.STATUS_SUCCESSFUL) {
+            Toast.makeText(this, "O arquivo ainda não terminou de baixar.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Uri uri = getCreatorDownloadContentUri(item);
+        if (uri == null) {
+            Toast.makeText(this, "Não foi possível localizar o arquivo baixado.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        String mime = getCreatorDownloadMimeType(item);
+        if (mime.startsWith("image/")) {
+            showCreatorDownloadImage(uri, item.filename);
+        } else if (mime.startsWith("video/")) {
+            showCreatorDownloadVideo(uri, item.filename);
+        } else if (mime.startsWith("audio/")) {
+            showCreatorDownloadAudio(uri, item.filename);
+        } else {
+            openCreatorDownloadWithExternalApp(uri, mime, item.filename);
+        }
+    }
+
+    private void shareCreatorDownload(CreatorDownloadItem item) {
+        if (item == null || item.status != DownloadManager.STATUS_SUCCESSFUL) {
+            Toast.makeText(this, "O arquivo ainda não terminou de baixar.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Uri uri = getCreatorDownloadContentUri(item);
+        if (uri == null) {
+            Toast.makeText(this, "Não foi possível localizar o arquivo baixado.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        String mime = getCreatorDownloadMimeType(item);
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType(mime);
+        send.putExtra(Intent.EXTRA_STREAM, uri);
+        send.putExtra(Intent.EXTRA_TITLE, item.filename);
+        send.setClipData(ClipData.newUri(getContentResolver(), item.filename, uri));
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivity(Intent.createChooser(send, "Compartilhar arquivo"));
+        } catch (Exception error) {
+            android.util.Log.e("Bittergiggle", "Não foi possível compartilhar o download.", error);
+            Toast.makeText(this, "Nenhum aplicativo disponível para compartilhar este arquivo.",
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void openCreatorDownloadWithExternalApp(Uri uri, String mime, String filename) {
+        Intent open = new Intent(Intent.ACTION_VIEW);
+        open.setDataAndType(uri, mime);
+        open.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        open.setClipData(ClipData.newUri(getContentResolver(), filename, uri));
+        try {
+            startActivity(Intent.createChooser(open, "Abrir arquivo com"));
+        } catch (Exception error) {
+            android.util.Log.w("Bittergiggle", "Nenhum aplicativo abriu o arquivo; oferecendo compartilhamento.", error);
+            for (CreatorDownloadItem item : creatorDownloads.values()) {
+                if (item.filename.equals(filename)) {
+                    shareCreatorDownload(item);
+                    return;
+                }
+            }
+            Toast.makeText(this, "Nenhum aplicativo disponível para abrir este arquivo.",
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void pauseMainSoundtrackForMediaViewer() {
+        if (player != null && player.isPlaying()) player.pause();
+        abandonAudioFocus();
+    }
+
+    private void addMediaViewerCloseButton(FrameLayout overlay) {
+        Button close = createMediaButton("×", "Fechar arquivo e voltar aos downloads");
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                dp(44), dp(44), Gravity.TOP | Gravity.END);
+        params.topMargin = dp(8);
+        params.setMarginEnd(dp(8));
+        overlay.addView(close, params);
+        close.setOnClickListener(view -> dismissCreatorMediaViewer());
+    }
+
+    private void showCreatorDownloadImage(Uri uri, String filename) {
+        dismissCreatorMediaViewer(false);
+        pauseMainSoundtrackForMediaViewer();
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.BLACK);
+        overlay.setFocusable(true);
+        ImageView image = new ImageView(this);
+        image.setBackgroundColor(Color.BLACK);
+        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        image.setImageURI(uri);
+        image.setContentDescription(filename);
+        overlay.addView(image, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        creatorMediaViewerImage = image;
+        addMediaViewerCloseButton(overlay);
+        creatorMediaViewerOverlay = overlay;
+        rootLayout.addView(overlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        hideSystemBars();
+    }
+
+    private void showCreatorDownloadVideo(Uri uri, String filename) {
+        dismissCreatorMediaViewer(false);
+        pauseMainSoundtrackForMediaViewer();
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.BLACK);
+        overlay.setFocusable(true);
+        VideoView video = new VideoView(this);
+        creatorMediaVideoView = video;
+        overlay.addView(video, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        MediaController controls = new MediaController(this);
+        controls.setAnchorView(video);
+        video.setMediaController(controls);
+        video.setOnPreparedListener(mediaPlayer -> {
+            resumeDownloadedMediaAfterPause = false;
+            video.start();
+        });
+        video.setOnErrorListener((mediaPlayer, what, extra) -> {
+            Toast.makeText(this, "Este vídeo não pôde ser reproduzido neste aparelho.",
+                    Toast.LENGTH_LONG).show();
+            return true;
+        });
+        video.setVideoURI(uri);
+        addMediaViewerCloseButton(overlay);
+        creatorMediaViewerOverlay = overlay;
+        rootLayout.addView(overlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        hideSystemBars();
+    }
+
+    private void showCreatorDownloadAudio(Uri uri, String filename) {
+        dismissCreatorMediaViewer(false);
+        pauseMainSoundtrackForMediaViewer();
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.rgb(5, 8, 6));
+        overlay.setFocusable(true);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setGravity(Gravity.CENTER);
+        content.setPadding(dp(24), dp(60), dp(24), dp(24));
+
+        TextView heading = new TextView(this);
+        heading.setText("♫");
+        heading.setTextColor(Color.WHITE);
+        heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 58);
+        heading.setGravity(Gravity.CENTER);
+        content.addView(heading, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(100)));
+
+        TextView name = new TextView(this);
+        name.setText(filename);
+        name.setTextColor(Color.WHITE);
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        name.setTypeface(Typeface.DEFAULT_BOLD);
+        name.setGravity(Gravity.CENTER);
+        name.setMaxLines(2);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        content.addView(name, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        SeekBar seek = new SeekBar(this);
+        creatorDownloadedAudioSeekBar = seek;
+        LinearLayout.LayoutParams seekParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(42));
+        seekParams.topMargin = dp(28);
+        content.addView(seek, seekParams);
+
+        TextView time = new TextView(this);
+        creatorDownloadedAudioTime = time;
+        time.setText("00:00 / 00:00");
+        time.setTextColor(Color.rgb(205, 215, 207));
+        time.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        time.setGravity(Gravity.CENTER);
+        content.addView(time);
+
+        Button playPause = createMediaButton("▶", "Reproduzir ou pausar áudio");
+        creatorDownloadedAudioPlayButton = playPause;
+        playPause.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
+        LinearLayout.LayoutParams playParams = new LinearLayout.LayoutParams(dp(64), dp(54));
+        playParams.topMargin = dp(18);
+        content.addView(playPause, playParams);
+        overlay.addView(content, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        addMediaViewerCloseButton(overlay);
+        creatorMediaViewerOverlay = overlay;
+        rootLayout.addView(overlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
+        MediaPlayer media = new MediaPlayer();
+        creatorDownloadedAudioPlayer = media;
+        creatorDownloadedAudioPrepared = false;
+        media.setAudioAttributes(new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build());
+        media.setOnPreparedListener(prepared -> {
+            if (creatorDownloadedAudioPlayer != prepared) return;
+            creatorDownloadedAudioPrepared = true;
+            seek.setMax(Math.max(1, prepared.getDuration()));
+            time.setText("00:00 / " + formatCreatorMediaTime(prepared.getDuration()));
+            if (activityResumed) {
+                prepared.start();
+                playPause.setText("Ⅱ");
+                creatorMediaHandler.removeCallbacks(creatorDownloadedAudioProgress);
+                creatorMediaHandler.post(creatorDownloadedAudioProgress);
+            } else {
+                resumeDownloadedMediaAfterPause = true;
+            }
+        });
+        media.setOnCompletionListener(completed -> {
+            if (creatorDownloadedAudioPlayButton != null) {
+                creatorDownloadedAudioPlayButton.setText("▶");
+            }
+            creatorMediaHandler.removeCallbacks(creatorDownloadedAudioProgress);
+            try {
+                if (creatorDownloadedAudioSeekBar != null) {
+                    creatorDownloadedAudioSeekBar.setProgress(completed.getDuration());
+                }
+            } catch (IllegalStateException ignored) { }
+        });
+        media.setOnErrorListener((failed, what, extra) -> {
+            Toast.makeText(this, "Este áudio não pôde ser reproduzido neste aparelho.",
+                    Toast.LENGTH_LONG).show();
+            return true;
+        });
+        playPause.setOnClickListener(view -> toggleCreatorDownloadedAudio());
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                if (fromUser && creatorDownloadedAudioPrepared && creatorDownloadedAudioTime != null) {
+                    int duration = creatorDownloadedAudioPlayer.getDuration();
+                    creatorDownloadedAudioTime.setText(formatCreatorMediaTime(progress)
+                            + " / " + formatCreatorMediaTime(duration));
+                }
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) { }
+            @Override public void onStopTrackingTouch(SeekBar bar) {
+                if (creatorDownloadedAudioPrepared && creatorDownloadedAudioPlayer != null) {
+                    try { creatorDownloadedAudioPlayer.seekTo(bar.getProgress()); }
+                    catch (IllegalStateException ignored) { }
+                }
+            }
+        });
+        try {
+            media.setDataSource(this, uri);
+            media.prepareAsync();
+        } catch (Exception error) {
+            android.util.Log.e("Bittergiggle", "Falha ao abrir áudio baixado.", error);
+            Toast.makeText(this, "Não foi possível abrir este áudio.", Toast.LENGTH_LONG).show();
+        }
+        hideSystemBars();
+    }
+
+    private void toggleCreatorDownloadedAudio() {
+        MediaPlayer media = creatorDownloadedAudioPlayer;
+        if (media == null || !creatorDownloadedAudioPrepared) return;
+        try {
+            if (media.isPlaying()) {
+                media.pause();
+                if (creatorDownloadedAudioPlayButton != null) {
+                    creatorDownloadedAudioPlayButton.setText("▶");
+                }
+            } else {
+                media.start();
+                if (creatorDownloadedAudioPlayButton != null) {
+                    creatorDownloadedAudioPlayButton.setText("Ⅱ");
+                }
+                creatorMediaHandler.removeCallbacks(creatorDownloadedAudioProgress);
+                creatorMediaHandler.post(creatorDownloadedAudioProgress);
+            }
+        } catch (IllegalStateException ignored) { }
+    }
+
+    private String formatCreatorMediaTime(int milliseconds) {
+        int totalSeconds = Math.max(0, milliseconds / 1000);
+        return String.format(Locale.ROOT, "%02d:%02d",
+                totalSeconds / 60, totalSeconds % 60);
+    }
+
+    private void dismissCreatorMediaViewer() {
+        dismissCreatorMediaViewer(true);
+    }
+
+    private void dismissCreatorMediaViewer(boolean resumeMainAudio) {
+        creatorMediaHandler.removeCallbacks(creatorDownloadedAudioProgress);
+        if (creatorMediaVideoView != null) {
+            try {
+                creatorMediaVideoView.stopPlayback();
+            } catch (Exception ignored) { }
+            creatorMediaVideoView = null;
+        }
+        if (creatorDownloadedAudioPlayer != null) {
+            try {
+                creatorDownloadedAudioPlayer.setOnPreparedListener(null);
+                creatorDownloadedAudioPlayer.setOnCompletionListener(null);
+                creatorDownloadedAudioPlayer.setOnErrorListener(null);
+                creatorDownloadedAudioPlayer.release();
+            } catch (Exception ignored) { }
+            creatorDownloadedAudioPlayer = null;
+        }
+        creatorDownloadedAudioPrepared = false;
+        creatorDownloadedAudioSeekBar = null;
+        creatorDownloadedAudioTime = null;
+        creatorDownloadedAudioPlayButton = null;
+        creatorMediaViewerImage = null;
+        resumeDownloadedMediaAfterPause = false;
+        if (creatorMediaViewerOverlay != null) {
+            if (rootLayout != null && creatorMediaViewerOverlay.getParent() == rootLayout) {
+                rootLayout.removeView(creatorMediaViewerOverlay);
+            }
+            creatorMediaViewerOverlay = null;
+        }
+        if (resumeMainAudio && activityResumed && !isClosing) startPlayback();
+    }
+
     private boolean hasActiveCreatorDownloads() {
         for (CreatorDownloadItem item : creatorDownloads.values()) {
             if (item.isActive()) return true;
@@ -1809,6 +2396,41 @@ public final class MainActivity extends Activity {
                 progressParams.topMargin = dp(5);
                 row.addView(progress, progressParams);
             }
+            if (item.status == DownloadManager.STATUS_SUCCESSFUL) {
+                String mime = getCreatorDownloadMimeType(item);
+                boolean canPreviewInsideApp = isCreatorPreviewableMime(mime);
+                name.setClickable(true);
+                name.setOnClickListener(view -> {
+                    if (canPreviewInsideApp) {
+                        openCreatorDownload(item);
+                    } else {
+                        Uri uri = getCreatorDownloadContentUri(item);
+                        if (uri != null) openCreatorDownloadWithExternalApp(uri, mime, item.filename);
+                        else Toast.makeText(this, "Não foi possível localizar o arquivo.",
+                                Toast.LENGTH_LONG).show();
+                    }
+                });
+
+                LinearLayout actions = new LinearLayout(this);
+                actions.setOrientation(LinearLayout.HORIZONTAL);
+                actions.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+                LinearLayout.LayoutParams actionsParams = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, dp(42));
+                actionsParams.topMargin = dp(6);
+                if (canPreviewInsideApp) {
+                    Button open = createMediaButton("ABRIR", "Abrir " + item.filename);
+                    open.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+                    actions.addView(open, new LinearLayout.LayoutParams(dp(82), dp(38)));
+                    open.setOnClickListener(view -> openCreatorDownload(item));
+                }
+                Button share = createMediaButton("COMPARTILHAR", "Compartilhar " + item.filename);
+                share.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9);
+                LinearLayout.LayoutParams shareParams = new LinearLayout.LayoutParams(dp(124), dp(38));
+                shareParams.setMarginStart(dp(6));
+                actions.addView(share, shareParams);
+                share.setOnClickListener(view -> shareCreatorDownload(item));
+                row.addView(actions, actionsParams);
+            }
             creatorDownloadPanelRows.addView(row, new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ));
@@ -1829,6 +2451,8 @@ public final class MainActivity extends Activity {
         if (isClosing) return;
         isClosing = true;
         dismissCreatorDownloadPanel();
+        dismissCreatorPageMediaPanel();
+        dismissCreatorMediaViewer(false);
         dismissPlaybackSpeedMenu();
 
         if (exitButton != null) {
@@ -1951,6 +2575,14 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (creatorMediaViewerOverlay != null) {
+            dismissCreatorMediaViewer();
+            return;
+        }
+        if (creatorPageMediaOverlay != null) {
+            dismissCreatorPageMediaPanel();
+            return;
+        }
         if (creatorImageDownloadOverlay != null) {
             dismissCreatorImageDownloadDialog();
             return;
@@ -1985,7 +2617,21 @@ public final class MainActivity extends Activity {
         activityResumed = true;
         if (creatorWebView != null) creatorWebView.onResume();
         hideSystemBars();
-        if (!isClosing) startPlayback();
+        if (creatorMediaViewerOverlay != null) {
+            if (resumeDownloadedMediaAfterPause) {
+                try {
+                    if (creatorMediaVideoView != null) creatorMediaVideoView.start();
+                    if (creatorDownloadedAudioPlayer != null && creatorDownloadedAudioPrepared) {
+                        creatorDownloadedAudioPlayer.start();
+                        creatorMediaHandler.removeCallbacks(creatorDownloadedAudioProgress);
+                        creatorMediaHandler.post(creatorDownloadedAudioProgress);
+                    }
+                } catch (IllegalStateException ignored) { }
+                resumeDownloadedMediaAfterPause = false;
+            }
+        } else if (!isClosing) {
+            startPlayback();
+        }
     }
 
     @Override
@@ -1993,6 +2639,18 @@ public final class MainActivity extends Activity {
         activityResumed = false;
         dismissPlaybackSpeedMenu();
         if (creatorWebView != null) creatorWebView.onPause();
+        resumeDownloadedMediaAfterPause = false;
+        try {
+            if (creatorMediaVideoView != null && creatorMediaVideoView.isPlaying()) {
+                creatorMediaVideoView.pause();
+                resumeDownloadedMediaAfterPause = true;
+            }
+            if (creatorDownloadedAudioPlayer != null && creatorDownloadedAudioPrepared
+                    && creatorDownloadedAudioPlayer.isPlaying()) {
+                creatorDownloadedAudioPlayer.pause();
+                resumeDownloadedMediaAfterPause = true;
+            }
+        } catch (IllegalStateException ignored) { }
         if (player != null && player.isPlaying()) player.pause();
         abandonAudioFocus();
         super.onPause();
@@ -2058,8 +2716,11 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         creatorDownloadHandler.removeCallbacks(creatorDownloadPoller);
+        creatorMediaHandler.removeCallbacks(creatorDownloadedAudioProgress);
         dismissCreatorImageDownloadDialog();
         dismissCreatorDownloadPanel();
+        dismissCreatorPageMediaPanel();
+        dismissCreatorMediaViewer(false);
         dismissPlaybackSpeedMenu();
         dismissCreatorLinksMenu();
         closeCreatorBrowser();

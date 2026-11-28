@@ -1,15 +1,15 @@
-name: Build Bittergiggle Android 1.5.2
+name: Build Bittergiggle Android 1.5.3
 
 # Serialize Android releases so one run cannot publish stale APK files over another.
 concurrency:
-  group: bittergiggle-android-1.5.2-${{ github.ref }}
+  group: bittergiggle-android-1.5.3-${{ github.ref }}
   cancel-in-progress: false
 
 on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Publish the validated 1.5.2 APK as a GitHub Release"
+        description: "Publish the validated 1.5.3 APK as a GitHub Release"
         required: true
         type: boolean
         default: true
@@ -171,7 +171,7 @@ jobs:
           test -s "$apk" && test -s "$idsig"
           test "$(stat -c '%s' "$apk")" -ge 2000000
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.bittergiggle.android' versionCode='18' versionName='1.5.2'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android' versionCode='19' versionName='1.5.3'" "$RUNNER_TEMP/badging.txt"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_background" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_theme" "$RUNNER_TEMP/resources.txt"
@@ -199,6 +199,17 @@ jobs:
           grep -Fq 'loadCreatorImagePreview(displayUrl, preview, placeholder)' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'requestCreatorWebDownload(displayUrl, userAgent, null, finalMimeType, displayFilename)' app/src/main/java/com/bittergiggle/android/MainActivity.java
           ! grep -Fq 'new AlertDialog.Builder(this)' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'scanCreatorPageMedia' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'showCreatorDownloadVideo' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'showCreatorDownloadAudio' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'showCreatorDownloadImage' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'shareCreatorDownload' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'Intent.ACTION_SEND' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'Intent.ACTION_VIEW' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'FileProvider.getUriForFile' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          test -s app/src/main/res/xml/file_paths.xml
+          grep -Fq 'androidx.core:core:1.15.0' app/build.gradle
+          grep -Fq 'pageMediaButton' app/src/main/java/com/bittergiggle/android/MainActivity.java
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/apk-signature.txt" 2>&1
           for scheme in "Verified using v1 scheme (JAR signing): true" "Verified using v2 scheme (APK Signature Scheme v2): true" "Verified using v3 scheme (APK Signature Scheme v3): true"; do
             grep -Fq "$scheme" "$RUNNER_TEMP/apk-signature.txt"
@@ -213,7 +224,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: Bittergiggle-Android-1.5.2
+          name: Bittergiggle-Android-1.5.3
           path: |
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android.apk
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android.apk.idsig
@@ -280,20 +291,23 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Publish Release v1.5.2
+      - name: Publish Release v1.5.3
         if: ${{ inputs.publish_release }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="v1.5.2"
+          tag="v1.5.3"
           files=("$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk.idsig")
           notes="$RUNNER_TEMP/release-notes.md"
           cat > "$notes" <<'EOF'
-          ## Bittergiggle for the Android — 1.5.2
+          ## Bittergiggle for the Android — 1.5.3
 
-          - Nova tela própria para baixar imagens, com prévia e botões claros SALVAR IMAGEM e CANCELAR.
-          - Salvamento direto em Downloads/BG Downloads.
+          - A lista de downloads permite abrir imagens em visualização de tela cheia.
+          - Vídeos abrem em tela cheia com controles de reprodução; áudios têm tela de reprodução com pausa e barra de avanço.
+          - Cada arquivo concluído tem opção COMPARTILHAR; documentos e outros tipos podem ser enviados a aplicativos compatíveis para abrir.
+          - Novo botão ♫ procura arquivos diretos de áudio e vídeo na página atual e permite baixar cada mídia.
+          - Downloads de mídia continuam indo para Downloads/BG Downloads.
 
           Aplicativo Android nativo com exportação de mídia e menu de links do criador.
 
@@ -311,9 +325,9 @@ jobs:
           EOF
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.2" --notes-file "$notes"
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.3" --notes-file "$notes"
           else
-            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.2" --notes-file "$notes"
+            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.3" --notes-file "$notes"
           fi
 
       - name: Remove temporary private source and signing files
