@@ -5,7 +5,6 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.DownloadManager;
-import android.app.AlertDialog;
 import android.Manifest;
 import android.content.ContentValues;
 import android.database.Cursor;
@@ -71,6 +70,8 @@ import java.util.Locale;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.net.HttpURLConnection;
+import java.net.URL;
 
 public final class MainActivity extends Activity {
     private static final long EXIT_ANIMATION_DURATION_MS = 1400L;
@@ -142,6 +143,8 @@ public final class MainActivity extends Activity {
     private TextView creatorWebDownloadsProgress;
     private FrameLayout creatorDownloadPanelOverlay;
     private LinearLayout creatorDownloadPanelRows;
+    private FrameLayout creatorImageDownloadOverlay;
+    private ImageView creatorImagePreview;
     private final Map<Long, CreatorDownloadItem> creatorDownloads = new LinkedHashMap<>();
     private final Handler creatorDownloadHandler = new Handler(Looper.getMainLooper());
     private final Runnable creatorDownloadPoller = new Runnable() {
@@ -158,6 +161,7 @@ public final class MainActivity extends Activity {
     private String pendingDownloadUserAgent;
     private String pendingDownloadDisposition;
     private String pendingDownloadMimeType;
+    private String pendingDownloadFilename;
     private ValueAnimator exitAnimator;
     private boolean activityResumed;
     private boolean isClosing;
@@ -1204,6 +1208,7 @@ public final class MainActivity extends Activity {
     }
 
     private void closeCreatorBrowser(boolean clearPageBeforeDestroy) {
+        dismissCreatorImageDownloadDialog();
         dismissCreatorDownloadPanel();
         WebView old = creatorWebView;
         creatorWebView = null;
@@ -1230,6 +1235,13 @@ public final class MainActivity extends Activity {
     private void requestCreatorWebDownload(
             String url, String userAgent, String disposition, String mimeType
     ) {
+        requestCreatorWebDownload(url, userAgent, disposition, mimeType, null);
+    }
+
+    private void requestCreatorWebDownload(
+            String url, String userAgent, String disposition, String mimeType,
+            String suggestedFilename
+    ) {
         if (url == null || !url.toLowerCase(Locale.ROOT).startsWith("https://")) {
             Toast.makeText(this, "Download bloqueado: o endereço não usa HTTPS.", Toast.LENGTH_SHORT).show();
             return;
@@ -1238,6 +1250,7 @@ public final class MainActivity extends Activity {
         pendingDownloadUserAgent = userAgent;
         pendingDownloadDisposition = disposition;
         pendingDownloadMimeType = mimeType;
+        pendingDownloadFilename = suggestedFilename;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
                 && Build.VERSION.SDK_INT <= Build.VERSION_CODES.P
                 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
@@ -1252,9 +1265,12 @@ public final class MainActivity extends Activity {
     private void startCreatorWebDownload() {
         if (pendingDownloadUrl == null) return;
         try {
-            String filename = URLUtil.guessFileName(
-                    pendingDownloadUrl, pendingDownloadDisposition, pendingDownloadMimeType
-            );
+            String filename = pendingDownloadFilename != null
+                    && !pendingDownloadFilename.trim().isEmpty()
+                    ? pendingDownloadFilename
+                    : URLUtil.guessFileName(
+                            pendingDownloadUrl, pendingDownloadDisposition, pendingDownloadMimeType
+                    );
             // Some image CDNs return a URL whose last segment is only ".png"
             // (or another extension). Never expose that as the saved filename.
             if (filename == null || filename.trim().isEmpty()
@@ -1326,16 +1342,19 @@ public final class MainActivity extends Activity {
             pendingDownloadUserAgent = null;
             pendingDownloadDisposition = null;
             pendingDownloadMimeType = null;
+            pendingDownloadFilename = null;
         }
     }
 
     private void showCreatorImageDownloadDialog(String imageUrl) {
-        if (imageUrl == null || imageUrl.trim().isEmpty()) return;
+        if (imageUrl == null || imageUrl.trim().isEmpty()
+                || creatorImageDownloadOverlay != null || rootLayout == null) return;
         if (!imageUrl.toLowerCase(Locale.ROOT).startsWith("https://")) {
             Toast.makeText(this, "Esta imagem não usa um endereço HTTPS seguro.",
                     Toast.LENGTH_SHORT).show();
             return;
         }
+
         String extension = MimeTypeMap.getFileExtensionFromUrl(imageUrl);
         String imageMimeType = extension == null || extension.isEmpty()
                 ? "image/jpeg"
@@ -1343,6 +1362,7 @@ public final class MainActivity extends Activity {
                         extension.toLowerCase(Locale.ROOT));
         if (imageMimeType == null) imageMimeType = "image/jpeg";
         final String finalMimeType = imageMimeType;
+
         String filename = URLUtil.guessFileName(imageUrl, null, finalMimeType);
         if (filename == null || filename.trim().isEmpty() || filename.trim().startsWith(".")) {
             String extensionForName = MimeTypeMap.getSingleton()
@@ -1355,16 +1375,238 @@ public final class MainActivity extends Activity {
             ).format(new Date()) + "." + extensionForName;
         }
         final String displayFilename = filename;
-        new AlertDialog.Builder(this)
-                .setTitle("Baixar imagem?")
-                .setMessage(displayFilename + "\n\nA imagem será salva em Downloads/BG Downloads.")
-                .setPositiveButton("Baixar imagem", (dialog, which) -> {
-                    String userAgent = creatorWebView != null
-                            ? creatorWebView.getSettings().getUserAgentString() : null;
-                    requestCreatorWebDownload(imageUrl, userAgent, null, finalMimeType);
-                })
-                .setNegativeButton("Cancelar", null)
-                .show();
+        final String displayUrl = imageUrl;
+
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.argb(205, 0, 0, 0));
+        overlay.setClickable(true);
+        overlay.setFocusable(true);
+        overlay.setOnClickListener(view -> dismissCreatorImageDownloadDialog());
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(16), dp(14), dp(16), dp(14));
+        panel.setClickable(true);
+        panel.setFocusable(true);
+        panel.setElevation(dp(16));
+        panel.setOnClickListener(view -> { /* keep taps inside the panel */ });
+
+        GradientDrawable panelBackground = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.rgb(35, 49, 39), Color.rgb(12, 19, 14)}
+        );
+        panelBackground.setCornerRadius(dp(14));
+        panelBackground.setStroke(Math.max(1, dp(1)), Color.argb(170, 220, 235, 222));
+        panel.setBackground(panelBackground);
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = new TextView(this);
+        title.setText("BAIXAR IMAGEM");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setIncludeFontPadding(false);
+        header.addView(title, new LinearLayout.LayoutParams(0, dp(40), 1f));
+
+        Button close = createMediaButton("×", "Fechar sem baixar");
+        close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        header.addView(close, new LinearLayout.LayoutParams(dp(42), dp(42)));
+        close.setOnClickListener(view -> dismissCreatorImageDownloadDialog());
+        panel.addView(header);
+
+        LinearLayout details = new LinearLayout(this);
+        details.setOrientation(LinearLayout.HORIZONTAL);
+        details.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams detailsParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        detailsParams.topMargin = dp(12);
+        panel.addView(details, detailsParams);
+
+        FrameLayout previewFrame = new FrameLayout(this);
+        previewFrame.setBackgroundColor(Color.rgb(20, 29, 23));
+        previewFrame.setForegroundGravity(Gravity.CENTER);
+        details.addView(previewFrame, new LinearLayout.LayoutParams(dp(112), dp(96)));
+
+        ImageView preview = new ImageView(this);
+        preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        preview.setContentDescription("Prévia da imagem que será salva");
+        previewFrame.addView(preview, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+        creatorImagePreview = preview;
+
+        TextView placeholder = new TextView(this);
+        placeholder.setText("🖼");
+        placeholder.setTextSize(TypedValue.COMPLEX_UNIT_SP, 32);
+        placeholder.setTextColor(Color.WHITE);
+        placeholder.setGravity(Gravity.CENTER);
+        previewFrame.addView(placeholder, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+
+        LinearLayout fileInfo = new LinearLayout(this);
+        fileInfo.setOrientation(LinearLayout.VERTICAL);
+        fileInfo.setGravity(Gravity.CENTER_VERTICAL);
+        fileInfo.setPadding(dp(12), 0, 0, 0);
+        details.addView(fileInfo, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+        ));
+
+        TextView filenameLabel = new TextView(this);
+        filenameLabel.setText(displayFilename);
+        filenameLabel.setTextColor(Color.WHITE);
+        filenameLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        filenameLabel.setTypeface(Typeface.DEFAULT_BOLD);
+        filenameLabel.setMaxLines(3);
+        filenameLabel.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        fileInfo.addView(filenameLabel);
+
+        TextView folderLabel = new TextView(this);
+        folderLabel.setText("Salvar em");
+        folderLabel.setTextColor(Color.rgb(189, 204, 192));
+        folderLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        LinearLayout.LayoutParams folderParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        folderParams.topMargin = dp(9);
+        fileInfo.addView(folderLabel, folderParams);
+
+        TextView folderPath = new TextView(this);
+        folderPath.setText("Downloads/BG Downloads");
+        folderPath.setTextColor(Color.WHITE);
+        folderPath.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        folderPath.setTypeface(Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams pathParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        pathParams.topMargin = dp(2);
+        fileInfo.addView(folderPath, pathParams);
+
+        TextView hint = new TextView(this);
+        hint.setText("A imagem será baixada diretamente para essa pasta.");
+        hint.setTextColor(Color.rgb(190, 204, 193));
+        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        hint.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams hintParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        hintParams.topMargin = dp(14);
+        panel.addView(hint, hintParams);
+
+        Button save = new Button(this);
+        save.setText("⬇  SALVAR IMAGEM");
+        save.setTextColor(Color.WHITE);
+        save.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        save.setTypeface(Typeface.DEFAULT_BOLD);
+        save.setAllCaps(false);
+        save.setGravity(Gravity.CENTER);
+        save.setIncludeFontPadding(false);
+        save.setMinHeight(dp(56));
+        save.setMinimumHeight(dp(56));
+        save.setPadding(dp(12), dp(8), dp(12), dp(8));
+        GradientDrawable saveBackground = new GradientDrawable();
+        saveBackground.setColor(Color.rgb(43, 130, 75));
+        saveBackground.setCornerRadius(dp(9));
+        saveBackground.setStroke(Math.max(1, dp(1)), Color.rgb(115, 205, 145));
+        save.setBackground(saveBackground);
+        LinearLayout.LayoutParams saveParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(56)
+        );
+        saveParams.topMargin = dp(16);
+        panel.addView(save, saveParams);
+        save.setOnClickListener(view -> {
+            String userAgent = creatorWebView != null
+                    ? creatorWebView.getSettings().getUserAgentString() : null;
+            dismissCreatorImageDownloadDialog();
+            requestCreatorWebDownload(displayUrl, userAgent, null, finalMimeType, displayFilename);
+        });
+
+        Button cancel = createMediaButton("CANCELAR", "Cancelar o download da imagem");
+        cancel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        cancel.setMinHeight(dp(48));
+        cancel.setMinimumHeight(dp(48));
+        LinearLayout.LayoutParams cancelParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
+        );
+        cancelParams.topMargin = dp(8);
+        panel.addView(cancel, cancelParams);
+        cancel.setOnClickListener(view -> dismissCreatorImageDownloadDialog());
+
+        int panelWidth = Math.min(dp(480), Math.max(dp(270), rootLayout.getWidth() - dp(32)));
+        overlay.addView(panel, new FrameLayout.LayoutParams(
+                panelWidth, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER
+        ));
+        creatorImageDownloadOverlay = overlay;
+        rootLayout.addView(overlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+        loadCreatorImagePreview(displayUrl, preview, placeholder);
+    }
+
+    private void loadCreatorImagePreview(
+            String imageUrl, ImageView preview, TextView placeholder
+    ) {
+        final String userAgent = creatorWebView != null
+                ? creatorWebView.getSettings().getUserAgentString() : "";
+        final String cookie = CookieManager.getInstance().getCookie(imageUrl);
+        final String referer = creatorWebView != null ? creatorWebView.getUrl() : null;
+
+        Thread previewLoader = new Thread(() -> {
+            HttpURLConnection connection = null;
+            Bitmap bitmap = null;
+            try {
+                connection = (HttpURLConnection) new URL(imageUrl).openConnection();
+                connection.setConnectTimeout(9000);
+                connection.setReadTimeout(12000);
+                connection.setInstanceFollowRedirects(true);
+                connection.setRequestProperty("User-Agent", userAgent);
+                if (cookie != null && !cookie.isEmpty()) {
+                    connection.setRequestProperty("Cookie", cookie);
+                }
+                if (referer != null && referer.startsWith("https://")) {
+                    connection.setRequestProperty("Referer", referer);
+                }
+                int responseCode = connection.getResponseCode();
+                if (responseCode >= 200 && responseCode < 300) {
+                    android.graphics.BitmapFactory.Options options =
+                            new android.graphics.BitmapFactory.Options();
+                    options.inSampleSize = 4;
+                    try (InputStream input = connection.getInputStream()) {
+                        bitmap = BitmapFactory.decodeStream(input, null, options);
+                    }
+                }
+            } catch (Exception error) {
+                android.util.Log.w("Bittergiggle", "Não foi possível carregar a prévia da imagem.", error);
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+
+            final Bitmap loadedBitmap = bitmap;
+            creatorDownloadHandler.post(() -> {
+                if (creatorImageDownloadOverlay != null && creatorImagePreview == preview
+                        && loadedBitmap != null) {
+                    preview.setImageBitmap(loadedBitmap);
+                    placeholder.setVisibility(View.GONE);
+                } else if (loadedBitmap != null && !loadedBitmap.isRecycled()) {
+                    loadedBitmap.recycle();
+                }
+            });
+        }, "Bittergiggle-ImagePreview");
+        previewLoader.setDaemon(true);
+        previewLoader.start();
+    }
+
+    private void dismissCreatorImageDownloadDialog() {
+        if (creatorImageDownloadOverlay != null) {
+            if (rootLayout != null && creatorImageDownloadOverlay.getParent() == rootLayout) {
+                rootLayout.removeView(creatorImageDownloadOverlay);
+            }
+            creatorImageDownloadOverlay = null;
+            creatorImagePreview = null;
+        }
     }
 
     private boolean hasActiveCreatorDownloads() {
@@ -1709,6 +1951,10 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (creatorImageDownloadOverlay != null) {
+            dismissCreatorImageDownloadDialog();
+            return;
+        }
         if (creatorDownloadPanelOverlay != null) {
             dismissCreatorDownloadPanel();
             return;
@@ -1812,6 +2058,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         creatorDownloadHandler.removeCallbacks(creatorDownloadPoller);
+        dismissCreatorImageDownloadDialog();
         dismissCreatorDownloadPanel();
         dismissPlaybackSpeedMenu();
         dismissCreatorLinksMenu();
