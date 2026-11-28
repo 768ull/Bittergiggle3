@@ -1,0 +1,18 @@
+# Android / Gradle outputs
+.gradle/
+**/build/
+build/
+local.properties
+
+# Temporary copies used by Actions
+.private-original-source/
+original-console-sources/
+media-report.txt
+
+# Never commit signing material
+*.p12
+*.jks
+*.keystore
+*.pem
+*.idsig
+*.properties.local
