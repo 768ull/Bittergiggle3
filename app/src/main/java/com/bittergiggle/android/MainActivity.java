@@ -18,7 +18,6 @@ import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Environment;
 import android.provider.MediaStore;
-import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -37,6 +36,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -55,6 +56,7 @@ import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.ProgressBar;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -79,6 +81,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
@@ -86,8 +89,9 @@ public final class MainActivity extends Activity {
     private static final String PREFERENCES_NAME = "bittergiggle_settings";
     private static final String PREFERENCE_AUDIO_SPEED = "audio_speed";
     private static final int ACTION_SAVE_ARTWORK = 1;
-    private static final int ACTION_DOWNLOAD_AUDIO = 2;
     private static final int REQUEST_WRITE_STORAGE = 640;
+    private static final int ACTION_DOWNLOAD_AUDIO_ORIGINAL = 4;
+    private static final int ACTION_DOWNLOAD_AUDIO_REVERSED = 5;
     private static final int ACTION_DOWNLOAD_WEB_FILE = 3;
     private static final int MAX_TRACKED_CREATOR_DOWNLOADS = 12;
 
@@ -149,7 +153,11 @@ public final class MainActivity extends Activity {
     private FrameLayout creatorLinksMenuOverlay;
     private FrameLayout creatorBrowserOverlay;
     private WebView creatorWebView;
+    private EditText creatorWebAddress;
+    private Button creatorWebBackButton;
+    private Button creatorWebForwardButton;
     private ProgressBar creatorWebProgress;
+    private FrameLayout audioDownloadMenuOverlay;
     private TextView creatorWebTitle;
     private FrameLayout creatorWebDownloadsButton;
     private TextView creatorWebDownloadsIcon;
@@ -312,7 +320,7 @@ public final class MainActivity extends Activity {
         downloadButtonParams.topMargin = dp(166);
         downloadButtonParams.setMarginEnd(dp(10));
         screen.addView(downloadButton, downloadButtonParams);
-        downloadButton.setOnClickListener(view -> requestMediaAction(ACTION_DOWNLOAD_AUDIO));
+        downloadButton.setOnClickListener(view -> showAudioDownloadMenu());
 
         playPauseButton = createMediaButton("⏸️", "Pausar música");
         FrameLayout.LayoutParams playPauseButtonParams = new FrameLayout.LayoutParams(
@@ -346,14 +354,21 @@ public final class MainActivity extends Activity {
             else showCreatorLinksMenu();
         });
 
-        browserButton = createMediaButton("🌐", "Abrir Google Chrome completo");
+        browserButton = createMediaButton("🌐", "Navegar na Web dentro do Bittergiggle");
         FrameLayout.LayoutParams browserButtonParams = new FrameLayout.LayoutParams(
                 dp(40), dp(40), Gravity.TOP | Gravity.START
         );
         browserButtonParams.topMargin = dp(62);
         browserButtonParams.setMarginStart(dp(10));
         screen.addView(browserButton, browserButtonParams);
-        browserButton.setOnClickListener(view -> openGoogleChrome());
+        browserButton.setOnClickListener(view -> {
+            if (creatorBrowserOverlay != null) {
+                closeCreatorBrowser();
+            } else {
+                if (creatorLinksMenuOverlay != null) dismissCreatorLinksMenu();
+                showCreatorWebView("Google", "https://www.google.com/");
+            }
+        });
 
         screen.setContentDescription(getString(R.string.image_description));
         setContentView(screen);
@@ -371,37 +386,7 @@ public final class MainActivity extends Activity {
         updateReverseAudioButton();
     }
 
-    private void openGoogleChrome() {
-        Intent chromeApp = new Intent(Intent.ACTION_MAIN);
-        chromeApp.addCategory(Intent.CATEGORY_APP_BROWSER);
-        chromeApp.setPackage("com.android.chrome");
-        try {
-            startActivity(chromeApp);
-            return;
-        } catch (ActivityNotFoundException ignored) {
-            // Try a normal page intent if this Chrome version has no browser launcher entry.
-        }
-
-        Uri startPage = Uri.parse("https://www.google.com/");
-        Intent chromePage = new Intent(Intent.ACTION_VIEW, startPage);
-        chromePage.setPackage("com.android.chrome");
-        try {
-            startActivity(chromePage);
-            return;
-        } catch (ActivityNotFoundException ignored) {
-            // Chrome is not installed; use the Android default browser as a fallback.
-        }
-
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, startPage));
-        } catch (ActivityNotFoundException ignored) {
-            Toast.makeText(
-                    this,
-                    "O Google Chrome não está instalado e nenhum navegador está disponível.",
-                    Toast.LENGTH_LONG
-            ).show();
-        }
-    }
+    private Button createExitButton() {
 
     private Button createExitButton() {
         Button button = new Button(this);
@@ -811,8 +796,10 @@ public final class MainActivity extends Activity {
     private void performMediaAction(int action) {
         if (action == ACTION_SAVE_ARTWORK) {
             saveStaticArtwork();
-        } else if (action == ACTION_DOWNLOAD_AUDIO) {
-            downloadBackgroundMusic();
+        } else if (action == ACTION_DOWNLOAD_AUDIO_ORIGINAL) {
+            downloadBackgroundMusic(false);
+        } else if (action == ACTION_DOWNLOAD_AUDIO_REVERSED) {
+            downloadBackgroundMusic(true);
         }
     }
 
@@ -889,15 +876,115 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void downloadBackgroundMusic() {
+    private void showAudioDownloadMenu() {
+        if (isClosing || rootLayout == null || audioDownloadMenuOverlay != null) return;
+
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.argb(205, 0, 0, 0));
+        overlay.setClickable(true);
+        overlay.setFocusable(true);
+        overlay.setOnClickListener(view -> dismissAudioDownloadMenu());
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(16), dp(14), dp(16), dp(14));
+        GradientDrawable panelBackground = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.rgb(35, 49, 39), Color.rgb(12, 19, 14)}
+        );
+        panelBackground.setCornerRadius(dp(14));
+        panelBackground.setStroke(Math.max(1, dp(1)), Color.argb(170, 220, 235, 222));
+        panel.setBackground(panelBackground);
+        panel.setElevation(dp(16));
+        panel.setClickable(true);
+        panel.setFocusable(true);
+        panel.setOnClickListener(view -> { /* consume taps inside the menu */ });
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = new TextView(this);
+        title.setText("BAIXAR TRILHA SONORA");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setIncludeFontPadding(false);
+        header.addView(title, new LinearLayout.LayoutParams(0, dp(42), 1f));
+
+        Button close = createMediaButton("×", "Fechar menu de áudio");
+        close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
+        header.addView(close, new LinearLayout.LayoutParams(dp(42), dp(42)));
+        close.setOnClickListener(view -> dismissAudioDownloadMenu());
+        panel.addView(header);
+
+        TextView description = new TextView(this);
+        description.setText("Escolha qual arquivo deseja salvar em Downloads/Bittergiggle.");
+        description.setTextColor(Color.rgb(210, 222, 213));
+        description.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        description.setPadding(0, dp(4), 0, dp(12));
+        panel.addView(description);
+
+        Button original = createMediaButton("⬇  ÁUDIO ORIGINAL", "Baixar a trilha sonora original");
+        original.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        panel.addView(original, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
+        original.setOnClickListener(view -> {
+            dismissAudioDownloadMenu();
+            requestMediaAction(ACTION_DOWNLOAD_AUDIO_ORIGINAL);
+        });
+
+        Button reversed = createMediaButton("⏪  ÁUDIO INVERTIDO", "Baixar a trilha sonora invertida");
+        reversed.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        LinearLayout.LayoutParams reversedParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
+        reversedParams.topMargin = dp(9);
+        panel.addView(reversed, reversedParams);
+        reversed.setOnClickListener(view -> {
+            dismissAudioDownloadMenu();
+            requestMediaAction(ACTION_DOWNLOAD_AUDIO_REVERSED);
+        });
+
+        Button cancel = createMediaButton("CANCELAR", "Fechar sem baixar");
+        cancel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        LinearLayout.LayoutParams cancelParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(42));
+        cancelParams.topMargin = dp(8);
+        panel.addView(cancel, cancelParams);
+        cancel.setOnClickListener(view -> dismissAudioDownloadMenu());
+
+        int menuWidth = Math.min(dp(420),
+                Math.max(dp(260), getResources().getDisplayMetrics().widthPixels - dp(32)));
+        FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
+                menuWidth, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        panelParams.setMargins(dp(16), dp(16), dp(16), dp(16));
+        overlay.addView(panel, panelParams);
+
+        audioDownloadMenuOverlay = overlay;
+        rootLayout.addView(overlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    private void dismissAudioDownloadMenu() {
+        if (audioDownloadMenuOverlay == null) return;
+        if (rootLayout != null && audioDownloadMenuOverlay.getParent() == rootLayout) {
+            rootLayout.removeView(audioDownloadMenuOverlay);
+        }
+        audioDownloadMenuOverlay = null;
+    }
+
+    private void downloadBackgroundMusic(boolean reversed) {
         String extension = getString(R.string.bittergiggle_audio_file_extension).trim();
         if (extension.startsWith(".")) extension = extension.substring(1);
         if (extension.isEmpty()) extension = "mp3";
         String mimeType = getString(R.string.bittergiggle_audio_mime_type).trim();
         if (mimeType.isEmpty()) mimeType = "application/octet-stream";
 
-        String filename = "Bittergiggle-Trilha-Sonora-" + createMediaTimestamp()
-                + "." + extension;
+        int audioResource = reversed
+                ? R.raw.bittergiggle_theme_reverse
+                : R.raw.bittergiggle_theme;
+        String versionLabel = reversed ? "Invertida" : "Original";
+        String filename = "Bittergiggle-Trilha-Sonora-" + versionLabel + "-"
+                + createMediaTimestamp() + "." + extension;
         Uri insertedUri = null;
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -915,7 +1002,7 @@ public final class MainActivity extends Activity {
                 );
                 if (insertedUri == null) throw new IOException("Não foi possível criar o arquivo de áudio.");
 
-                try (InputStream input = getResources().openRawResource(R.raw.bittergiggle_theme);
+                try (InputStream input = getResources().openRawResource(audioResource);
                      OutputStream output = getContentResolver().openOutputStream(insertedUri)) {
                     if (output == null) throw new IOException("Não foi possível abrir o arquivo de destino.");
                     copyMediaStream(input, output);
@@ -932,7 +1019,7 @@ public final class MainActivity extends Activity {
                     throw new IOException("Não foi possível criar a pasta Downloads/Bittergiggle.");
                 }
                 File audioFile = new File(directory, filename);
-                try (InputStream input = getResources().openRawResource(R.raw.bittergiggle_theme);
+                try (InputStream input = getResources().openRawResource(audioResource);
                      FileOutputStream output = new FileOutputStream(audioFile)) {
                     copyMediaStream(input, output);
                 }
@@ -943,11 +1030,16 @@ public final class MainActivity extends Activity {
                         null
                 );
             }
-            Toast.makeText(this, "Música salva em Downloads/Bittergiggle.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this,
+                    "Áudio " + versionLabel.toLowerCase(Locale.ROOT)
+                            + " salvo em Downloads/Bittergiggle.",
+                    Toast.LENGTH_LONG).show();
         } catch (Exception exception) {
             if (insertedUri != null) getContentResolver().delete(insertedUri, null, null);
-            android.util.Log.e("Bittergiggle", "Falha ao baixar a trilha sonora.", exception);
-            Toast.makeText(this, "Não foi possível baixar a música.", Toast.LENGTH_SHORT).show();
+            android.util.Log.e("Bittergiggle",
+                    "Falha ao baixar a trilha sonora " + versionLabel.toLowerCase(Locale.ROOT) + ".",
+                    exception);
+            Toast.makeText(this, "Não foi possível baixar o áudio.", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -1284,61 +1376,102 @@ public final class MainActivity extends Activity {
         page.setOrientation(LinearLayout.VERTICAL);
         page.setBackgroundColor(Color.BLACK);
 
-        LinearLayout toolbar = new LinearLayout(this);
-        toolbar.setOrientation(LinearLayout.HORIZONTAL);
-        toolbar.setGravity(Gravity.CENTER_VERTICAL);
-        toolbar.setPadding(dp(6), 0, dp(6), 0);
-        toolbar.setBackgroundColor(Color.rgb(18, 25, 20));
+        LinearLayout navigationBar = new LinearLayout(this);
+        navigationBar.setOrientation(LinearLayout.HORIZONTAL);
+        navigationBar.setGravity(Gravity.CENTER_VERTICAL);
+        navigationBar.setPadding(dp(5), 0, dp(5), 0);
+        navigationBar.setBackgroundColor(Color.rgb(18, 25, 20));
 
-        Button backButton = createMediaButton("‹", "Voltar à página anterior");
-        toolbar.addView(backButton, new LinearLayout.LayoutParams(dp(44), dp(44)));
-        backButton.setOnClickListener(view -> {
+        creatorWebBackButton = createMediaButton("‹", "Voltar à página anterior");
+        navigationBar.addView(creatorWebBackButton,
+                new LinearLayout.LayoutParams(dp(40), dp(44)));
+        creatorWebBackButton.setOnClickListener(view -> {
             if (creatorWebView != null && creatorWebView.canGoBack()) creatorWebView.goBack();
             else closeCreatorBrowser();
         });
 
-        LinearLayout titleStack = new LinearLayout(this);
-        titleStack.setOrientation(LinearLayout.VERTICAL);
-        titleStack.setGravity(Gravity.CENTER_VERTICAL);
-        titleStack.setPadding(dp(8), 0, dp(4), 0);
+        creatorWebForwardButton = createMediaButton("›", "Avançar para a próxima página");
+        navigationBar.addView(creatorWebForwardButton,
+                new LinearLayout.LayoutParams(dp(40), dp(44)));
+        creatorWebForwardButton.setOnClickListener(view -> {
+            if (creatorWebView != null && creatorWebView.canGoForward()) creatorWebView.goForward();
+        });
+
+        Button homeButton = createMediaButton("⌂", "Abrir página inicial do Google");
+        navigationBar.addView(homeButton, new LinearLayout.LayoutParams(dp(40), dp(44)));
+        homeButton.setOnClickListener(view -> {
+            if (creatorWebView != null) creatorWebView.loadUrl("https://www.google.com/");
+        });
 
         creatorWebTitle = new TextView(this);
         creatorWebTitle.setText(pageTitle);
         creatorWebTitle.setTextColor(Color.WHITE);
-        creatorWebTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        creatorWebTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         creatorWebTitle.setTypeface(Typeface.DEFAULT_BOLD);
         creatorWebTitle.setSingleLine(true);
         creatorWebTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        titleStack.addView(creatorWebTitle);
-
-        TextView address = new TextView(this);
-        address.setText(Uri.parse(url).getHost());
-        address.setTextColor(Color.rgb(180, 195, 183));
-        address.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
-        address.setSingleLine(true);
-        address.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams addressParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        );
-        addressParams.topMargin = dp(3);
-        titleStack.addView(address, addressParams);
-        toolbar.addView(titleStack, new LinearLayout.LayoutParams(0, dp(52), 1f));
+        creatorWebTitle.setPadding(dp(7), 0, dp(4), 0);
+        navigationBar.addView(creatorWebTitle,
+                new LinearLayout.LayoutParams(0, dp(44), 1f));
 
         creatorWebDownloadsButton = createCreatorDownloadsControl();
-        toolbar.addView(creatorWebDownloadsButton, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        navigationBar.addView(creatorWebDownloadsButton,
+                new LinearLayout.LayoutParams(dp(40), dp(44)));
         creatorWebDownloadsButton.setOnClickListener(view -> showCreatorDownloadPanel());
 
         Button reloadButton = createMediaButton("↻", "Recarregar página");
-        toolbar.addView(reloadButton, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        navigationBar.addView(reloadButton, new LinearLayout.LayoutParams(dp(40), dp(44)));
         reloadButton.setOnClickListener(view -> {
             if (creatorWebView != null) creatorWebView.reload();
         });
-        Button closeButton = createMediaButton("×", "Fechar navegador");
-        toolbar.addView(closeButton, new LinearLayout.LayoutParams(dp(44), dp(44)));
+
+        Button closeButton = createMediaButton("×", "Fechar navegador interno");
+        navigationBar.addView(closeButton, new LinearLayout.LayoutParams(dp(40), dp(44)));
         closeButton.setOnClickListener(view -> closeCreatorBrowser());
-        page.addView(toolbar, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(54)
-        ));
+        page.addView(navigationBar, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
+
+        LinearLayout addressRow = new LinearLayout(this);
+        addressRow.setOrientation(LinearLayout.HORIZONTAL);
+        addressRow.setGravity(Gravity.CENTER_VERTICAL);
+        addressRow.setPadding(dp(7), dp(4), dp(7), dp(4));
+        addressRow.setBackgroundColor(Color.rgb(10, 15, 12));
+
+        creatorWebAddress = new EditText(this);
+        creatorWebAddress.setSingleLine(true);
+        creatorWebAddress.setTextColor(Color.WHITE);
+        creatorWebAddress.setHintTextColor(Color.rgb(170, 184, 174));
+        creatorWebAddress.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        creatorWebAddress.setHint("Pesquisar ou digitar endereço");
+        creatorWebAddress.setPadding(dp(11), 0, dp(8), 0);
+        creatorWebAddress.setSelectAllOnFocus(true);
+        creatorWebAddress.setInputType(
+                android.text.InputType.TYPE_CLASS_TEXT
+                        | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        creatorWebAddress.setImeOptions(EditorInfo.IME_ACTION_GO);
+        GradientDrawable addressBackground = new GradientDrawable();
+        addressBackground.setColor(Color.rgb(35, 43, 37));
+        addressBackground.setCornerRadius(dp(9));
+        addressBackground.setStroke(Math.max(1, dp(1)), Color.rgb(73, 91, 78));
+        creatorWebAddress.setBackground(addressBackground);
+        addressRow.addView(creatorWebAddress, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        creatorWebAddress.setOnEditorActionListener((text, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_GO
+                    || actionId == EditorInfo.IME_ACTION_DONE) {
+                navigateCreatorBrowserAddress();
+                return true;
+            }
+            return false;
+        });
+
+        Button goButton = createMediaButton("IR", "Abrir endereço ou pesquisar");
+        goButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        LinearLayout.LayoutParams goParams = new LinearLayout.LayoutParams(dp(48), dp(40));
+        goParams.leftMargin = dp(6);
+        addressRow.addView(goButton, goParams);
+        goButton.setOnClickListener(view -> navigateCreatorBrowserAddress());
+        page.addView(addressRow, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
 
         FrameLayout content = new FrameLayout(this);
         creatorWebView = new WebView(this);
@@ -1349,6 +1482,9 @@ public final class MainActivity extends Activity {
         settings.setLoadsImagesAutomatically(true);
         settings.setSupportMultipleWindows(false);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        settings.setSupportZoom(true);
+        settings.setBuiltInZoomControls(true);
+        settings.setDisplayZoomControls(false);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -1375,10 +1511,10 @@ public final class MainActivity extends Activity {
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String nextUrl) {
-                Uri next = Uri.parse(nextUrl);
-                if (!"https".equalsIgnoreCase(next.getScheme())) {
+                String scheme = Uri.parse(nextUrl).getScheme();
+                if (!"https".equalsIgnoreCase(scheme) && !"http".equalsIgnoreCase(scheme)) {
                     Toast.makeText(MainActivity.this,
-                            "Por segurança, somente links HTTPS são abertos aqui.",
+                            "Este tipo de endereço não pode ser aberto no navegador interno.",
                             Toast.LENGTH_SHORT).show();
                     return true;
                 }
@@ -1387,6 +1523,10 @@ public final class MainActivity extends Activity {
 
             @Override
             public void onPageStarted(WebView view, String pageUrl, Bitmap favicon) {
+                if (creatorWebAddress != null && !creatorWebAddress.hasFocus()) {
+                    creatorWebAddress.setText(pageUrl);
+                }
+                updateCreatorBrowserNavigation();
                 if (creatorWebProgress != null) {
                     creatorWebProgress.setProgress(0);
                     creatorWebProgress.setVisibility(View.VISIBLE);
@@ -1395,6 +1535,10 @@ public final class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String pageUrl) {
+                if (creatorWebAddress != null && !creatorWebAddress.hasFocus()) {
+                    creatorWebAddress.setText(pageUrl);
+                }
+                updateCreatorBrowserNavigation();
                 if (creatorWebProgress != null) {
                     creatorWebProgress.setProgress(100);
                     creatorWebProgress.setVisibility(View.GONE);
@@ -1473,31 +1617,76 @@ public final class MainActivity extends Activity {
         });
 
         content.addView(creatorWebView, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
-        ));
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         creatorWebProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         creatorWebProgress.setMax(100);
         creatorWebProgress.setProgress(0);
         content.addView(creatorWebProgress, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, dp(3), Gravity.TOP
-        ));
+                FrameLayout.LayoutParams.MATCH_PARENT, dp(3), Gravity.TOP));
         page.addView(content, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
-        ));
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         overlay.addView(page, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
-        ));
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         creatorBrowserOverlay = overlay;
         rootLayout.addView(overlay, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
-        ));
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         updateCreatorDownloadStatuses();
+        updateCreatorBrowserNavigation();
         if (hasActiveCreatorDownloads()) {
             creatorDownloadHandler.removeCallbacks(creatorDownloadPoller);
             creatorDownloadHandler.postDelayed(creatorDownloadPoller, 250L);
         }
         creatorWebView.loadUrl(url);
+    }
+
+    private void navigateCreatorBrowserAddress() {
+        if (creatorWebView == null || creatorWebAddress == null) return;
+        String requested = creatorWebAddress.getText().toString().trim();
+        if (requested.isEmpty()) return;
+
+        String target;
+        if (requested.startsWith("https://") || requested.startsWith("http://")) {
+            target = requested;
+        } else if (requested.contains("://")) {
+            Toast.makeText(this,
+                    "Digite um endereço HTTP/HTTPS ou um termo para pesquisar.",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        } else if (requested.contains(".") && !requested.matches(".*\\s+.*")) {
+            target = "https://" + requested;
+        } else {
+            try {
+                target = "https://www.google.com/search?q="
+                        + URLEncoder.encode(requested, "UTF-8");
+            } catch (Exception exception) {
+                Toast.makeText(this, "Não foi possível preparar a pesquisa.",
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
+        }
+
+        InputMethodManager keyboard =
+                (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (keyboard != null) {
+            keyboard.hideSoftInputFromWindow(creatorWebAddress.getWindowToken(), 0);
+        }
+        creatorWebAddress.clearFocus();
+        creatorWebView.loadUrl(target);
+    }
+
+    private void updateCreatorBrowserNavigation() {
+        if (creatorWebView == null) return;
+        boolean canGoBack = creatorWebView.canGoBack();
+        boolean canGoForward = creatorWebView.canGoForward();
+        if (creatorWebBackButton != null) {
+            creatorWebBackButton.setEnabled(canGoBack);
+            creatorWebBackButton.setAlpha(canGoBack ? 1f : 0.42f);
+        }
+        if (creatorWebForwardButton != null) {
+            creatorWebForwardButton.setEnabled(canGoForward);
+            creatorWebForwardButton.setAlpha(canGoForward ? 1f : 0.42f);
+        }
     }
 
     private void closeCreatorBrowser() {
@@ -1510,6 +1699,9 @@ public final class MainActivity extends Activity {
         dismissCreatorMediaViewer(false);
         WebView old = creatorWebView;
         creatorWebView = null;
+        creatorWebAddress = null;
+        creatorWebBackButton = null;
+        creatorWebForwardButton = null;
         creatorWebProgress = null;
         creatorWebTitle = null;
         creatorWebDownloadsButton = null;
@@ -2810,6 +3002,10 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (audioDownloadMenuOverlay != null) {
+            dismissAudioDownloadMenu();
+            return;
+        }
         if (creatorMediaViewerOverlay != null) {
             dismissCreatorMediaViewer();
             return;
@@ -2964,6 +3160,7 @@ public final class MainActivity extends Activity {
         dismissCreatorImageDownloadDialog();
         dismissCreatorDownloadPanel();
         dismissCreatorMediaViewer(false);
+        dismissAudioDownloadMenu();
         dismissPlaybackSpeedMenu();
         dismissCreatorLinksMenu();
         closeCreatorBrowser();
