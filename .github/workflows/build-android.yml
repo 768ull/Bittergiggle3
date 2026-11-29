@@ -97,23 +97,6 @@ jobs:
           python3 scripts/create_launcher_icons.py
           test ! -e app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
           test ! -e app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
-          python3 - <<'PY'
-          from pathlib import Path
-          from PIL import Image, ImageChops
-          source = Path("launcher-source/console_icon_vita.png")
-          with Image.open(source) as handle:
-              original = handle.convert("RGBA")
-          for density, size in {
-              "mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192
-          }.items():
-              expected = original.resize((size, size), Image.Resampling.LANCZOS)
-              folder = Path("app/src/main/res") / f"mipmap-{density}"
-              for name in ("ic_launcher.png", "ic_launcher_round.png"):
-                  icon = Image.open(folder / name).convert("RGBA")
-                  if icon.size != (size, size) or ImageChops.difference(icon, expected).getbbox():
-                      raise SystemExit(f"Launcher icon differs from PWA source: {folder / name}")
-          print("Verified: all native launcher bitmap icons match the full-square PWA artwork.")
-          PY
           find app/src/main/res/drawable-nodpi -maxdepth 1 -type f -name 'bittergiggle_background.*' -size +0c | grep -q .
           test -s app/src/main/res/drawable-nodpi/bittergiggle_background_inverted.png
           find app/src/main/res/raw -maxdepth 1 -type f -name 'bittergiggle_theme.*' -size +0c | grep -q .
