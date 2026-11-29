@@ -17,7 +17,7 @@ if hasattr(os, "geteuid") and os.geteuid() == 0:
     os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
 
 from PySide6.QtCore import QEasingCurve, QEvent, QPropertyAnimation, Qt, QTimer, QUrl, QSettings, QStandardPaths
-from PySide6.QtGui import QAction, QDesktopServices, QIcon, QKeySequence, QPixmap, QShortcut
+from PySide6.QtGui import QAction, QDesktopServices, QIcon, QImage, QKeySequence, QPixmap, QShortcut
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtMultimediaWidgets import QVideoWidget
 from PySide6.QtWebEngineCore import QWebEngineContextMenuRequest, QWebEngineDownloadRequest, QWebEnginePage, QWebEngineProfile, QWebEngineSettings
@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
     QWidget, QHeaderView, QAbstractItemView,
 )
 
-APP_VERSION = "2.0.7"
+APP_VERSION = "2.0.8"
 ARTWORK_SIZE = (960, 544)
 SHUTDOWN_SECONDS = 1.4
 PLAYBACK_SPEEDS = (0.50, 0.75, 1.00, 1.25, 1.50, 1.75, 2.00)
@@ -101,9 +101,15 @@ def self_test() -> None:
     original = resource_path("Bittergiggle.ogg")
     reversed_audio = resource_path("Bittergiggle-Reversed.ogg")
     icon = resource_path("Bittergiggle-icon.png")
+    inverted_artwork = resource_path("Bittergiggle-Inverted.png")
     original_download = resource_path("Bittergiggle-Cipher.mp3")
     reversed_download = resource_path("Bittergiggle-Cipher-Reversed.mp3")
-    for path in (artwork, original, reversed_audio, icon, original_download, reversed_download):
+    videos = (
+        resource_path("Bittergiggle-Video-Original.mp4"),
+        resource_path("Bittergiggle-Video-Inverted.mp4"),
+        resource_path("Bittergiggle-Video-Original-Art-Reversed-Audio.mp4"),
+    )
+    for path in (artwork, inverted_artwork, original, reversed_audio, icon, original_download, reversed_download, *videos):
         if not path.is_file() or path.stat().st_size == 0:
             raise SystemExit(f"FAIL: arquivo obrigatório ausente ou vazio: {path}")
     image = QImage(str(artwork))
@@ -113,13 +119,20 @@ def self_test() -> None:
         with audio.open("rb") as stream:
             if stream.read(4) != b"OggS":
                 raise SystemExit(f"FAIL: o arquivo não é um fluxo OGG válido: {audio}")
+    inverted_image = QImage(str(inverted_artwork))
+    if inverted_image.isNull() or (inverted_image.width(), inverted_image.height()) != ARTWORK_SIZE:
+        raise SystemExit("FAIL: a arte invertida deve medir 960x544.")
     for tagged_audio in (original_download, reversed_download):
         data = tagged_audio.read_bytes()[:2 * 1024 * 1024]
         if not data.startswith(b"ID3") or b"APIC" not in data:
             raise SystemExit(f"FAIL: MP3 sem capa ID3/APIC incorporada: {tagged_audio}")
+    for video in videos:
+        with video.open("rb") as stream:
+            if stream.read(8)[4:8] != b"ftyp":
+                raise SystemExit(f"FAIL: contêiner MP4 inválido: {video}")
     print(
-        "PASS: arte 960x544, ícone, OGG de reprodução e MP3 de download "
-        "com capas ID3/APIC original/invertida validados."
+        "PASS: artes normal/invertida 960x544, ícone, OGG, MP3 com capas "
+        "e três vídeos MP4 validados."
     )
 
 
@@ -321,6 +334,9 @@ class MainWindow(QMainWindow):
         self.playback_speed = float(self.settings.value("audio_speed", 1.0))
         if self.playback_speed not in PLAYBACK_SPEEDS:
             self.playback_speed = 1.0
+        self.artwork_inverts_with_audio = bool(
+            self.settings.value("invert_artwork_with_audio", True, type=bool)
+        )
         self.reverse_enabled = False
         self.user_paused = False
         self.shutting_down = False
@@ -422,7 +438,7 @@ class MainWindow(QMainWindow):
         sidebar.setSpacing(9)
         self.speed_button = self.make_button("⏱ Velocidade", "speed", self.show_speed_menu)
         sidebar.addWidget(self.speed_button)
-        sidebar.addWidget(self.make_button("📷 Salvar imagem", "photo", self.save_artwork))
+        sidebar.addWidget(self.make_button("📷 Salvar imagem ▾", "photo", self.show_artwork_download_menu))
         audio_menu_button = QPushButton("⬇ Baixar áudio ▾")
         audio_menu_button.clicked.connect(self.show_audio_download_menu)
         sidebar.addWidget(audio_menu_button)
@@ -434,6 +450,7 @@ class MainWindow(QMainWindow):
         sidebar.addWidget(self.make_button("🔗 Links do criador", "links", self.show_creator_links))
         sidebar.addWidget(self.make_button("🌐 Navegador", "browser", lambda: self.open_browser("https://www.google.com/")))
         sidebar.addWidget(self.make_button("📘 Tutorial", "tutorial", self.show_tutorial))
+        sidebar.addWidget(self.make_button("⚙ Configurações", "settings", self.show_settings_menu))
         sidebar.addStretch(1)
         version = QLabel(f"Bittergiggle Desktop\nVersão {APP_VERSION}")
         version.setStyleSheet("color:#8b9b8d;font-size:11px")
@@ -528,9 +545,12 @@ class MainWindow(QMainWindow):
             "Não é preciso escolher uma pasta. As músicas ficam em Downloads/Bittergiggle.\n\n"
             "🎵 MÚSICA\n"
             "⏸ pausa e ▶ retoma. ⏪ alterna entre a faixa original e a invertida. "
-            "⏱ altera a velocidade. Somente a faixa selecionada deve tocar.\n\n"
-            "📷 IMAGEM E LINKS\n"
-            "📷 salva a arte estática original. 🔗 abre os links oficiais do criador. "
+            "⏱ altera a velocidade. Somente a faixa selecionada deve tocar.\n"
+            "⚙ Em Configurações, escolha se a imagem também deve ficar invertida.\n\n"
+            "📷 IMAGEM, VÍDEO E LINKS\n"
+            "📷 oferece a imagem original ou invertida. O botão de download oferece os áudios "
+            "e três vídeos: arte normal/áudio original, arte invertida/áudio invertido e arte "
+            "normal/áudio invertido. 🔗 abre os links oficiais do criador. "
             "✕ fecha o navegador e volta para a arte."
         )
 
@@ -540,7 +560,12 @@ class MainWindow(QMainWindow):
         target = self.artwork_label.size()
         if target.width() <= 0 or target.height() <= 0:
             return
-        self.artwork_label.setPixmap(self.artwork_pixmap.scaled(
+        source = self.artwork_pixmap
+        if self.reverse_enabled and self.artwork_inverts_with_audio:
+            inverted = source.toImage()
+            inverted.invertPixels()
+            source = QPixmap.fromImage(inverted)
+        self.artwork_label.setPixmap(source.scaled(
             target, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
         ))
 
@@ -600,12 +625,33 @@ class MainWindow(QMainWindow):
         self.apply_playback_speed()
         self.enforce_single_audio_source()
         self.active_player().play()
+        self.update_artwork()
         self.update_audio_buttons()
+
+    def show_settings_menu(self) -> None:
+        menu = QMenu(self)
+        artwork_action = QAction("Inverter a imagem junto com o áudio ⏪", menu)
+        artwork_action.setCheckable(True)
+        artwork_action.setChecked(self.artwork_inverts_with_audio)
+        artwork_action.toggled.connect(self.set_artwork_inversion_enabled)
+        menu.addAction(artwork_action)
+        menu.addSeparator()
+        menu.addAction("Velocidade da música: use o botão ⏱", lambda: None)
+        menu.exec(self.sender().mapToGlobal(self.sender().rect().bottomLeft()))
+
+    def set_artwork_inversion_enabled(self, enabled: bool) -> None:
+        self.artwork_inverts_with_audio = bool(enabled)
+        self.settings.setValue("invert_artwork_with_audio", self.artwork_inverts_with_audio)
+        self.update_artwork()
 
     def show_audio_download_menu(self) -> None:
         menu = QMenu(self)
-        menu.addAction("⬇ Baixar áudio original", lambda: self.save_audio(False))
-        menu.addAction("⏪ Baixar áudio invertido", lambda: self.save_audio(True))
+        menu.addAction("⬇ Áudio original", lambda: self.save_audio(False))
+        menu.addAction("⏪ Áudio invertido", lambda: self.save_audio(True))
+        menu.addSeparator()
+        menu.addAction("🎬 Vídeo: imagem normal + áudio original", lambda: self.save_video("original"))
+        menu.addAction("🎬 Vídeo: imagem invertida + áudio invertido", lambda: self.save_video("inverted"))
+        menu.addAction("🎬 Vídeo: imagem normal + áudio invertido", lambda: self.save_video("original_art_reversed_audio"))
         menu.addSeparator()
         menu.addAction("Abrir pasta Downloads/Bittergiggle", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(download_dir("Bittergiggle")))))
         menu.exec(self.sender().mapToGlobal(self.sender().rect().bottomLeft()))
@@ -626,16 +672,48 @@ class MainWindow(QMainWindow):
         except OSError as exc:
             QMessageBox.critical(self, "Falha no download", f"Não foi possível salvar o áudio.\n{exc}")
 
-    def save_artwork(self) -> None:
+    def save_video(self, variant: str) -> None:
+        assets = {
+            "original": ("Bittergiggle-Video-Original.mp4", "Imagem-Normal-Audio-Original"),
+            "inverted": ("Bittergiggle-Video-Inverted.mp4", "Imagem-Invertida-Audio-Invertido"),
+            "original_art_reversed_audio": (
+                "Bittergiggle-Video-Original-Art-Reversed-Audio.mp4",
+                "Imagem-Normal-Audio-Invertido",
+            ),
+        }
+        if variant not in assets:
+            return
+        asset, label = assets[variant]
+        source = resource_path(asset)
         timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        default = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.PicturesLocation) or str(Path.home())) / "Bittergiggle" / f"Bittergiggle-Imagem-Estatica-{timestamp}.png"
+        target = unique_path(
+            download_dir("Bittergiggle"),
+            f"Bittergiggle-Video-{label}-{timestamp}.mp4",
+        )
+        try:
+            shutil.copyfile(source, target)
+            QMessageBox.information(self, "Vídeo salvo", f"Vídeo salvo em:\n{target}")
+        except OSError as exc:
+            QMessageBox.critical(self, "Falha no download", f"Não foi possível salvar o vídeo.\n{exc}")
+
+    def show_artwork_download_menu(self) -> None:
+        menu = QMenu(self)
+        menu.addAction("Salvar imagem original", lambda: self.save_artwork(False))
+        menu.addAction("Salvar imagem invertida", lambda: self.save_artwork(True))
+        menu.exec(self.sender().mapToGlobal(self.sender().rect().bottomLeft()))
+
+    def save_artwork(self, inverted: bool = False) -> None:
+        timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        label = "Invertida" if inverted else "Original"
+        default = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.PicturesLocation) or str(Path.home())) / "Bittergiggle" / f"Bittergiggle-Imagem-{label}-{timestamp}.png"
         default.parent.mkdir(parents=True, exist_ok=True)
-        target, _ = QFileDialog.getSaveFileName(self, "Salvar imagem original", str(default), "Imagem PNG (*.png)")
+        target, _ = QFileDialog.getSaveFileName(self, f"Salvar imagem {label.lower()}", str(default), "Imagem PNG (*.png)")
         if not target:
             return
         try:
-            shutil.copyfile(resource_path("Bittergiggle.png"), target)
-            QMessageBox.information(self, "Imagem salva", f"Arte original salva em:\n{target}")
+            asset = "Bittergiggle-Inverted.png" if inverted else "Bittergiggle.png"
+            shutil.copyfile(resource_path(asset), target)
+            QMessageBox.information(self, "Imagem salva", f"Arte {label.lower()} salva em:\n{target}")
         except OSError as exc:
             QMessageBox.critical(self, "Falha ao salvar", str(exc))
 
