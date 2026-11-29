@@ -11,6 +11,11 @@ import android.content.ClipData;
 import android.content.Intent;
 import android.database.Cursor;
 import android.content.pm.PackageManager;
+import android.view.WindowManager;
+import android.view.PointerIcon;
+import android.view.KeyEvent;
+import android.graphics.drawable.StateListDrawable;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -261,6 +266,10 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        configureOrientationForFormFactor();
+        if (isLargeScreenFormFactor()) {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        }
         getWindow().setStatusBarColor(Color.BLACK);
         getWindow().setNavigationBarColor(Color.BLACK);
         getWindow().getDecorView().setBackgroundColor(Color.BLACK);
@@ -269,8 +278,21 @@ public final class MainActivity extends Activity {
         artwork.setImageResource(R.drawable.bittergiggle_background);
         artwork.setScaleType(ImageView.ScaleType.FIT_CENTER);
         artwork.setContentDescription(getString(R.string.image_description));
+        artwork.setOnLongClickListener(view -> {
+            showArtworkDownloadMenu();
+            return true;
+        });
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            artwork.setOnContextClickListener(view -> {
+                showArtworkDownloadMenu();
+                return true;
+            });
+        }
 
         rootLayout = new FrameLayout(this);
+        rootLayout.addOnLayoutChangeListener((view, left, top, right, bottom,
+                                              oldLeft, oldTop, oldRight, oldBottom) ->
+                updateResponsiveArtworkBounds());
         FrameLayout screen = rootLayout;
         screen.setBackgroundColor(Color.BLACK);
         screen.addView(artwork, new FrameLayout.LayoutParams(
@@ -292,74 +314,77 @@ public final class MainActivity extends Activity {
 
         exitButton = createExitButton();
         FrameLayout.LayoutParams exitButtonParams = new FrameLayout.LayoutParams(
-                dp(40),
-                dp(40),
+                controlButtonSize(),
+                controlButtonSize(),
                 Gravity.TOP | Gravity.END
         );
-        exitButtonParams.topMargin = dp(10);
-        exitButtonParams.setMarginEnd(dp(10));
+        exitButtonParams.topMargin = controlTopOffset(0);
+        exitButtonParams.setMarginEnd(controlSideMargin());
         screen.addView(exitButton, exitButtonParams);
 
         // Speed control sits directly below X in the unused right black bar.
         speedButton = createSpeedButton();
         FrameLayout.LayoutParams speedButtonParams = new FrameLayout.LayoutParams(
-                dp(40),
-                dp(40),
+                controlButtonSize(),
+                controlButtonSize(),
                 Gravity.TOP | Gravity.END
         );
-        speedButtonParams.topMargin = dp(62);
-        speedButtonParams.setMarginEnd(dp(10));
+        speedButtonParams.topMargin = controlTopOffset(1);
+        speedButtonParams.setMarginEnd(controlSideMargin());
         screen.addView(speedButton, speedButtonParams);
 
         // These controls stay in the unused right-side black bar, outside the artwork.
         photoButton = createMediaButton("📷", "Escolher imagem original ou invertida para salvar");
         FrameLayout.LayoutParams photoButtonParams = new FrameLayout.LayoutParams(
-                dp(40),
-                dp(40),
+                controlButtonSize(),
+                controlButtonSize(),
                 Gravity.TOP | Gravity.END
         );
-        photoButtonParams.topMargin = dp(114);
-        photoButtonParams.setMarginEnd(dp(10));
+        photoButtonParams.topMargin = controlTopOffset(2);
+        photoButtonParams.setMarginEnd(controlSideMargin());
         screen.addView(photoButton, photoButtonParams);
         photoButton.setOnClickListener(view -> showArtworkDownloadMenu());
 
         downloadButton = createMediaButton("⬇️", "Baixar áudios e vídeos de Bittergiggle");
         FrameLayout.LayoutParams downloadButtonParams = new FrameLayout.LayoutParams(
-                dp(40),
-                dp(40),
+                controlButtonSize(),
+                controlButtonSize(),
                 Gravity.TOP | Gravity.END
         );
-        downloadButtonParams.topMargin = dp(166);
-        downloadButtonParams.setMarginEnd(dp(10));
+        downloadButtonParams.topMargin = controlTopOffset(3);
+        downloadButtonParams.setMarginEnd(controlSideMargin());
         screen.addView(downloadButton, downloadButtonParams);
         downloadButton.setOnClickListener(view -> showAudioDownloadMenu());
 
         playPauseButton = createMediaButton("⏸️", "Pausar música");
         FrameLayout.LayoutParams playPauseButtonParams = new FrameLayout.LayoutParams(
-                dp(40), dp(40), Gravity.TOP | Gravity.END
+                controlButtonSize(),
+                controlButtonSize(), Gravity.TOP | Gravity.END
         );
-        playPauseButtonParams.topMargin = dp(218);
-        playPauseButtonParams.setMarginEnd(dp(10));
+        playPauseButtonParams.topMargin = controlTopOffset(4);
+        playPauseButtonParams.setMarginEnd(controlSideMargin());
         screen.addView(playPauseButton, playPauseButtonParams);
         playPauseButton.setOnClickListener(view -> toggleBackgroundMusic());
 
         reverseAudioButton = createMediaButton("⏪", "Ativar áudio invertido");
         FrameLayout.LayoutParams reverseAudioButtonParams = new FrameLayout.LayoutParams(
-                dp(40), dp(40), Gravity.TOP | Gravity.END
+                controlButtonSize(),
+                controlButtonSize(), Gravity.TOP | Gravity.END
         );
-        reverseAudioButtonParams.topMargin = dp(270);
-        reverseAudioButtonParams.setMarginEnd(dp(10));
+        reverseAudioButtonParams.topMargin = controlTopOffset(5);
+        reverseAudioButtonParams.setMarginEnd(controlSideMargin());
         screen.addView(reverseAudioButton, reverseAudioButtonParams);
         reverseAudioButton.setOnClickListener(view -> toggleAudioDirection());
 
         linksButton = createMediaButton("🔗", "Abrir links do criador Fuchsia The Jellyfish");
         FrameLayout.LayoutParams linksButtonParams = new FrameLayout.LayoutParams(
-                dp(40), dp(40), Gravity.TOP | Gravity.START
+                controlButtonSize(),
+                controlButtonSize(), Gravity.TOP | Gravity.START
         );
         // Put the fifth button in the opposite pillarbox so it stays visible
         // on short landscape screens without covering the artwork.
-        linksButtonParams.topMargin = dp(10);
-        linksButtonParams.setMarginStart(dp(10));
+        linksButtonParams.topMargin = controlTopOffset(0);
+        linksButtonParams.setMarginStart(controlSideMargin());
         screen.addView(linksButton, linksButtonParams);
         linksButton.setOnClickListener(view -> {
             if (creatorLinksMenuOverlay != null) dismissCreatorLinksMenu();
@@ -368,10 +393,11 @@ public final class MainActivity extends Activity {
 
         browserButton = createMediaButton("🌐", "Navegar na Web dentro do Bittergiggle");
         FrameLayout.LayoutParams browserButtonParams = new FrameLayout.LayoutParams(
-                dp(40), dp(40), Gravity.TOP | Gravity.START
+                controlButtonSize(),
+                controlButtonSize(), Gravity.TOP | Gravity.START
         );
-        browserButtonParams.topMargin = dp(62);
-        browserButtonParams.setMarginStart(dp(10));
+        browserButtonParams.topMargin = controlTopOffset(1);
+        browserButtonParams.setMarginStart(controlSideMargin());
         screen.addView(browserButton, browserButtonParams);
         browserButton.setOnClickListener(view -> {
             if (creatorBrowserOverlay != null) {
@@ -385,20 +411,22 @@ public final class MainActivity extends Activity {
         // The tutorial belongs to the main app controls, directly under 🌐.
         Button tutorialButton = createMediaButton("📘", "Abrir tutorial do Bittergiggle");
         FrameLayout.LayoutParams tutorialButtonParams = new FrameLayout.LayoutParams(
-                dp(40), dp(40), Gravity.TOP | Gravity.START
+                controlButtonSize(),
+                controlButtonSize(), Gravity.TOP | Gravity.START
         );
-        tutorialButtonParams.topMargin = dp(114);
-        tutorialButtonParams.setMarginStart(dp(10));
+        tutorialButtonParams.topMargin = controlTopOffset(2);
+        tutorialButtonParams.setMarginStart(controlSideMargin());
         screen.addView(tutorialButton, tutorialButtonParams);
         tutorialButton.setOnClickListener(view -> showCreatorTutorial());
 
         // Configurações fica logo abaixo do tutorial, no painel lateral esquerdo.
         settingsButton = createMediaButton("⚙️", "Abrir configurações do Bittergiggle");
         FrameLayout.LayoutParams settingsButtonParams = new FrameLayout.LayoutParams(
-                dp(40), dp(40), Gravity.TOP | Gravity.START
+                controlButtonSize(),
+                controlButtonSize(), Gravity.TOP | Gravity.START
         );
-        settingsButtonParams.topMargin = dp(166);
-        settingsButtonParams.setMarginStart(dp(10));
+        settingsButtonParams.topMargin = controlTopOffset(3);
+        settingsButtonParams.setMarginStart(controlSideMargin());
         screen.addView(settingsButton, settingsButtonParams);
         settingsButton.setOnClickListener(view -> showSettingsMenu());
 
@@ -485,16 +513,34 @@ public final class MainActivity extends Activity {
         return button;
     }
 
-    private void applyControlButtonStyle(Button button) {
+    private GradientDrawable createControlBackground(int fillColor, int strokeColor) {
         GradientDrawable background = new GradientDrawable();
-        background.setColor(Color.argb(145, 0, 0, 0));
-        background.setCornerRadius(dp(3));
-        background.setStroke(Math.max(1, dp(1)), Color.argb(150, 235, 235, 235));
+        background.setColor(fillColor);
+        background.setCornerRadius(dp(5));
+        background.setStroke(Math.max(1, dp(1)), strokeColor);
+        return background;
+    }
+
+    private void applyControlButtonStyle(Button button) {
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_pressed},
+                createControlBackground(Color.rgb(48, 68, 52), Color.WHITE));
+        states.addState(new int[]{android.R.attr.state_hovered},
+                createControlBackground(Color.rgb(38, 56, 43), Color.rgb(190, 230, 195)));
+        states.addState(new int[]{android.R.attr.state_focused},
+                createControlBackground(Color.rgb(34, 48, 39), Color.WHITE));
+        states.addState(new int[]{},
+                createControlBackground(Color.argb(145, 0, 0, 0),
+                        Color.argb(170, 235, 235, 235)));
         button.setTextColor(Color.WHITE);
-        button.setBackground(background);
+        button.setBackground(states);
+        button.setFocusable(true);
         button.setElevation(0f);
         button.setStateListAnimator(null);
         button.setSoundEffectsEnabled(false);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            button.setPointerIcon(PointerIcon.getSystemIcon(this, PointerIcon.TYPE_HAND));
+        }
     }
 
     /**
@@ -2081,7 +2127,9 @@ public final class MainActivity extends Activity {
                 + "🎬 VÍDEOS E IMAGENS\n"
                 + "⬇ oferece áudio original/invertido e três vídeos: imagem normal + áudio original; imagem invertida + áudio invertido; imagem normal + áudio invertido. 📷 oferece salvar a imagem original ou invertida.\n\n"
                 + "🔗 LINKS E CONFIGURAÇÕES\n"
-                + "🔗 abre os links oficiais do criador. ⚙️ controla a inversão automática da imagem. ❌ fecha o aplicativo."
+                + "🔗 abre os links oficiais do criador. ⚙️ controla a inversão automática da imagem. ❌ fecha o aplicativo.\n\n"
+                + "🖥️ TECLADO E MOUSE\n"
+                + "No computador, use Tab e Enter para navegar pelos botões, clique com o mouse ou toque na tela. Passe o ponteiro sobre os botões para destacar os controles. Clique com o botão direito ou mantenha a imagem pressionada para abrir as opções de imagem. Espaço pausa/retoma a música, R alterna o áudio original/invertido, Ctrl+L seleciona a barra de endereço e Ctrl+D abre os downloads. Esc volta ou fecha o painel atual."
         );
         guide.setTextColor(Color.rgb(225, 233, 226));
         guide.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
@@ -3355,6 +3403,44 @@ public final class MainActivity extends Activity {
         exitAnimator.start();
     }
 
+    private boolean isLargeScreenFormFactor() {
+        return getResources().getConfiguration().smallestScreenWidthDp >= 600;
+    }
+
+    private void configureOrientationForFormFactor() {
+        setRequestedOrientation(isLargeScreenFormFactor()
+                ? ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+    }
+
+    private int controlButtonSize() {
+        return dp(isLargeScreenFormFactor() ? 48 : 40);
+    }
+
+    private int controlSideMargin() {
+        return dp(isLargeScreenFormFactor() ? 8 : 10);
+    }
+
+    private int controlTopOffset(int index) {
+        return dp((isLargeScreenFormFactor() ? 8 : 10)
+                + index * (isLargeScreenFormFactor() ? 58 : 52));
+    }
+
+    private void updateResponsiveArtworkBounds() {
+        if (rootLayout == null || artwork == null) return;
+        int width = rootLayout.getWidth();
+        int height = rootLayout.getHeight();
+        if (width <= 0 || height <= 0) return;
+
+        int gutter = dp(isLargeScreenFormFactor() ? 64 : 60);
+        int availableWidth = Math.max(dp(1), width - gutter * 2);
+        double aspectRatio = 960.0 / 544.0;
+        int artworkWidth = Math.min(availableWidth, (int) Math.round(height * aspectRatio));
+        int artworkHeight = Math.max(dp(1), (int) Math.round(artworkWidth / aspectRatio));
+        artwork.setLayoutParams(new FrameLayout.LayoutParams(
+                artworkWidth, artworkHeight, Gravity.CENTER));
+    }
+
     private int dp(float value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
@@ -3462,6 +3548,51 @@ public final class MainActivity extends Activity {
     }
 
     @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event != null && event.getAction() == KeyEvent.ACTION_DOWN
+                && event.getRepeatCount() == 0) {
+            int keyCode = event.getKeyCode();
+            View focused = getCurrentFocus();
+            boolean editingText = focused instanceof EditText;
+            boolean browserContentFocused = creatorWebView != null && creatorWebView.hasFocus();
+
+            if (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
+                toggleBackgroundMusic();
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_SPACE && !editingText
+                    && !browserContentFocused && !(focused instanceof Button)) {
+                toggleBackgroundMusic();
+                return true;
+            }
+            if (event.isCtrlPressed() && keyCode == KeyEvent.KEYCODE_L
+                    && creatorWebAddress != null) {
+                creatorWebAddress.requestFocus();
+                creatorWebAddress.selectAll();
+                return true;
+            }
+            if (event.isCtrlPressed() && keyCode == KeyEvent.KEYCODE_D
+                    && creatorWebView != null && !editingText) {
+                showCreatorDownloadPanel();
+                return true;
+            }
+            if (!editingText && !browserContentFocused) {
+                if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
+                    onBackPressed();
+                    return true;
+                }
+                if (keyCode == KeyEvent.KEYCODE_R && !event.isCtrlPressed()
+                        && !event.isAltPressed() && !event.isMetaPressed()
+                        && !(focused instanceof Button)) {
+                    toggleAudioDirection();
+                    return true;
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
     public void onBackPressed() {
         if (audioDownloadMenuOverlay != null) {
             dismissAudioDownloadMenu();
@@ -3560,6 +3691,18 @@ public final class MainActivity extends Activity {
     }
 
     private void hideSystemBars() {
+        if (isLargeScreenFormFactor()) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                getWindow().setDecorFitsSystemWindows(true);
+                WindowInsetsController controller = getWindow().getInsetsController();
+                if (controller != null) {
+                    controller.show(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                }
+            } else {
+                getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+            }
+            return;
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             getWindow().setDecorFitsSystemWindows(false);
             WindowInsetsController controller = getWindow().getInsetsController();
