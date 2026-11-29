@@ -1,0 +1,102 @@
+name: Build Bittergiggle Linux for Googlebook
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - "scripts/prepare_desktop_assets.py"
+      - "scripts/prepare_cipher_cover.py"
+      - "scripts/package_googlebook_linux.sh"
+      - "requirements-desktop.txt"
+      - "bittergiggle (1).vpk"
+      - ".github/workflows/build-googlebook-linux.yml"
+  pull_request:
+    paths:
+      - "desktop/**"
+      - "scripts/prepare_desktop_assets.py"
+      - "scripts/prepare_cipher_cover.py"
+      - "scripts/package_googlebook_linux.sh"
+      - "requirements-desktop.txt"
+      - "bittergiggle (1).vpk"
+      - ".github/workflows/build-googlebook-linux.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Linux ${{ matrix.architecture }} — Debian package and portable archive
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: x86_64
+            runner: ubuntu-22.04
+          - architecture: aarch64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install Linux build and runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            patchelf dpkg-dev file \
+            libgl1 libegl1 libx11-6 libx11-xcb1 libxext6 libxrender1 \
+            libxrandr2 libxcursor1 libxinerama1 libxi6 libxkbcommon0 \
+            libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 \
+            libxcb-image0 libxcb-shape0 libxcb-xinerama0 libxcb-randr0 \
+            libxcb-render-util0 libxcb-xfixes0 libxcb-sync1 libxcb-xkb1 \
+            libnss3 libasound2-dev libdbus-1-3 libfontconfig1 libfreetype6
+
+      - name: Install desktop build requirements
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-desktop.txt
+
+      - name: Validate Python source
+        run: python -m py_compile desktop/bittergiggle.py scripts/prepare_desktop_assets.py scripts/prepare_cipher_cover.py
+
+      - name: Verify source media and prepare bundled assets
+        run: python scripts/prepare_desktop_assets.py
+
+      - name: Build native Linux application
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python -m PyInstaller --noconfirm --clean --windowed --onedir \
+            --name Bittergiggle \
+            --icon desktop/assets/Bittergiggle-icon.png \
+            --add-data "desktop/assets:assets" \
+            --collect-all PySide6.QtWebEngineCore \
+            --collect-all PySide6.QtWebEngineWidgets \
+            --collect-all PySide6.QtMultimedia \
+            --collect-all PySide6.QtMultimediaWidgets \
+            --collect-all shiboken6 \
+            --hidden-import PySide6.QtWebEngineCore \
+            --hidden-import PySide6.QtWebEngineWidgets \
+            --hidden-import PySide6.QtMultimedia \
+            --hidden-import PySide6.QtMultimediaWidgets \
+            desktop/bittergiggle.py
+          QT_QPA_PLATFORM=offscreen dist/Bittergiggle/Bittergiggle --self-test
+
+      - name: Package for the Googlebook Debian VM
+        run: bash scripts/package_googlebook_linux.sh
+
+      - name: Upload architecture-specific packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: Bittergiggle-Googlebook-Linux-${{ matrix.architecture }}-2.0.9
+          path: dist-packages/googlebook-linux/*
+          if-no-files-found: error
+          retention-days: 30
