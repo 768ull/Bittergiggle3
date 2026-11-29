@@ -32,6 +32,24 @@ jobs:
           java-version: "27"
           cache: gradle
 
+      - name: Set up Python for original launcher icon
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install Pillow
+        run: python -m pip install Pillow
+
+      - name: Extract and generate the original Bittergiggle launcher icon
+        run: |
+          set -euo pipefail
+          python3 scripts/extract_console_launcher_icon.py
+          python3 scripts/create_pwa_icons.py
+          test -s pwa-android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          test -s pwa-android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png
+          test -s web/icons/pwa-192.png
+          test -s web/icons/pwa-512.png
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
@@ -53,15 +71,15 @@ jobs:
           apk="pwa-android/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$apk"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/pwa-badging.txt"
-          grep -Fq "package: name='com.bittergiggle.pwa' versionCode='1' versionName='1.0.0'" "$RUNNER_TEMP/pwa-badging.txt"
+          grep -Fq "package: name='com.bittergiggle.pwa' versionCode='2' versionName='1.0.1'" "$RUNNER_TEMP/pwa-badging.txt"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$apk"
-          cp "$apk" Bittergiggle-PWA-1.0.0.apk
+          cp "$apk" Bittergiggle-PWA-1.0.1.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: Bittergiggle-PWA-1.0.0-APK
-          path: Bittergiggle-PWA-1.0.0.apk
+          path: Bittergiggle-PWA-1.0.1.apk
           if-no-files-found: error
 
       - name: Publish public APK release
@@ -70,20 +88,20 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          tag="pwa-v1.0.0"
+          tag="pwa-v1.0.1"
           notes="$RUNNER_TEMP/pwa-release.md"
           cat > "$notes" <<'EOF'
-          ## Bittergiggle PWA 1.0.0
+          ## Bittergiggle PWA 1.0.1
 
           Aplicativo Android mínimo que abre o Bittergiggle Web em tela cheia. A interface e as funções são fornecidas pelo PWA hospedado em GitHub Pages; este pacote não incorpora o aplicativo Android nativo original.
 
           - Pacote Android independente: com.bittergiggle.pwa
           - Requer internet na primeira abertura; o PWA instala o service worker e prepara o cache para uso posterior.
-          - Este APK de teste é assinado com a chave debug gerada pelo Gradle no processo de compilação.
+          - Este APK usa uma assinatura PWA separada, diferente da assinatura do aplicativo Android nativo.
           EOF
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --title "Bittergiggle PWA 1.0.0" --notes-file "$notes"
+            gh release edit "$tag" --title "Bittergiggle PWA 1.0.1" --notes-file "$notes"
           else
-            gh release create "$tag" --title "Bittergiggle PWA 1.0.0" --notes-file "$notes" --target "$GITHUB_SHA"
+            gh release create "$tag" --title "Bittergiggle PWA 1.0.1" --notes-file "$notes" --target "$GITHUB_SHA"
           fi
-          gh release upload "$tag" "Bittergiggle-PWA-1.0.0.apk" --clobber
+          gh release upload "$tag" "Bittergiggle-PWA-1.0.1.apk" --clobber
