@@ -1,7 +1,7 @@
-name: Build and deploy Bittergiggle Web 1.0.0
+name: Build and deploy Bittergiggle Web 1.1.0
 
 # Publishes the browser edition. The site ZIP is always attached to the
-# web-v1.0.0 release; the GitHub Pages deployment additionally goes live once
+# web-v1.1.0 release; the GitHub Pages deployment additionally goes live once
 # Pages is enabled with the "GitHub Actions" source. This workflow only adds
 # the web edition; it does not modify the Android or desktop outputs.
 concurrency:
@@ -50,6 +50,13 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install Pillow
 
+      - name: Fetch the latest Android artwork and media-generation pipeline
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin googlebook-support
+          git show origin/googlebook-support:scripts/extract_media.py > scripts/extract_media.py
+          git show origin/googlebook-support:scripts/prepare_cipher_cover.py > scripts/prepare_cipher_cover.py
+
       - name: Extract artwork and soundtrack with the same pipeline as Android
         run: python3 scripts/extract_media.py
 
@@ -83,6 +90,10 @@ jobs:
           ImageOps.invert(flattened).save(
               out / "bittergiggle_background_negative.png", "PNG", optimize=True)
           PY
+          # Pull the same three alternative home-screen artworks used by Android.
+          git show origin/googlebook-support:app/src/main/res/drawable-nodpi/bittergiggle_alt_arms_open.webp > web/assets/bittergiggle_alt_arms_open.webp
+          git show origin/googlebook-support:app/src/main/res/drawable-nodpi/bittergiggle_alt_close_up.webp > web/assets/bittergiggle_alt_close_up.webp
+          git show origin/googlebook-support:app/src/main/res/drawable-nodpi/bittergiggle_alt_close_up_black.webp > web/assets/bittergiggle_alt_close_up_black.webp
           # extract_media.py keeps the source audio extension when Android
           # supports it (for example .ogg), so the theme file is located by
           # pattern and always transcoded to MP3 for the browser.
@@ -101,7 +112,8 @@ jobs:
           for video in \
             app/src/main/res/raw/bittergiggle_video_original.mp4 \
             app/src/main/res/raw/bittergiggle_video_reversed.mp4 \
-            app/src/main/res/raw/bittergiggle_video_original_art_reversed_audio.mp4; do
+            app/src/main/res/raw/bittergiggle_video_original_art_reversed_audio.mp4 \
+            app/src/main/res/raw/bittergiggle_video_inverted_art_original_audio.mp4; do
             test -s "$video" || { echo "::error::Missing generated video: $video"; exit 1; }
             cp "$video" web/assets/
           done
@@ -109,6 +121,9 @@ jobs:
             web/assets/bittergiggle_background.png \
             web/assets/bittergiggle_background_mirrored.png \
             web/assets/bittergiggle_background_negative.png \
+            web/assets/bittergiggle_alt_arms_open.webp \
+            web/assets/bittergiggle_alt_close_up.webp \
+            web/assets/bittergiggle_alt_close_up_black.webp \
             web/assets/bittergiggle_theme.mp3 \
             web/assets/bittergiggle_theme_reverse.mp3; do
             test -s "$asset" || { echo "::error::Missing web asset: $asset"; exit 1; }
@@ -122,14 +137,14 @@ jobs:
       - name: Package the site ZIP
         run: |
           cd web
-          zip -qr ../Bittergiggle-Web-1.0.0.zip .
-          test -s ../Bittergiggle-Web-1.0.0.zip
+          zip -qr ../Bittergiggle-Web-1.1.0.zip .
+          test -s ../Bittergiggle-Web-1.1.0.zip
 
       - name: Upload site ZIP artifact
         uses: actions/upload-artifact@v4
         with:
           name: bittergiggle-web-zip
-          path: Bittergiggle-Web-1.0.0.zip
+          path: Bittergiggle-Web-1.1.0.zip
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
@@ -137,7 +152,7 @@ jobs:
           path: web
 
   publish_release:
-    name: Publish Bittergiggle-Web-1.0.0.zip as a release asset
+    name: Publish Bittergiggle-Web-1.1.0.zip as a release asset
     needs: [build]
     runs-on: ubuntu-24.04
     steps:
@@ -154,28 +169,29 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          tag="web-v1.0.0"
-          title="Bittergiggle Web 1.0.0"
+          tag="web-v1.1.0"
+          title="Bittergiggle Web 1.1.0"
           notes="$RUNNER_TEMP/bittergiggle-web-release.md"
           cat > "$notes" <<'EOF'
-          ## Bittergiggle Web 1.0.0 — edição para navegador
+          ## Bittergiggle Web 1.1.0 — recursos alinhados ao Android
 
-          Site estático baseado no Bittergiggle Android 1.5.19, com a arte e a trilha extraídas na compilação.
-
-          - Arte em tela cheia, trilha em loop, ⏪ invertida de verdade, ⏸️, ⏱️ de 0,5× a 2,0×.
-          - 📷 salvar a arte original, em negativo ou espelhada; toque longo abre a prévia com SALVAR IMAGEM.
-          - ⬇️ downloads dos dois MP3 com capa e dos três MP4 offline.
-          - 🔗 links oficiais do criador e 🌐 navegador interno com 📘 tutorial.
-          - ⚙️ preferências salvas no navegador; ✕ com escurecimento suave de 1,4 s.
-
-          O arquivo Bittergiggle-Web-1.0.0.zip contém o site completo; abra o index.html em qualquer navegador. A publicação no GitHub Pages acontece automaticamente após habilitar Settings → Pages → Source: "GitHub Actions".
+          - Moldura vermelha de alinhamento acompanha a área visível da arte em retrato, paisagem e redimensionamento.
+          - 🧰 Ferramentas reúne 🖼️ Trocar imagem; a seleção fica salva localmente. Inclui arte original com rostos divididos, braços abertos, close-up com fundo original e close-up com fundo preto.
+          - 📷 exporta a imagem atual, a versão espelhada ou a imagem atual com a moldura vermelha incorporada ao PNG.
+          - 📊 Media Player mostra tempo decorrido, duração, contagem até repetir e barra de progresso em tempo real, respeitando a velocidade e a faixa ativa.
+          - ⬇️ oferece os dois MP3 e as quatro combinações MP4 offline; Personalizar vídeo escolhe imagem normal/espelhada e áudio original/invertido.
+          - 📘 tutorial com oito partes, diagramas médios, setas e instruções para os recursos atualizados.
+          - O toque longo na foto principal não abre o menu de salvar; use o botão 📷.
+          - O navegador guarda localmente o último endereço e o histórico curto. Serviços que bloqueiam login em iframe devem ser abertos no navegador completo do aparelho para usar cookies e o gerenciador de senhas.
+          - A edição Android PWA mantém o botão nativo de rotação manual retrato/paisagem; a página web adapta o layout à orientação.
+          - O Service Worker renova o cache e inclui as três artes alternativas para uso offline.
           EOF
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --title "$title" --notes-file "$notes"
           else
             gh release create "$tag" --title "$title" --notes-file "$notes" --target "$GITHUB_SHA"
           fi
-          gh release upload "$tag" "Bittergiggle-Web-1.0.0.zip" --clobber
+          gh release upload "$tag" "Bittergiggle-Web-1.1.0.zip" --clobber
 
   deploy:
     name: Deploy to GitHub Pages
@@ -193,4 +209,4 @@ jobs:
       - name: Explain how to enable Pages when the deployment is rejected
         if: failure()
         run: |
-          echo "::warning::GitHub Pages is not enabled yet. Open https://github.com/${{ github.repository }}/settings/pages, set Source to \"GitHub Actions\", then run this workflow again. The site ZIP was still published in the web-v1.0.0 release."
+          echo "::warning::GitHub Pages is not enabled yet. Open https://github.com/${{ github.repository }}/settings/pages, set Source to \"GitHub Actions\", then run this workflow again. The site ZIP was still published in the web-v1.1.0 release."
