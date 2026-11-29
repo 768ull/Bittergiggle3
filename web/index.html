@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Bittergiggle Web 1.0.0</title>
-<meta name="description" content="Edição para navegador do Bittergiggle, baseada no Bittergiggle Android 1.5.19.">
+<title>Bittergiggle Web 1.1.0</title>
+<meta name="description" content="Bittergiggle Web com os recursos recentes do aplicativo Android.">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -12,12 +12,13 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/pwa-192.png">
 <link rel="apple-touch-icon" href="./icons/pwa-192.png">
-<link rel="stylesheet" href="styles.css?v=20261129-layout-restored-3">
+<link rel="stylesheet" href="styles.css?v=20261129-android-parity-1">
 </head>
 <body>
 <main id="screen" aria-label="Bittergiggle">
   <img id="artwork" src="assets/bittergiggle_background.png"
        alt="Arte principal do Bittergiggle" draggable="false">
+  <div id="alignmentFrame" aria-hidden="true"></div>
 
   <div id="exitFade"></div>
 
@@ -32,6 +33,8 @@
     <button id="browserButton" class="ctrl" type="button" title="Navegador" aria-label="Navegador">🌐</button>
     <button id="tutorialButton" class="ctrl" type="button" title="Tutorial do navegador" aria-label="Tutorial do navegador">📘</button>
     <button id="settingsButton" class="ctrl" type="button" title="Configurações" aria-label="Configurações">⚙️</button>
+    <button id="progressButton" class="ctrl" type="button" title="Progresso da música" aria-label="Progresso da música">📊</button>
+    <button id="toolsButton" class="ctrl" type="button" title="Ferramentas" aria-label="Ferramentas">🧰</button>
   </nav>
 
   <!-- ⏱️ Velocidade -->
@@ -42,13 +45,44 @@
     </div>
   </section>
 
+  <!-- 📊 Progresso da música -->
+  <section id="progressOverlay" class="overlay hidden" role="dialog" aria-label="Progresso da música">
+    <div class="panel">
+      <header class="panel-header"><h2>📊 Progresso da música</h2><button class="close" type="button" data-close="progressOverlay">✕</button></header>
+      <p id="progressTrackName" class="note">Áudio original</p>
+      <div class="progress-times"><strong id="progressElapsed">00:00</strong><span id="progressRemaining">Repete em 00:00</span><strong id="progressDuration">00:00</strong></div>
+      <div class="progress-track"><div id="audioProgressFill"></div></div>
+      <p class="note">A barra acompanha a faixa ativa e reinicia automaticamente a cada repetição. O tempo restante considera a velocidade selecionada.</p>
+    </div>
+  </section>
+
+  <!-- 🧰 Ferramentas -->
+  <section id="toolsOverlay" class="overlay hidden" role="dialog" aria-label="Ferramentas">
+    <div class="panel">
+      <header class="panel-header"><h2>🧰 Ferramentas</h2><button class="close" type="button" data-close="toolsOverlay">✕</button></header>
+      <button class="row" type="button" id="openArtworkPicker"><strong>🖼️ Trocar imagem</strong><span>Escolha uma das quatro artes para a tela inicial.</span></button>
+      <p class="note">Este menu reúne ferramentas extras. Novos recursos poderão ser adicionados aqui sem ocupar espaço na tela inicial.</p>
+    </div>
+  </section>
+
+  <!-- 🖼️ Escolher arte -->
+  <section id="artworkPickerOverlay" class="overlay hidden" role="dialog" aria-label="Trocar imagem da tela inicial">
+    <div class="panel">
+      <header class="panel-header"><h2>🖼️ Trocar imagem</h2><button class="close" type="button" data-close="artworkPickerOverlay">✕</button></header>
+      <div id="artworkChoices" class="artwork-choices"></div>
+      <p class="note">A escolha fica salva no navegador e continua selecionada quando você abrir o Web App novamente.</p>
+    </div>
+  </section>
+
   <!-- 📷 Salvar arte -->
   <section id="photoMenu" class="overlay hidden" role="dialog" aria-label="Salvar arte">
     <div class="panel">
       <header class="panel-header"><h2>📷 Salvar imagem</h2><button class="close" type="button" data-close="photoMenu">✕</button></header>
-      <button class="row" type="button" data-save-art="original"><strong>Arte original</strong><span>Sem barras pretas ou controles.</span></button>
-      <button class="row" type="button" data-save-art="negative"><strong>Arte com as cores invertidas</strong><span>Versão em negativo da arte principal.</span></button>
-      <button class="row" type="button" data-save-art="mirrored"><strong>Arte espelhada horizontalmente</strong><span>Versão espelhada usada com a trilha invertida.</span></button>
+      <button class="row" type="button" data-save-art="current"><strong>Imagem atual</strong><span>Salva a arte escolhida na tela inicial, sem moldura.</span></button>
+      <button class="row" type="button" data-save-art="current-mirrored"><strong>Imagem atual espelhada</strong><span>Salva a arte selecionada com inversão horizontal.</span></button>
+      <button class="row" type="button" data-save-art="current-framed"><strong>🟥 Imagem atual + moldura vermelha</strong><span>Inclui a borda vermelha no próprio arquivo PNG.</span></button>
+      <button class="row" type="button" data-save-art="original"><strong>Arte original</strong><span>Imagem base, sem barras pretas ou controles.</span></button>
+      <button class="row" type="button" data-save-art="negative"><strong>Arte com as cores em negativo</strong><span>Versão em negativo da imagem original.</span></button>
     </div>
   </section>
 
@@ -61,6 +95,15 @@
       <button class="row" type="button" data-download="bittergiggle_video_original.mp4"><strong>Vídeo: arte normal + áudio original</strong><span>MP4 offline.</span></button>
       <button class="row" type="button" data-download="bittergiggle_video_reversed.mp4"><strong>Vídeo: arte espelhada + áudio invertido</strong><span>MP4 offline.</span></button>
       <button class="row" type="button" data-download="bittergiggle_video_original_art_reversed_audio.mp4"><strong>Vídeo: arte normal + áudio invertido</strong><span>MP4 offline.</span></button>
+      <button class="row" type="button" data-download="bittergiggle_video_inverted_art_original_audio.mp4"><strong>Vídeo: arte espelhada + áudio original</strong><span>MP4 offline.</span></button>
+      <div class="custom-video">
+        <h3>🎛️ Personalizar vídeo</h3>
+        <label for="videoArtworkChoice">Imagem do vídeo</label>
+        <select id="videoArtworkChoice"><option value="normal">Imagem normal</option><option value="mirrored">Imagem espelhada</option></select>
+        <label for="videoAudioChoice">Áudio do vídeo</label>
+        <select id="videoAudioChoice"><option value="original">Áudio original</option><option value="reversed">Áudio invertido</option></select>
+        <button class="row" id="downloadCustomVideo" type="button"><strong>⬇️ Baixar combinação escolhida</strong><span id="customVideoDescription">Imagem normal + áudio original.</span></button>
+      </div>
       <h3>Downloads desta sessão</h3>
       <ul id="sessionDownloads" class="session-list"></ul>
     </div>
@@ -88,12 +131,26 @@
     <div class="panel">
       <header class="panel-header"><h2>📘 Tutorial do navegador</h2><button class="close" type="button" data-close="tutorialOverlay">✕</button></header>
       <div class="tutorial">
-        <p>🌐 O navegador interno abre páginas dentro do Bittergiggle Web.</p>
-        <p>🔎 Digite um endereço HTTP/HTTPS na barra; texto sem aparência de domínio é pesquisado pelo Google.</p>
-        <p>⬅️➡️ Use voltar e avançar; 🏠 volta à página inicial do Google; 🔄 atualiza a página.</p>
-        <p>↗️ Alguns sites, como o próprio Google, proíbem ser exibidos dentro de outra página. Quando isso acontecer, use o botão ↗️ para abrir o endereço em uma nova aba.</p>
-        <p>⬇️ Downloads de arquivos nas páginas são salvos na pasta de downloads do seu navegador.</p>
-        <p>🎵 A trilha sonora continua tocando enquanto você navega; a perda de foco da aba não a pausa.</p>
+        <nav class="tutorial-tabs" id="tutorialTabs" aria-label="Partes do tutorial">
+          <button type="button" data-tutorial-page="0" class="selected">Início</button>
+          <button type="button" data-tutorial-page="1">Música</button>
+          <button type="button" data-tutorial-page="2">Imagens</button>
+          <button type="button" data-tutorial-page="3">Downloads</button>
+          <button type="button" data-tutorial-page="4">Ferramentas</button>
+          <button type="button" data-tutorial-page="5">Navegador</button>
+          <button type="button" data-tutorial-page="6">TV</button>
+          <button type="button" data-tutorial-page="7">Config.</button>
+        </nav>
+        <article id="tutorialContent" class="tutorial-page">
+          <h3 id="tutorialHeading">🏠 Tela inicial</h3>
+          <div id="tutorialDiagram" class="tutorial-visual" aria-hidden="true"></div>
+          <div id="tutorialText"></div>
+          <footer class="tutorial-pagination">
+            <button type="button" id="tutorialPrevious" class="row" disabled>← Anterior</button>
+            <span id="tutorialPageIndicator">1 / 8</span>
+            <button type="button" id="tutorialNext" class="row">Próxima →</button>
+          </footer>
+        </article>
       </div>
     </div>
   </section>
@@ -116,18 +173,12 @@
         <button type="button" id="browserReload" title="Atualizar">🔄</button>
         <button type="button" id="browserOpenTab" title="Abrir em nova aba">↗️</button>
       </div>
+      <p class="browser-note">O navegador guarda o último endereço e o histórico local. Alguns sites, inclusive o Google, bloqueiam login dentro de quadros incorporados; nesses casos, use ↗️ para abrir no navegador completo do aparelho e aproveitar o gerenciador de senhas.</p>
       <iframe id="browserFrame" title="Página do navegador interno" referrerpolicy="no-referrer"></iframe>
     </div>
   </section>
 
-  <!-- Prévia de imagem (toque longo) -->
-  <section id="imagePreviewOverlay" class="overlay hidden" role="dialog" aria-label="Prévia da imagem">
-    <div class="panel preview-panel">
-      <img id="imagePreviewImg" alt="Prévia da arte do Bittergiggle">
-      <button class="big" type="button" id="saveImageFromPreview">SALVAR IMAGEM</button>
-      <button class="big secondary" type="button" data-close="imagePreviewOverlay">CANCELAR</button>
-    </div>
-  </section>
+
 
   <!-- Tela de saída -->
   <section id="exitScreen" class="overlay hidden" role="dialog" aria-label="Bittergiggle encerrado">
@@ -140,7 +191,7 @@
 
 <audio id="audioOriginal" src="assets/bittergiggle_theme.mp3" loop preload="auto"></audio>
 <audio id="audioReverse" src="assets/bittergiggle_theme_reverse.mp3" loop preload="none"></audio>
-<script src="app.js?v=20261129-first-tap-audio"></script>
+<script src="app.js?v=20261129-android-parity-1"></script>
 <script>
 /* Evita zoom por pinça e gesto de zoom em navegadores móveis. */
 document.addEventListener('touchmove', (event) => {
