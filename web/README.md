@@ -1,4 +1,4 @@
-# Bittergiggle Web 1.1.0
+# Bittergiggle Web 1.1.1
 
 Edição para navegador do Bittergiggle, atualizada para acompanhar os recursos recentes do aplicativo Android. O Web App é HTML, CSS e JavaScript estáticos; o PWA Android usa a mesma página publicada e mantém seu próprio botão nativo de orientação manual.
 
@@ -10,6 +10,8 @@ Edição para navegador do Bittergiggle, atualizada para acompanhar os recursos 
 * ⏸️ e ⏪ controlam a trilha original/invertida; ⏱️ seleciona de 0,5× a 2,0×. 📊 mostra posição, duração, contagem até repetir e barra de progresso em tempo real.
 * ⬇️ oferece os MP3 original/invertido e quatro combinações de vídeo offline. “Personalizar vídeo” permite escolher a arte normal/espelhada e o áudio original/invertido separadamente.
 * 🧰 é o espaço para ferramentas extras. O progresso da música continua como botão próprio na tela inicial.
+* 🧰 Recursos abre e fecha a barra completa de controles com uma transição suave. Em retrato, os controles ficam em uma única linha horizontal, sem formar uma coluna sobre a imagem.
+* O PWA Android mostra o controle de orientação com o emoji 🔄; a rotação manual continua alternando entre retrato e paisagem.
 * 📘 tutorial dividido em oito partes, com diagramas médios, setas e instruções para os controles e recursos.
 * 🌐 navegador de páginas dentro da interface, com voltar, avançar, página inicial, atualizar, abrir em nova aba e endereço/histórico recente salvos localmente.
 * O PWA Android continua oferecendo rotação manual retrato/paisagem pelo botão nativo da sua barra superior. A tela web também se adapta ao redimensionamento.
@@ -25,4 +27,4 @@ O workflow busca as três artes alternativas na branch `googlebook-support`, ext
 
 ## Publicação
 
-O workflow `.github/workflows/build-web.yml` cria o ZIP `Bittergiggle-Web-1.1.0.zip`, atualiza a release `web-v1.1.0` e publica o site no GitHub Pages, quando Pages está habilitado com a origem **GitHub Actions**.
+O workflow `.github/workflows/build-web.yml` cria o ZIP `Bittergiggle-Web-1.1.1.zip`, atualiza a release `web-v1.1.0` e publica o site no GitHub Pages, quando Pages está habilitado com a origem **GitHub Actions**.
