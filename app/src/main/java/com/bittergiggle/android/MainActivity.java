@@ -164,6 +164,7 @@ public final class MainActivity extends Activity {
     private Button downloadButton;
     private Button playPauseButton;
     private Button reverseAudioButton;
+    private Button musicProgressButton;
     private Button toolsButton;
     private FrameLayout toolsMenuOverlay;
     private FrameLayout musicProgressOverlay;
@@ -454,11 +455,24 @@ public final class MainActivity extends Activity {
         screen.addView(settingsButton, settingsButtonParams);
         settingsButton.setOnClickListener(view -> showSettingsMenu());
 
-        toolsButton = createMediaButton("🧰", "Abrir o menu de ferramentas");
+        musicProgressButton = createMediaButton("📊",
+                "Mostrar progresso e tempo até repetir a música");
+        FrameLayout.LayoutParams musicProgressButtonParams = new FrameLayout.LayoutParams(
+                controlButtonSize(), controlButtonSize(), Gravity.TOP | Gravity.START
+        );
+        musicProgressButtonParams.topMargin = controlTopOffset(4);
+        musicProgressButtonParams.setMarginStart(controlSideMargin());
+        screen.addView(musicProgressButton, musicProgressButtonParams);
+        musicProgressButton.setOnClickListener(view -> {
+            if (musicProgressOverlay != null) dismissMusicProgressOverlay();
+            else showMusicProgressOverlay();
+        });
+
+        toolsButton = createMediaButton("🧰", "Abrir o menu de ferramentas futuras");
         FrameLayout.LayoutParams toolsButtonParams = new FrameLayout.LayoutParams(
                 controlButtonSize(), controlButtonSize(), Gravity.TOP | Gravity.START
         );
-        toolsButtonParams.topMargin = controlTopOffset(4);
+        toolsButtonParams.topMargin = controlTopOffset(5);
         toolsButtonParams.setMarginStart(controlSideMargin());
         screen.addView(toolsButton, toolsButtonParams);
         toolsButton.setOnClickListener(view -> {
@@ -477,7 +491,8 @@ public final class MainActivity extends Activity {
             addTelevisionControlLabel(screen, browserButton, "NAVEGADOR", true, 1);
             addTelevisionControlLabel(screen, tutorialButton, "TUTORIAL", true, 2);
             addTelevisionControlLabel(screen, settingsButton, "CONFIGURAÇÕES", true, 3);
-            addTelevisionControlLabel(screen, toolsButton, "FERRAMENTAS", true, 4);
+            addTelevisionControlLabel(screen, musicProgressButton, "TEMPO DA MÚSICA", true, 4);
+            addTelevisionControlLabel(screen, toolsButton, "FERRAMENTAS", true, 5);
             configureTelevisionFocusNavigation();
         }
 
@@ -868,30 +883,14 @@ public final class MainActivity extends Activity {
         panel.addView(header);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Recursos extras do Bittergiggle");
+        subtitle.setText("Espaço reservado para as próximas funções.");
         subtitle.setTextColor(Color.rgb(192, 205, 194));
         subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         subtitle.setPadding(0, 0, 0, dp(10));
         panel.addView(subtitle);
 
-        Button progressTool = createMediaButton(
-                "📊  PROGRESSO DA MÚSICA",
-                "Abrir o tempo decorrido, a barra de progresso e a contagem até a próxima repetição"
-        );
-        progressTool.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        progressTool.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        progressTool.setPadding(dp(12), dp(10), dp(12), dp(10));
-        progressTool.setMinHeight(dp(54));
-        progressTool.setMaxLines(2);
-        panel.addView(progressTool, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(56)));
-        progressTool.setOnClickListener(view -> {
-            dismissToolsMenu();
-            showMusicProgressOverlay();
-        });
-
         TextView futureHint = new TextView(this);
-        futureHint.setText("Novas funções serão adicionadas aqui.");
+        futureHint.setText("Novos recursos aparecerão neste menu.\nO progresso da música continua na tela inicial.");
         futureHint.setTextColor(Color.rgb(160, 177, 163));
         futureHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         futureHint.setGravity(Gravity.CENTER);
@@ -908,7 +907,7 @@ public final class MainActivity extends Activity {
         rootLayout.addView(overlay, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
-        requestTelevisionFocus(progressTool);
+        requestTelevisionFocus(close);
     }
 
     private void dismissToolsMenu() {
@@ -3999,7 +3998,7 @@ public final class MainActivity extends Activity {
     private void configureTelevisionFocusNavigation() {
         if (!isTelevisionDevice()) return;
         Button[] left = {linksButton, browserButton, tutorialButton, settingsButton,
-                toolsButton};
+                musicProgressButton, toolsButton};
         Button[] right = {exitButton, speedButton, photoButton, downloadButton,
                 playPauseButton, reverseAudioButton};
         for (Button button : left) {
