@@ -271,7 +271,7 @@ jobs:
           grep -Fq 'R.raw.bittergiggle_download_original' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'R.raw.bittergiggle_download_reverse' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'R.raw.bittergiggle_theme_reverse' app/src/main/java/com/bittergiggle/android/MainActivity.java
-          grep -Fq 'requestMediaAction(ACTION_DOWNLOAD_AUDIO_REVERSED)' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'addDownloadChoice(options, "⏪ ÁUDIO INVERTIDO", "Baixar áudio invertido", ACTION_DOWNLOAD_AUDIO_REVERSED);' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'R.raw.bittergiggle_video_original' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'R.raw.bittergiggle_video_reversed' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'R.raw.bittergiggle_video_original_art_reversed_audio' app/src/main/java/com/bittergiggle/android/MainActivity.java
