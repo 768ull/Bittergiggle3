@@ -1,32 +1,28 @@
-# Bittergiggle Web 1.0.0
+# Bittergiggle Web 1.1.0
 
-Edição para navegador do Bittergiggle, criada a partir do Bittergiggle Android 1.5.19. Esta pasta adiciona uma nova edição ao repositório: nenhum arquivo anterior do Android, do desktop ou dos scripts foi removido ou alterado.
+Edição para navegador do Bittergiggle, atualizada para acompanhar os recursos recentes do aplicativo Android. O Web App é HTML, CSS e JavaScript estáticos; o PWA Android usa a mesma página publicada e mantém seu próprio botão nativo de orientação manual.
 
-## Como funciona
+## Recursos
 
-*   O site é estático (HTML, CSS e JavaScript puro) e funciona em qualquer navegador moderno, no computador ou no celular.
-*   A arte principal, a trilha sonora e todos os arquivos de download são extraídos dos mesmos pacotes de console originais usados pela edição Android, pelo mesmo script `scripts/extract_media.py`, durante o GitHub Actions. Nada é baixado da internet para exibir a arte ou tocar a música.
-*   O workflow `.github/workflows/build-web.yml` executa a extração, gera as variações da arte (espelhada e em negativo), copia tudo para `web/assets/` e publica o site no GitHub Pages automaticamente.
+* Arte principal em tela cheia com moldura vermelha de alinhamento, acompanhando o tamanho real da imagem em retrato e paisagem.
+* Quatro artes selecionáveis em 🧰 Ferramentas → 🖼️ Trocar imagem: original com os rostos divididos, braços abertos, close-up com fundo original e close-up com fundo preto. A preferência fica salva no navegador.
+* 📷 salva a imagem atual, espelhada ou com a moldura vermelha desenhada no PNG. O toque longo na foto principal não abre menus; use o botão de câmera.
+* ⏸️ e ⏪ controlam a trilha original/invertida; ⏱️ seleciona de 0,5× a 2,0×. 📊 mostra posição, duração, contagem até repetir e barra de progresso em tempo real.
+* ⬇️ oferece os MP3 original/invertido e quatro combinações de vídeo offline. “Personalizar vídeo” permite escolher a arte normal/espelhada e o áudio original/invertido separadamente.
+* 🧰 é o espaço para ferramentas extras. O progresso da música continua como botão próprio na tela inicial.
+* 📘 tutorial dividido em oito partes, com diagramas médios, setas e instruções para os controles e recursos.
+* 🌐 navegador de páginas dentro da interface, com voltar, avançar, página inicial, atualizar, abrir em nova aba e endereço/histórico recente salvos localmente.
+* O PWA Android continua oferecendo rotação manual retrato/paisagem pelo botão nativo da sua barra superior. A tela web também se adapta ao redimensionamento.
+* A trilha toca em loop quando o navegador permite autoplay; se houver bloqueio, o primeiro toque libera a reprodução.
 
-## Recursos espelhados da versão Android
+## Contas e sessões no navegador
 
-*   Arte estática em tela cheia, com a trilha sonora em loop infinito iniciada ao abrir a página.
-*   Botão ⏪ alterna entre a trilha normal e a cópia realmente reproduzida de trás para frente (`bittergiggle_theme_reverse.mp3`, gerada na compilação). Ao trocar a direção, a nova faixa começa imediatamente, mesmo se a anterior estava pausada. Somente uma faixa fica ativa por vez.
-*   Por padrão, o botão ⏪ também espelha a imagem principal horizontalmente; em ⚙️ Configurações, é possível desligar a inversão da imagem sem alterar o áudio. A preferência fica salva no navegador.
-*   Botão ⏸️ pausa manualmente e muda para ▶️; a pausa manual fica apenas na memória da sessão e a música inicia novamente ao abrir a página (sujeita à política de reprodução automática do navegador).
-*   Controle de velocidade ⏱️ entre 0,5× e 2,0×, com a preferência salva no navegador.
-*   Botão 📷 abre um menu para salvar a arte original, a versão com as cores invertidas ou a espelhada, sem barras pretas ou controles.
-*   Toque longo (ou clique com o botão direito) na arte abre uma prévia com botões grandes `SALVAR IMAGEM` e `CANCELAR`.
-*   Botão ⬇️ oferece os dois MP3 com capa incorporada e os três vídeos MP4 offline; os arquivos são salvos na pasta de downloads do navegador e a lista da sessão registra o que foi iniciado.
-*   Botão 🔗 abre o menu com as páginas e perfis oficiais de Fuchsia The Jellyfish, os mesmos do aplicativo Android.
-*   Botão 🌐 abre o navegador interno, com barra de endereço/pesquisa (texto sem domínio é pesquisado no Google), voltar, avançar, página inicial do Google, atualizar e abrir em nova aba. O botão 📘, logo abaixo do 🌐, mostra o tutorial ilustrado.
-*   Botão ✕ encerra com o mesmo escurecimento suave de 1,4 segundo do Android; a tela final oferece "Entrar novamente".
+O Web App guarda localmente a última URL e o histórico curto do painel de navegador. Cookies, logins e senhas de sites externos são controlados pelo navegador hospedeiro e por cada site. Alguns serviços, inclusive o Google, bloqueiam login dentro de iframes; nesses casos, abra o site no navegador completo do aparelho para usar sua sessão e o gerenciador de senhas. O Web App não lê nem armazena senhas de contas.
 
-## Limitações conhecidas
+## Assets
 
-*   Navegadores só permitem áudio automático depois de uma interação; se a música não começar sozinha, qualquer toque na página a inicia.
-*   Alguns sites (incluindo o Google) proíbem ser exibidos dentro de outra página. O navegador interno mantém o botão ↗️ para abrir o endereço em uma nova aba nesses casos.
+O workflow busca as três artes alternativas na branch `googlebook-support`, extrai a arte e as faixas a partir dos recursos de console e gera os arquivos web. As quatro combinações de vídeo são copiadas para `web/assets/` durante a compilação.
 
 ## Publicação
 
-O workflow `build-web.yml` publica a edição no GitHub Pages. Na primeira execução, ative em **Settings → Pages → Build and deployment → Source: GitHub Actions**. O endereço do site aparece em **Settings → Pages** após a publicação.
+O workflow `.github/workflows/build-web.yml` cria o ZIP `Bittergiggle-Web-1.1.0.zip`, atualiza a release `web-v1.1.0` e publica o site no GitHub Pages, quando Pages está habilitado com a origem **GitHub Actions**.
