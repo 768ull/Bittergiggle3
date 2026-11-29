@@ -46,6 +46,21 @@ Extract the matching TAR.GZ archive, open the extracted folder and run:
 
 The portable bundle includes the application and its assets. It still requires the Linux graphics and audio libraries provided by the Debian VM.
 
+## Keyboard, mouse and touchscreen
+
+The Linux desktop app keeps its mouse context menus and adds larger touch targets. Qt is configured to translate unhandled touchscreen taps into normal widget clicks, so the existing buttons and menus work with touchscreens as well as a mouse.
+
+Keyboard shortcuts:
+
+- `Space`: pause or resume the soundtrack.
+- `R`: switch between original and reversed soundtrack.
+- `Ctrl+L`: open the browser and select its address bar.
+- `Ctrl+D`: open the downloads manager.
+- `Esc`: go back in the browser or return to the main screen.
+- `X`: close the application.
+
+Text fields, browser content, sliders and buttons keep their own keyboard interaction rather than being intercepted by the media shortcuts.
+
 ## Build and validation
 
 Run **Actions → Build Bittergiggle Linux for Googlebook**. The workflow creates separate native builds on x86-64 and ARM64 runners, validates the bundled executable, and uploads a Debian package plus a portable archive for each architecture.
