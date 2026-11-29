@@ -142,6 +142,9 @@ jobs:
       - name: Create or update the web release
         env:
           GH_TOKEN: ${{ github.token }}
+          # This job has no checkout, so the target repository is given
+          # explicitly instead of being inferred from a git remote.
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           tag="web-v1.0.0"
