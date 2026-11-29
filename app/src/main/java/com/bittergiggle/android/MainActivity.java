@@ -4659,6 +4659,22 @@ public final class MainActivity extends Activity {
             browserButton.setEnabled(false);
             browserButton.setClickable(false);
         }
+        if (tutorialButton != null) {
+            tutorialButton.setEnabled(false);
+            tutorialButton.setClickable(false);
+        }
+        if (settingsButton != null) {
+            settingsButton.setEnabled(false);
+            settingsButton.setClickable(false);
+        }
+        if (musicProgressButton != null) {
+            musicProgressButton.setEnabled(false);
+            musicProgressButton.setClickable(false);
+        }
+        if (toolsButton != null) {
+            toolsButton.setEnabled(false);
+            toolsButton.setClickable(false);
+        }
 
         final float startingVolume = focusVolume;
         exitAnimator = ValueAnimator.ofFloat(0f, 1f);
@@ -4694,6 +4710,18 @@ public final class MainActivity extends Activity {
             }
             if (browserButton != null) {
                 browserButton.setAlpha(1f - progress);
+            }
+            if (tutorialButton != null) {
+                tutorialButton.setAlpha(1f - progress);
+            }
+            if (settingsButton != null) {
+                settingsButton.setAlpha(1f - progress);
+            }
+            if (musicProgressButton != null) {
+                musicProgressButton.setAlpha(1f - progress);
+            }
+            if (toolsButton != null) {
+                toolsButton.setAlpha(1f - progress);
             }
             setPlayerVolume(startingVolume * (1f - progress));
         });
