@@ -372,6 +372,16 @@ public final class MainActivity extends Activity {
             }
         });
 
+        // The tutorial belongs to the main app controls, directly under 🌐.
+        Button tutorialButton = createMediaButton("📘", "Abrir tutorial do Bittergiggle");
+        FrameLayout.LayoutParams tutorialButtonParams = new FrameLayout.LayoutParams(
+                dp(40), dp(40), Gravity.TOP | Gravity.START
+        );
+        tutorialButtonParams.topMargin = dp(114);
+        tutorialButtonParams.setMarginStart(dp(10));
+        screen.addView(tutorialButton, tutorialButtonParams);
+        tutorialButton.setOnClickListener(view -> showCreatorTutorial());
+
         screen.setContentDescription(getString(R.string.image_description));
         setContentView(screen);
 
@@ -1725,21 +1735,6 @@ public final class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT, dp(3), Gravity.TOP));
         page.addView(content, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-
-        Button tutorialButton = createMediaButton("📘 Tutorial", "Ensinar como usar o navegador e os recursos do Bittergiggle");
-        tutorialButton.setText("📘 Tutorial");
-        tutorialButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        tutorialButton.setTypeface(Typeface.DEFAULT_BOLD);
-        tutorialButton.setMinHeight(dp(42));
-        tutorialButton.setMinimumHeight(dp(42));
-        LinearLayout.LayoutParams tutorialParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(44));
-        tutorialParams.leftMargin = dp(8);
-        tutorialParams.rightMargin = dp(8);
-        tutorialParams.topMargin = dp(4);
-        tutorialParams.bottomMargin = dp(6);
-        page.addView(tutorialButton, tutorialParams);
-        tutorialButton.setOnClickListener(view -> showCreatorTutorial());
 
         overlay.addView(page, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
