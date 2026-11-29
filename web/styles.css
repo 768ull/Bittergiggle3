@@ -1,4 +1,4 @@
-/* Bittergiggle Web 1.0.0 — edição para navegador baseada no Bittergiggle Android 1.5.19. */
+/* Bittergiggle Web 1.1.0 — recursos atuais alinhados ao Bittergiggle Android. */
 
 * { box-sizing: border-box; }
 
@@ -34,6 +34,19 @@ html, body {
 
 #artwork.mirrored {
   transform: scaleX(-1);
+}
+
+/* Moldura vermelha de alinhamento acompanha apenas os limites reais da arte. */
+#alignmentFrame {
+  position: fixed;
+  z-index: 8;
+  border: 4px solid #f00000;
+  pointer-events: none;
+  box-sizing: border-box;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
 }
 
 /* Faixa de saída: escurecimento suave de 1,4 s, igual ao aplicativo Android. */
@@ -296,6 +309,15 @@ html, body {
   background: #fff;
 }
 
+.browser-note {
+  margin: 0;
+  padding: 6px 10px;
+  background: #101810;
+  color: rgba(255,255,255,.72);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
 /* Prévia de imagem e tela de saída */
 .preview-panel {
   display: flex;
@@ -334,6 +356,125 @@ html, body {
 .exit-panel p { font-size: 17px; }
 
 .tutorial p { font-size: 14px; line-height: 1.5; }
+
+.tutorial-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+.tutorial-tabs button {
+  flex: 1 1 auto;
+  min-width: 64px;
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 8px;
+  background: rgba(255,255,255,.07);
+  color: #dce8de;
+  padding: 7px 8px;
+  font: inherit;
+  font-size: 12px;
+}
+.tutorial-tabs button.selected {
+  background: #294a30;
+  border-color: #8ce59a;
+  color: #fff;
+}
+.tutorial-visual {
+  width: 100%;
+  max-width: 440px;
+  margin: 8px auto 12px;
+  border-radius: 11px;
+  overflow: hidden;
+  background: #050805;
+}
+.tutorial-visual svg { display: block; width: 100%; height: auto; }
+#tutorialText { font-size: 13px; line-height: 1.52; white-space: normal; }
+.tutorial-pagination {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.tutorial-pagination .row {
+  flex: 1;
+  margin: 0;
+  text-align: center;
+  padding: 8px;
+}
+.tutorial-pagination button:disabled { opacity: .35; }
+#tutorialPageIndicator { min-width: 42px; text-align: center; font-size: 12px; color: #c5d5c8; }
+
+.progress-times {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 8px;
+  font-size: 13px;
+}
+#progressRemaining { color: #8ce59a; font-weight: 650; }
+.progress-track {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #354238;
+  border: 1px solid rgba(255,255,255,.12);
+}
+#audioProgressFill {
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: #78d78b;
+  transition: width .18s linear;
+}
+.artwork-choices { display: grid; gap: 8px; }
+.artwork-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+.artwork-choice img {
+  width: 96px;
+  height: 54px;
+  flex: 0 0 96px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: #000;
+}
+.artwork-choice .artwork-choice-label {
+  display: block;
+  font-size: 13px;
+}
+.artwork-choice.selected {
+  border-color: #8ce59a;
+  background: rgba(90,140,96,.2);
+}
+.custom-video {
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 10px;
+  padding: 10px;
+  margin: 10px 0;
+  background: rgba(255,255,255,.035);
+}
+.custom-video h3 { margin-top: 0; }
+.custom-video label {
+  display: block;
+  font-size: 12px;
+  color: rgba(255,255,255,.72);
+  margin: 8px 0 4px;
+}
+.custom-video select {
+  display: block;
+  width: 100%;
+  background: #202820;
+  color: #fff;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 8px;
+  padding: 10px;
+  font: inherit;
+}
+
 
 /* Layout responsivo para celulares em modo paisagem.
    Mantém os dez controles visíveis numa faixa inferior rolável. */
