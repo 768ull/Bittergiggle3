@@ -1,4 +1,4 @@
-/* Bittergiggle Web 1.1.2 — dock único alinhado à arte, sem botão solto. */
+/* Bittergiggle Web 1.1.3 — PWA instalável com ação de instalação integrada. */
 (() => {
   'use strict';
 
@@ -277,6 +277,64 @@
     }
   });
   $('toolsButton').addEventListener('click', () => openOverlay('toolsOverlay'));
+
+  // Instalação PWA: usa o prompt nativo do navegador quando disponível.
+  const installWebAppButton = $('installWebAppButton');
+  let deferredInstallPrompt = null;
+
+  function isBittergiggleInstalled() {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+      || navigator.standalone === true;
+  }
+
+  function updateInstallButton() {
+    const installed = isBittergiggleInstalled();
+    installWebAppButton.disabled = installed;
+    const title = installWebAppButton.querySelector('strong');
+    const description = installWebAppButton.querySelector('span');
+    title.textContent = installed ? '✓ Web App instalado' : '📲 Instalar Web App';
+    description.textContent = installed
+      ? 'O Bittergiggle já está instalado neste aparelho.'
+      : 'Adicione à tela inicial e abra em uma janela própria, sem a barra do navegador.';
+  }
+
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    updateInstallButton();
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    updateInstallButton();
+  });
+
+  installWebAppButton.addEventListener('click', async () => {
+    if (isBittergiggleInstalled()) {
+      updateInstallButton();
+      return;
+    }
+
+    if (!deferredInstallPrompt) {
+      window.alert(
+        'Para instalar o Bittergiggle Web no Android, abra o menu ⋮ do Chrome e escolha "Instalar app" ou "Adicionar à tela inicial". '
+        + 'No iPhone/iPad, use Compartilhar → Adicionar à Tela de Início.'
+      );
+      return;
+    }
+
+    const promptEvent = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    await promptEvent.prompt();
+    const choice = await promptEvent.userChoice;
+    if (choice.outcome !== 'accepted') {
+      deferredInstallPrompt = null;
+    }
+    updateInstallButton();
+  });
+
+  updateInstallButton();
+
   $('openArtworkPicker').addEventListener('click', () => {
     openOverlay('artworkPickerOverlay');
     renderArtworkChoices();

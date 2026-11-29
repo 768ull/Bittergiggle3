@@ -1,4 +1,4 @@
-# Bittergiggle Web 1.1.2
+# Bittergiggle Web 1.1.3
 
 Edição para navegador do Bittergiggle, atualizada para acompanhar os recursos recentes do aplicativo Android. O Web App é HTML, CSS e JavaScript estáticos; o PWA Android usa a mesma página publicada e mantém seu próprio botão nativo de orientação manual.
 
@@ -13,6 +13,7 @@ Edição para navegador do Bittergiggle, atualizada para acompanhar os recursos 
 * 🧰 Recursos é o primeiro botão da própria barra horizontal. Ele abre e fecha os ícones nessa mesma barra; não existe um botão separado flutuando no canto.
 * O dock acompanha a borda inferior da arte exibida, mantendo a mesma posição relativa em retrato e paisagem.
 * O PWA Android mostra o controle de orientação com o emoji 🔄; a rotação manual continua alternando entre retrato e paisagem.
+* O menu 🧰 Recursos inclui 📲 Instalar Web App, que chama a instalação nativa do navegador ou mostra as instruções para adicionar à tela inicial.
 * 📘 tutorial dividido em oito partes, com diagramas médios, setas e instruções para os controles e recursos.
 * 🌐 navegador de páginas dentro da interface, com voltar, avançar, página inicial, atualizar, abrir em nova aba e endereço/histórico recente salvos localmente.
 * O PWA Android continua oferecendo rotação manual retrato/paisagem pelo botão nativo da sua barra superior. A tela web também se adapta ao redimensionamento.
@@ -28,4 +29,4 @@ O workflow busca as três artes alternativas na branch `googlebook-support`, ext
 
 ## Publicação
 
-O workflow `.github/workflows/build-web.yml` cria o ZIP `Bittergiggle-Web-1.1.2.zip`, atualiza a release `web-v1.1.2` e publica o site no GitHub Pages, quando Pages está habilitado com a origem **GitHub Actions**.
+O workflow `.github/workflows/build-web.yml` cria o ZIP `Bittergiggle-Web-1.1.3.zip`, atualiza a release `web-v1.1.3` e publica o site no GitHub Pages, quando Pages está habilitado com a origem **GitHub Actions**.

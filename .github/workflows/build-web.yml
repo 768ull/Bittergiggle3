@@ -1,7 +1,7 @@
-name: Build and deploy Bittergiggle Web 1.1.2
+name: Build and deploy Bittergiggle Web 1.1.3
 
 # Publishes the browser edition. The site ZIP is always attached to the
-# web-v1.1.2 release; the GitHub Pages deployment additionally goes live once
+# web-v1.1.3 release; the GitHub Pages deployment additionally goes live once
 # Pages is enabled with the "GitHub Actions" source. This workflow only adds
 # the web edition; it does not modify the Android or desktop outputs.
 concurrency:
@@ -137,14 +137,14 @@ jobs:
       - name: Package the site ZIP
         run: |
           cd web
-          zip -qr ../Bittergiggle-Web-1.1.2.zip .
-          test -s ../Bittergiggle-Web-1.1.2.zip
+          zip -qr ../Bittergiggle-Web-1.1.3.zip .
+          test -s ../Bittergiggle-Web-1.1.3.zip
 
       - name: Upload site ZIP artifact
         uses: actions/upload-artifact@v4
         with:
           name: bittergiggle-web-zip
-          path: Bittergiggle-Web-1.1.2.zip
+          path: Bittergiggle-Web-1.1.3.zip
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
@@ -152,7 +152,7 @@ jobs:
           path: web
 
   publish_release:
-    name: Publish Bittergiggle-Web-1.1.2.zip as a release asset
+    name: Publish Bittergiggle-Web-1.1.3.zip as a release asset
     needs: [build]
     runs-on: ubuntu-24.04
     steps:
@@ -169,11 +169,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          tag="web-v1.1.2"
-          title="Bittergiggle Web 1.1.2"
+          tag="web-v1.1.3"
+          title="Bittergiggle Web 1.1.3"
           notes="$RUNNER_TEMP/bittergiggle-web-release.md"
           cat > "$notes" <<'EOF'
-          ## Bittergiggle Web 1.1.2 — recursos alinhados ao Android
+          ## Bittergiggle Web 1.1.3 — recursos alinhados ao Android
 
           - Moldura vermelha de alinhamento acompanha a área visível da arte em retrato, paisagem e redimensionamento.
           - 🧰 Ferramentas reúne 🖼️ Trocar imagem; a seleção fica salva localmente. Inclui arte original com rostos divididos, braços abertos, close-up com fundo original e close-up com fundo preto.
@@ -185,6 +185,7 @@ jobs:
           - O navegador guarda localmente o último endereço e o histórico curto. Serviços que bloqueiam login em iframe devem ser abertos no navegador completo do aparelho para usar cookies e o gerenciador de senhas.
           - 🧰 Recursos é o primeiro botão da própria barra horizontal; abre/fecha os ícones no mesmo dock, sem botão flutuante separado.
           - O dock acompanha a borda inferior da arte exibida em retrato e paisagem, e os controles continuam em uma única fileira.
+          - O menu 🧰 Recursos inclui 📲 Instalar Web App: prompt nativo de instalação PWA, com instruções alternativas quando o navegador não oferece o prompt.
           - O botão nativo de orientação do PWA usa o emoji 🔄 para alternar manualmente entre retrato e paisagem.
           - A edição Android PWA mantém o botão nativo de rotação manual retrato/paisagem; a página web adapta o layout à orientação.
           - O Service Worker renova o cache e inclui as três artes alternativas para uso offline.
@@ -194,7 +195,7 @@ jobs:
           else
             gh release create "$tag" --title "$title" --notes-file "$notes" --target "$GITHUB_SHA"
           fi
-          gh release upload "$tag" "Bittergiggle-Web-1.1.2.zip" --clobber
+          gh release upload "$tag" "Bittergiggle-Web-1.1.3.zip" --clobber
 
   deploy:
     name: Deploy to GitHub Pages
@@ -212,4 +213,4 @@ jobs:
       - name: Explain how to enable Pages when the deployment is rejected
         if: failure()
         run: |
-          echo "::warning::GitHub Pages is not enabled yet. Open https://github.com/${{ github.repository }}/settings/pages, set Source to \"GitHub Actions\", then run this workflow again. The site ZIP was still published in the web-v1.1.2 release."
+          echo "::warning::GitHub Pages is not enabled yet. Open https://github.com/${{ github.repository }}/settings/pages, set Source to \"GitHub Actions\", then run this workflow again. The site ZIP was still published in the web-v1.1.3 release."

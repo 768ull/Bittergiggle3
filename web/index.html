@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Bittergiggle Web 1.1.2</title>
+<title>Bittergiggle Web 1.1.3</title>
 <meta name="description" content="Bittergiggle Web com os recursos recentes do aplicativo Android.">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
@@ -12,7 +12,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/pwa-192.png">
 <link rel="apple-touch-icon" href="./icons/pwa-192.png">
-<link rel="stylesheet" href="styles.css?v=20261129-resources-dock-2">
+<link rel="stylesheet" href="styles.css?v=20261129-pwa-install-1">
 </head>
 <body>
 <main id="screen" aria-label="Bittergiggle">
@@ -62,8 +62,9 @@
   <section id="toolsOverlay" class="overlay hidden" role="dialog" aria-label="Ferramentas">
     <div class="panel">
       <header class="panel-header"><h2>🧰 Ferramentas</h2><button class="close" type="button" data-close="toolsOverlay">✕</button></header>
+      <button class="row" type="button" id="installWebAppButton"><strong>📲 Instalar Web App</strong><span>Adicione o Bittergiggle à tela inicial e abra como aplicativo.</span></button>
       <button class="row" type="button" id="openArtworkPicker"><strong>🖼️ Trocar imagem</strong><span>Escolha uma das quatro artes para a tela inicial.</span></button>
-      <p class="note">Este menu reúne ferramentas extras. Novos recursos poderão ser adicionados aqui sem ocupar espaço na tela inicial.</p>
+      <p class="note">O Bittergiggle Web funciona neste navegador e pode ser instalado como aplicativo quando o navegador oferecer suporte.</p>
     </div>
   </section>
 
@@ -193,7 +194,7 @@
 
 <audio id="audioOriginal" src="assets/bittergiggle_theme.mp3" loop preload="auto"></audio>
 <audio id="audioReverse" src="assets/bittergiggle_theme_reverse.mp3" loop preload="none"></audio>
-<script src="app.js?v=20261129-resources-dock-2"></script>
+<script src="app.js?v=20261129-pwa-install-1"></script>
 <script>
 /* Evita zoom por pinça e gesto de zoom em navegadores móveis. */
 document.addEventListener('touchmove', (event) => {

@@ -1,12 +1,12 @@
 /* Bittergiggle PWA — cache do shell e da mídia principal. */
 'use strict';
 
-const CACHE_NAME = 'bittergiggle-pwa-v5';
+const CACHE_NAME = 'bittergiggle-pwa-v6';
 const CORE_FILES = [
   './',
   './index.html',
-  './styles.css?v=20261129-resources-dock-2',
-  './app.js?v=20261129-resources-dock-2',
+  './styles.css?v=20261129-pwa-install-1',
+  './app.js?v=20261129-pwa-install-1',
   './manifest.webmanifest',
   './icons/pwa-192.png',
   './icons/pwa-512.png',
