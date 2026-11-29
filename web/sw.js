@@ -40,7 +40,7 @@ async function cachedRangeResponse(request, cached) {
   const range = request.headers.get('Range');
   if (!range) return cached;
 
-  const match = /^bytes=(\\d*)-(\\d*)$/.exec(range);
+  const match = /^bytes=(\d*)-(\d*)$/.exec(range);
   if (!match) return cached;
 
   const body = await cached.arrayBuffer();
@@ -72,7 +72,7 @@ self.addEventListener('fetch', (event) => {
       || await caches.match(url.href, { ignoreSearch: true });
 
     if (cached) {
-      if (request.headers.has('Range') && /\\.mp3$/i.test(url.pathname)) {
+      if (request.headers.has('Range') && /\.mp3$/i.test(url.pathname)) {
         return cachedRangeResponse(request, cached);
       }
       if (!isNavigation) return cached;
