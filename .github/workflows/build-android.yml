@@ -1,15 +1,15 @@
-name: Build Bittergiggle Android 1.5.19
+name: Build Bittergiggle Android and Googlebook 1.5.20
 
 # Serialize Android releases so one run cannot publish stale APK files over another.
 concurrency:
-  group: bittergiggle-android-1.5.19-${{ github.ref }}
+  group: bittergiggle-android-googlebook-1.5.20-${{ github.ref }}
   cancel-in-progress: false
 
 on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Publish the validated 1.5.19 APK as a GitHub Release"
+        description: "Publish the validated 1.5.20 APK as a GitHub Release"
         required: true
         type: boolean
         default: true
@@ -187,7 +187,7 @@ jobs:
           test -s "$apk" && test -s "$idsig"
           test "$(stat -c '%s' "$apk")" -ge 2000000
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.bittergiggle.android' versionCode='35' versionName='1.5.19'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android' versionCode='36' versionName='1.5.20'" "$RUNNER_TEMP/badging.txt"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_background" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_background_inverted" "$RUNNER_TEMP/resources.txt"
@@ -308,18 +308,18 @@ jobs:
           done
           grep -Fq "Signer #1 certificate SHA-256 digest: cc1b9802d33f350af2944b151a1f2dfd7f82064fb872bb5d9d6a01b4d25e7a06" "$RUNNER_TEMP/apk-signature.txt"
           mkdir -p "$RUNNER_TEMP/bittergiggle-output"
-          install -m 0644 "$apk" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk"
-          install -m 0644 "$idsig" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk.idsig"
-          (cd "$RUNNER_TEMP/bittergiggle-output" && sha256sum Bittergiggle-Android.apk Bittergiggle-Android.apk.idsig > SHA256SUMS.txt)
+          install -m 0644 "$apk" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk"
+          install -m 0644 "$idsig" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig"
+          (cd "$RUNNER_TEMP/bittergiggle-output" && sha256sum Bittergiggle-Googlebook-Android.apk Bittergiggle-Googlebook-Android.apk.idsig > SHA256SUMS.txt)
           cat "$RUNNER_TEMP/bittergiggle-output/SHA256SUMS.txt"
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: Bittergiggle-Android-1.5.19
+          name: Bittergiggle-Android-Googlebook-1.5.20
           path: |
-            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android.apk
-            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android.apk.idsig
+            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Googlebook-Android.apk
+            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig
             ${{ runner.temp }}/bittergiggle-output/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
@@ -383,17 +383,17 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Publish Release v1.5.19
+      - name: Publish Release v1.5.20
         if: ${{ inputs.publish_release }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="v1.5.19"
-          files=("$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk.idsig")
+          tag="v1.5.20"
+          files=("$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig")
           notes="$RUNNER_TEMP/release-notes.md"
           cat > "$notes" <<'EOF'
-          ## Bittergiggle for the Android — 1.5.19
+          ## Bittergiggle for the Android — 1.5.20
 
           - O botão 🌐 abre o navegador interno do Bittergiggle, com barra de endereço/pesquisa, voltar, avançar, início, atualizar e downloads; o botão 📘, logo abaixo de 🌐 na tela principal, abre o tutorial com os recursos e as pastas de salvamento.
           - Apenas uma direção da música fica ativa por vez: a faixa não selecionada permanece pausada e sem volume.
@@ -430,9 +430,9 @@ jobs:
           EOF
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.19" --notes-file "$notes"
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.20" --notes-file "$notes"
           else
-            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.19" --notes-file "$notes"
+            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.20" --notes-file "$notes"
           fi
 
       - name: Remove temporary private source and signing files
