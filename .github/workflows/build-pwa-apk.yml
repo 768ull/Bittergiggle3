@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - "pwa-android/**"
+      - "scripts/create_pwa_icons.py"
+      - "scripts/extract_console_launcher_icon.py"
+      - "bittergiggle (1).vpk"
       - "web/**"
       - ".github/workflows/build-pwa-apk.yml"
   workflow_dispatch:
