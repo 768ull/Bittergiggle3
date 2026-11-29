@@ -2,7 +2,7 @@
 
 ## Um APK para vários dispositivos
 
-A versão 1.5.22 mantém o mesmo applicationId do aplicativo Android e acrescenta a categoria `LEANBACK_LAUNCHER`, o recurso opcional `android.software.leanback` e um banner para o launcher da televisão. O requisito de tela sensível ao toque permanece desativado. Celulares e tablets continuam usando os controles atuais; TVs recebem áreas de foco e controles maiores.
+A versão 1.5.23 mantém o mesmo applicationId do aplicativo Android e acrescenta a categoria `LEANBACK_LAUNCHER`, o recurso opcional `android.software.leanback` e um banner para o launcher da televisão. O requisito de tela sensível ao toque permanece desativado. Celulares e tablets continuam usando os controles atuais; TVs recebem áreas de foco e controles maiores.
 
 ## Controle pela televisão
 
