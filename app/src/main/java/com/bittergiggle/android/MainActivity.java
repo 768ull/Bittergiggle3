@@ -96,6 +96,7 @@ public final class MainActivity extends Activity {
     private static final String PREFERENCES_NAME = "bittergiggle_settings";
     private static final String PREFERENCE_AUDIO_SPEED = "audio_speed";
     private static final String PREFERENCE_INVERT_ARTWORK_WITH_AUDIO = "invert_artwork_with_audio";
+    private static final String PREFERENCE_ARTWORK_VARIANT = "home_artwork_variant";
     private static final int ACTION_SAVE_ARTWORK = 1;
     private static final int ACTION_SAVE_ARTWORK_REVERSED = 2;
     private static final int REQUEST_WRITE_STORAGE = 640;
@@ -154,6 +155,7 @@ public final class MainActivity extends Activity {
     private MediaPlayer reversePlayer;
     private View exitFadeOverlay;
     private ImageView artwork;
+    private int artworkVariant;
     private FrameLayout rootLayout;
     private FrameLayout speedMenuOverlay;
     private FrameLayout artworkDownloadMenuOverlay;
@@ -167,6 +169,7 @@ public final class MainActivity extends Activity {
     private Button musicProgressButton;
     private Button toolsButton;
     private FrameLayout toolsMenuOverlay;
+    private FrameLayout artworkSwitchOverlay;
     private FrameLayout musicProgressOverlay;
     private ProgressBar musicProgressBar;
     private TextView musicProgressTrack;
@@ -499,6 +502,10 @@ public final class MainActivity extends Activity {
         invertArtworkWithAudio = preferences.getBoolean(
                 PREFERENCE_INVERT_ARTWORK_WITH_AUDIO, true
         );
+        artworkVariant = normalizeArtworkVariant(
+                preferences.getInt(PREFERENCE_ARTWORK_VARIANT, 0)
+        );
+        artwork.setImageResource(getArtworkResource(artworkVariant));
         updateArtworkAppearance();
         updateSpeedButtonLabel();
 
@@ -829,6 +836,195 @@ public final class MainActivity extends Activity {
      * New functions should be added here instead of occupying another
      * permanent button slot around the artwork.
      */
+    private int normalizeArtworkVariant(int variant) {
+        return Math.max(0, Math.min(2, variant));
+    }
+
+    private int getArtworkResource(int variant) {
+        switch (normalizeArtworkVariant(variant)) {
+            case 1:
+                return R.drawable.bittergiggle_alt_arms_open;
+            case 2:
+                return R.drawable.bittergiggle_alt_close_up;
+            case 0:
+            default:
+                return R.drawable.bittergiggle_background;
+        }
+    }
+
+    private String getArtworkVariantLabel(int variant) {
+        switch (normalizeArtworkVariant(variant)) {
+            case 1:
+                return "Bittergiggle — braços abertos";
+            case 2:
+                return "Bittergiggle — close-up";
+            case 0:
+            default:
+                return "Imagem original";
+        }
+    }
+
+    private void selectArtworkVariant(int variant) {
+        artworkVariant = normalizeArtworkVariant(variant);
+        if (artwork != null) {
+            artwork.setImageResource(getArtworkResource(artworkVariant));
+            artwork.setContentDescription(getArtworkVariantLabel(artworkVariant));
+            updateArtworkAppearance();
+        }
+        getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putInt(PREFERENCE_ARTWORK_VARIANT, artworkVariant)
+                .apply();
+    }
+
+    private LinearLayout createArtworkVariantOption(
+            int variant, String title, int drawableResource
+    ) {
+        LinearLayout option = new LinearLayout(this);
+        option.setOrientation(LinearLayout.HORIZONTAL);
+        option.setGravity(Gravity.CENTER_VERTICAL);
+        option.setPadding(dp(7), dp(5), dp(9), dp(5));
+        GradientDrawable optionBackground = createControlBackground(
+                Color.argb(125, 0, 0, 0),
+                artworkVariant == variant
+                        ? Color.rgb(145, 220, 155)
+                        : Color.argb(150, 225, 235, 225)
+        );
+        optionBackground.setCornerRadius(dp(8));
+        option.setBackground(optionBackground);
+        option.setClickable(true);
+        option.setFocusable(true);
+        option.setContentDescription(
+                "Usar imagem: " + title
+                        + (artworkVariant == variant ? ". Imagem atualmente selecionada." : "")
+        );
+
+        ImageView preview = new ImageView(this);
+        preview.setImageResource(drawableResource);
+        preview.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        preview.setContentDescription("Prévia: " + title);
+        option.addView(preview, new LinearLayout.LayoutParams(dp(92), dp(58)));
+
+        LinearLayout textColumn = new LinearLayout(this);
+        textColumn.setOrientation(LinearLayout.VERTICAL);
+        textColumn.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+        textParams.setMarginStart(dp(11));
+        option.addView(textColumn, textParams);
+
+        TextView label = new TextView(this);
+        label.setText(title);
+        label.setTextColor(Color.WHITE);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        label.setTypeface(Typeface.DEFAULT_BOLD);
+        textColumn.addView(label);
+
+        TextView status = new TextView(this);
+        status.setText(artworkVariant == variant ? "✓ EM USO" : "TOCAR PARA USAR");
+        status.setTextColor(artworkVariant == variant
+                ? Color.rgb(150, 230, 160) : Color.rgb(175, 190, 178));
+        status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        textColumn.addView(status);
+
+        option.setOnClickListener(view -> {
+            selectArtworkVariant(variant);
+            dismissArtworkSwitchMenu();
+        });
+        return option;
+    }
+
+    private void showArtworkSwitchMenu() {
+        if (isClosing || rootLayout == null || artworkSwitchOverlay != null) return;
+
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.argb(190, 0, 0, 0));
+        overlay.setClickable(true);
+        overlay.setFocusable(true);
+        overlay.setContentDescription("Escolher imagem da tela inicial");
+        overlay.setOnClickListener(view -> dismissArtworkSwitchMenu());
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(15), dp(11), dp(15), dp(13));
+        GradientDrawable panelBackground = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.rgb(35, 49, 39), Color.rgb(12, 19, 14)}
+        );
+        panelBackground.setCornerRadius(dp(13));
+        panelBackground.setStroke(Math.max(1, dp(1)), Color.argb(175, 220, 235, 222));
+        panel.setBackground(panelBackground);
+        panel.setElevation(dp(16));
+        panel.setClickable(true);
+        panel.setOnClickListener(view -> { });
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView title = new TextView(this);
+        title.setText("🖼️ TROCAR IMAGEM");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        header.addView(title, new LinearLayout.LayoutParams(0, dp(42), 1f));
+
+        Button close = createMediaButton("×", "Fechar seleção de imagem");
+        close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        header.addView(close, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        close.setOnClickListener(view -> dismissArtworkSwitchMenu());
+        panel.addView(header);
+
+        TextView subtitle = new TextView(this);
+        subtitle.setText("Escolha a imagem que aparece na tela inicial.");
+        subtitle.setTextColor(Color.rgb(192, 205, 194));
+        subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        subtitle.setPadding(0, 0, 0, dp(8));
+        panel.addView(subtitle);
+
+        LinearLayout original = createArtworkVariantOption(
+                0, "Imagem original", R.drawable.bittergiggle_background);
+        panel.addView(original, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(68)));
+
+        LinearLayout armsOpen = createArtworkVariantOption(
+                1, "Bittergiggle — braços abertos", R.drawable.bittergiggle_alt_arms_open);
+        LinearLayout.LayoutParams armsParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(68));
+        armsParams.topMargin = dp(7);
+        panel.addView(armsOpen, armsParams);
+
+        LinearLayout closeUp = createArtworkVariantOption(
+                2, "Bittergiggle — close-up", R.drawable.bittergiggle_alt_close_up);
+        LinearLayout.LayoutParams closeUpParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(68));
+        closeUpParams.topMargin = dp(7);
+        panel.addView(closeUp, closeUpParams);
+
+        int availableWidth = rootLayout.getWidth() > 0
+                ? rootLayout.getWidth() - dp(24) : dp(340);
+        int panelWidth = Math.min(dp(460), Math.max(dp(270), availableWidth));
+        overlay.addView(panel, new FrameLayout.LayoutParams(
+                panelWidth, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+
+        artworkSwitchOverlay = overlay;
+        rootLayout.addView(overlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        requestTelevisionFocus(artworkVariant == 0 ? original
+                : (artworkVariant == 1 ? armsOpen : closeUp));
+    }
+
+    private void dismissArtworkSwitchMenu() {
+        if (artworkSwitchOverlay != null) {
+            if (rootLayout != null && artworkSwitchOverlay.getParent() == rootLayout) {
+                rootLayout.removeView(artworkSwitchOverlay);
+            }
+            artworkSwitchOverlay = null;
+        }
+        requestTelevisionFocus(toolsButton);
+    }
+
     private void showToolsMenu() {
         if (isClosing || rootLayout == null || toolsMenuOverlay != null) return;
 
@@ -878,6 +1074,23 @@ public final class MainActivity extends Activity {
         subtitle.setPadding(0, 0, 0, dp(10));
         panel.addView(subtitle);
 
+        Button switchArtwork = createMediaButton(
+                "🖼️  TROCAR IMAGEM",
+                "Escolher uma das imagens para a tela inicial do Bittergiggle"
+        );
+        switchArtwork.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        switchArtwork.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        switchArtwork.setPadding(dp(12), dp(8), dp(12), dp(8));
+        switchArtwork.setMaxLines(2);
+        LinearLayout.LayoutParams switchArtworkParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(54));
+        switchArtworkParams.bottomMargin = dp(8);
+        panel.addView(switchArtwork, switchArtworkParams);
+        switchArtwork.setOnClickListener(view -> {
+            dismissToolsMenu();
+            showArtworkSwitchMenu();
+        });
+
         TextView futureHint = new TextView(this);
         futureHint.setText("Novos recursos aparecerão neste menu.\nO progresso da música continua na tela inicial.");
         futureHint.setTextColor(Color.rgb(160, 177, 163));
@@ -887,8 +1100,8 @@ public final class MainActivity extends Activity {
         panel.addView(futureHint);
 
         int availableWidth = rootLayout.getWidth() > 0
-                ? rootLayout.getWidth() - dp(36) : dp(320);
-        int panelWidth = Math.min(dp(420), Math.max(dp(260), availableWidth));
+                ? rootLayout.getWidth() - dp(24) : dp(340);
+        int panelWidth = Math.min(dp(460), Math.max(dp(270), availableWidth));
         overlay.addView(panel, new FrameLayout.LayoutParams(
                 panelWidth, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
 
@@ -896,7 +1109,7 @@ public final class MainActivity extends Activity {
         rootLayout.addView(overlay, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
-        requestTelevisionFocus(close);
+        requestTelevisionFocus(switchArtwork);
     }
 
     private void dismissToolsMenu() {
@@ -4225,6 +4438,10 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (artworkSwitchOverlay != null) {
+            dismissArtworkSwitchMenu();
+            return;
+        }
         if (toolsMenuOverlay != null) {
             dismissToolsMenu();
             return;

@@ -1,8 +1,8 @@
-name: Build Bittergiggle Android and Googlebook 1.5.30
+name: Build Bittergiggle Android and Googlebook 1.5.31
 
 # Serialize Android releases so one run cannot publish stale APK files over another.
 concurrency:
-  group: bittergiggle-android-googlebook-1.5.30-${{ github.ref }}
+  group: bittergiggle-android-googlebook-1.5.31-${{ github.ref }}
   cancel-in-progress: false
 
 on:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Publish the validated 1.5.30 APK as a GitHub Release"
+        description: "Publish the validated 1.5.31 APK as a GitHub Release"
         required: true
         type: boolean
         default: true
@@ -190,9 +190,11 @@ jobs:
           test -s "$apk" && test -s "$idsig"
           test "$(stat -c '%s' "$apk")" -ge 2000000
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.bittergiggle.android' versionCode='46' versionName='1.5.30'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android' versionCode='47' versionName='1.5.31'" "$RUNNER_TEMP/badging.txt"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_background" "$RUNNER_TEMP/resources.txt"
+          grep -Fq "bittergiggle_alt_arms_open" "$RUNNER_TEMP/resources.txt"
+          grep -Fq "bittergiggle_alt_close_up" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_background_inverted" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_theme" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_theme_reverse" "$RUNNER_TEMP/resources.txt"
@@ -307,6 +309,11 @@ jobs:
           grep -Fq 'R.raw.bittergiggle_video_original' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'R.raw.bittergiggle_video_reversed' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'R.raw.bittergiggle_video_original_art_reversed_audio' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'PREFERENCE_ARTWORK_VARIANT' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'private void showArtworkSwitchMenu()' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq '🖼️  TROCAR IMAGEM' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          test -s app/src/main/res/drawable-nodpi/bittergiggle_alt_arms_open.webp
+          test -s app/src/main/res/drawable-nodpi/bittergiggle_alt_close_up.webp
           grep -Fq 'private void showArtworkDownloadMenu()' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private void showSettingsMenu()' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'PREFERENCE_INVERT_ARTWORK_WITH_AUDIO' app/src/main/java/com/bittergiggle/android/MainActivity.java
@@ -348,7 +355,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: Bittergiggle-Android-Googlebook-1.5.30
+          name: Bittergiggle-Android-Googlebook-1.5.31
           path: |
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Googlebook-Android.apk
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig
@@ -415,17 +422,17 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Publish Release v1.5.30
+      - name: Publish Release v1.5.31
         if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/googlebook-support') || inputs.publish_release }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="v1.5.30"
+          tag="v1.5.31"
           files=("$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig")
           notes="$RUNNER_TEMP/release-notes.md"
           cat > "$notes" <<'EOF'
-          ## Bittergiggle for Android, Google TV, Android TV and Googlebook — 1.5.30
+          ## Bittergiggle for Android, Google TV, Android TV and Googlebook — 1.5.31
 
           - Compatibilidade com Google TV e Android TV no mesmo APK, com entrada no launcher Leanback, controles maiores, rótulos legíveis e foco destacado.
           - Navegação pelos botões e menus com D-pad, OK/Enter e Voltar, sem depender de tela sensível ao toque.
@@ -467,9 +474,9 @@ jobs:
           EOF
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.30" --notes-file "$notes"
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.31" --notes-file "$notes"
           else
-            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.30" --notes-file "$notes"
+            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.31" --notes-file "$notes"
           fi
 
       - name: Remove temporary private source and signing files
