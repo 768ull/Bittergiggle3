@@ -1652,7 +1652,7 @@ public final class MainActivity extends Activity {
         row.setOrientation(LinearLayout.VERTICAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(12), dp(7), dp(10), dp(7));
-        row.setMinimumHeight(dp(54));
+        row.setMinimumHeight(dp(isTelevisionDevice() ? 72 : 54));
         row.setClickable(true);
         row.setFocusable(true);
         row.setSoundEffectsEnabled(false);
@@ -1661,12 +1661,20 @@ public final class MainActivity extends Activity {
         background.setColor(index % 2 == 0
                 ? Color.argb(42, 225, 245, 230) : Color.argb(18, 225, 245, 230));
         background.setCornerRadius(dp(7));
-        row.setBackground(background);
+        StateListDrawable rowStates = new StateListDrawable();
+        rowStates.addState(new int[]{android.R.attr.state_pressed},
+                createControlBackground(Color.rgb(48, 68, 52), Color.WHITE));
+        rowStates.addState(new int[]{android.R.attr.state_focused},
+                createControlBackground(Color.rgb(34, 48, 39), Color.WHITE));
+        rowStates.addState(new int[]{android.R.attr.state_hovered},
+                createControlBackground(Color.rgb(38, 56, 43), Color.rgb(190, 230, 195)));
+        rowStates.addState(new int[]{}, background);
+        row.setBackground(rowStates);
 
         TextView name = new TextView(this);
         name.setText(link[0]);
         name.setTextColor(Color.WHITE);
-        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, isTelevisionDevice() ? 18 : 14);
         name.setTypeface(Typeface.DEFAULT_BOLD);
         name.setIncludeFontPadding(false);
         row.addView(name);
@@ -1674,7 +1682,7 @@ public final class MainActivity extends Activity {
         TextView description = new TextView(this);
         description.setText(link[1]);
         description.setTextColor(Color.rgb(195, 207, 197));
-        description.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        description.setTextSize(TypedValue.COMPLEX_UNIT_SP, isTelevisionDevice() ? 14 : 11);
         description.setIncludeFontPadding(false);
         LinearLayout.LayoutParams descriptionParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
@@ -2155,7 +2163,11 @@ public final class MainActivity extends Activity {
         scroll.setVerticalScrollBarEnabled(false);
         TextView guide = new TextView(this);
         guide.setText(
-                "🌐 NAVEGADOR\n"
+                "📺 GOOGLE TV E ANDROID TV\n"
+                + "Use as setas do controle para mover o destaque, OK/Enter para selecionar e Voltar para fechar o menu ou retornar. Não é necessário touchscreen. Play/Pause também controla a mídia quando a TV envia esses comandos.\n\n"
+                + "📱 CONTROLE PELO TELEFONE\n"
+                + "Abra o app Google TV no celular, toque em TVs próximas ou Controle remoto, selecione a TV e digite o código exibido na televisão. Os dois aparelhos precisam estar na mesma rede Wi-Fi. O teclado do celular pode digitar na barra de endereço do navegador do Bittergiggle quando ela estiver selecionada.\n\n"
+                + "🌐 NAVEGADOR\n"
                 + "Digite um site ou uma pesquisa na barra de endereço e toque em IR. Use ‹ e › para voltar e avançar, ⌂ para abrir o Google e ↻ para atualizar a página. O navegador funciona dentro do Bittergiggle.\n\n"
                 + "⬇ DOWNLOADS\n"
                 + "Toque no botão ⬇ na barra superior para acompanhar o progresso, cancelar, excluir, abrir ou compartilhar arquivos. Para baixar uma imagem, segure a imagem e escolha SALVAR IMAGEM. Links diretos compatíveis também podem ser baixados mantendo o toque pressionado.\n\n"
