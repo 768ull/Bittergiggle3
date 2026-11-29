@@ -84,7 +84,7 @@ Section: games
 Priority: optional
 Architecture: $DEB_ARCH
 Maintainer: Bittergiggle
-Depends: libc6 (>= $GLIBC_MIN), libgl1, libegl1, libx11-6, libx11-xcb1, libxext6, libxrender1, libxrandr2, libxcursor1, libxinerama1, libxi6, libxkbcommon0, libxkbcommon-x11-0, libxcb-cursor0, libxcb-icccm4, libxcb-keysyms1, libxcb-image0, libxcb-shape0, libxcb-xinerama0, libxcb-randr0, libxcb-render-util0, libxcb-xfixes0, libxcb-sync1, libxcb-xkb1, libnss3, libasound2 | libasound2t64, libpulse0, libdbus-1-3, libfontconfig1, libfreetype6, libglib2.0-0
+Depends: libc6 (>= $GLIBC_MIN), libgl1, libegl1, libx11-6, libx11-xcb1, libxext6, libxrender1, libxrandr2, libxcursor1, libxinerama1, libxi6, libxkbcommon0, libxkbcommon-x11-0, libxcb-cursor0, libxcb-icccm4, libxcb-keysyms1, libxcb-image0, libxcb-shape0, libxcb-xinerama0, libxcb-randr0, libxcb-render-util0, libxcb-xfixes0, libxcb-sync1, libxcb-xkb1, libnss3, libasound2 | libasound2t64, libpulse0, libminizip1 | libminizip1t64, libopus0, libevent-2.1-7 | libevent-2.1-7t64, libdbus-1-3, libfontconfig1, libfreetype6, libglib2.0-0
 Description: Bittergiggle desktop edition for Googlebook Linux
  Desktop interface with Chromium browser, downloads, media viewer and original/reversed music.
 EOF
