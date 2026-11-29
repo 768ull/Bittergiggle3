@@ -160,6 +160,7 @@ public final class MainActivity extends Activity {
     private MediaPlayer reversePlayer;
     private View exitFadeOverlay;
     private ImageView artwork;
+    private View artworkFrame;
     private int artworkVariant;
     private FrameLayout rootLayout;
     private FrameLayout speedMenuOverlay;
@@ -325,6 +326,23 @@ public final class MainActivity extends Activity {
         FrameLayout screen = rootLayout;
         screen.setBackgroundColor(Color.BLACK);
         screen.addView(artwork, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                Gravity.CENTER
+        ));
+
+        // Thin red alignment frame follows the exact bounds of the central artwork.
+        artworkFrame = new View(this);
+        GradientDrawable artworkBorder = new GradientDrawable();
+        artworkBorder.setShape(GradientDrawable.RECTANGLE);
+        artworkBorder.setColor(Color.TRANSPARENT);
+        artworkBorder.setStroke(dp(4), Color.RED);
+        artworkFrame.setBackground(artworkBorder);
+        artworkFrame.setClickable(false);
+        artworkFrame.setFocusable(false);
+        artworkFrame.setLongClickable(false);
+        artworkFrame.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        screen.addView(artworkFrame, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 Gravity.CENTER
@@ -4732,6 +4750,10 @@ public final class MainActivity extends Activity {
         int artworkHeight = Math.max(dp(1), (int) Math.round(artworkWidth / aspectRatio));
         artwork.setLayoutParams(new FrameLayout.LayoutParams(
                 artworkWidth, artworkHeight, Gravity.CENTER));
+        if (artworkFrame != null) {
+            artworkFrame.setLayoutParams(new FrameLayout.LayoutParams(
+                    artworkWidth, artworkHeight, Gravity.CENTER));
+        }
     }
 
     private int dp(float value) {
