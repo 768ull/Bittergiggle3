@@ -5,6 +5,7 @@
 - **Android / Google TV / Android TV / Googlebook — APK 1.5.23:** [abrir versão e baixar APK](https://github.com/768ull/Bittergiggle3/releases/tag/v1.5.23)
 - **Googlebook Linux — 2.1.0:** [abrir versão e baixar DEB/TAR.GZ para x86_64 e ARM64](https://github.com/768ull/Bittergiggle3/releases/tag/googlebook-linux-v2.1.0)
 - **Windows e Linux desktop — 2.1.0:** [abrir versão desktop](https://github.com/768ull/Bittergiggle3/releases/tag/desktop-v2.1.0)
+- **Xbox One S/X e Xbox Series S/X — Developer Mode 1.0.0 Preview:** [pacote UWP x64 e certificado](https://github.com/768ull/Bittergiggle3/releases/tag/xbox-devmode-v1.0.0-preview)
 
 Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e menu de links do criador.
 
@@ -100,3 +101,12 @@ A ação independente **Build Bittergiggle Desktop 2.1.0 for Windows and Linux**
 ### Pacotes Linux para Googlebook
 
 A edição Linux preparada para o Terminal do Googlebook tem uma ação própria: [Build Bittergiggle Linux for Googlebook](https://github.com/768ull/Bittergiggle3/actions/workflows/build-googlebook-linux.yml). Ela compila o aplicativo nativamente para **x86_64/amd64** e **ARM64/aarch64**, produzindo um pacote Debian `.deb` e um arquivo portátil `.tar.gz` para cada arquitetura. Depois de uma compilação bem-sucedida na branch `googlebook-support`, os quatro arquivos são publicados automaticamente na [versão Googlebook Linux 2.1.0](https://github.com/768ull/Bittergiggle3/releases/tag/googlebook-linux-v2.1.0). Consulte [GOOGLEBOOK-LINUX.md](GOOGLEBOOK-LINUX.md) para identificar a arquitetura, instalar e iniciar o aplicativo na VM Debian.
+
+
+## Xbox Developer Mode
+
+A edição Xbox é um aplicativo UWP x64 separado, destinado à família de dispositivos `Windows.Xbox`. O mesmo pacote foi preparado para Xbox One S, Xbox One X, Xbox Series S e Xbox Series X, com navegação pelo controle, navegador interno, áudio, imagens, downloads e os quatro vídeos offline com personalização independente.
+
+A instalação é feita em Developer Mode por meio do Xbox Device Portal, usando o `.appx` e o certificado público incluído no pacote. Esta edição não é um instalador EXE de Windows, não modifica o console e não é uma publicação da Microsoft Store. Consulte [xbox/README.md](xbox/README.md) para ativar o Developer Mode e instalar o pacote.
+
+O teste de compilação do GitHub Actions verifica o pacote UWP e a assinatura. O funcionamento no hardware ainda precisa ser confirmado em um console físico.
