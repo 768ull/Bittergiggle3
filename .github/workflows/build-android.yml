@@ -1,15 +1,15 @@
-name: Build Bittergiggle Android 1.5.16
+name: Build Bittergiggle Android 1.5.17
 
 # Serialize Android releases so one run cannot publish stale APK files over another.
 concurrency:
-  group: bittergiggle-android-1.5.16-${{ github.ref }}
+  group: bittergiggle-android-1.5.17-${{ github.ref }}
   cancel-in-progress: false
 
 on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Publish the validated 1.5.16 APK as a GitHub Release"
+        description: "Publish the validated 1.5.17 APK as a GitHub Release"
         required: true
         type: boolean
         default: true
@@ -149,47 +149,46 @@ jobs:
             local attempt=1
             local status=0
             local delay=0
-            while (( attempt <= 4 )); do
+            while (( attempt <= 5 )); do
               set +e
-              if [[ "$attempt" -eq 1 ]]; then
-                gradle "$@" 2>&1 | tee "$log_file"
-              else
-                gradle --refresh-dependencies "$@" 2>&1 | tee "$log_file"
-              fi
+              # Keep Gradle's dependency cache on retries; avoid revalidating all artifacts.
+              gradle "$@" 2>&1 | tee "$log_file"
               status=${PIPESTATUS[0]}
               set -e
               if [[ "$status" -eq 0 ]]; then
                 return 0
               fi
               # Gradle can hide the original HTTP 429 behind generic dependency-resolution messages.
-              if ! grep -Eiq 'status code 429|Too Many Requests|HTTP 429|Could not (find|resolve)|Could not GET|Could not HEAD' "$log_file"; then
+              if ! grep -Eiq 'status code 429|Too Many Requests|HTTP 429|Could not (find|resolve)|Could not GET|Could not HEAD|Could not parse POM' "$log_file"; then
                 return "$status"
               fi
-              if [[ "$attempt" -eq 4 ]]; then
-                echo "::error::Maven Central continued returning HTTP 429 after 4 attempts."
+              if [[ "$attempt" -eq 5 ]]; then
+                echo "::error::Dependency repositories continued returning HTTP 429 or resolution errors after 5 attempts."
                 return "$status"
               fi
               delay=$((attempt * 30))
-              echo "::warning::Maven Central returned HTTP 429. Retrying Gradle in ${delay}s (attempt $((attempt + 1))/4)."
+              echo "::warning::A Maven repository throttled the build. Retrying in ${delay}s (attempt $((attempt + 1))/5)."
               sleep "$delay"
               attempt=$((attempt + 1))
             done
           }
-          run_gradle_with_retry "$RUNNER_TEMP/gradle-build.log" --no-daemon --max-workers=2 --stacktrace clean :app:assembleDebug
+          run_gradle_with_retry "$RUNNER_TEMP/gradle-build.log" --no-daemon --max-workers=1 --stacktrace clean :app:assembleDebug
           apk="app/build/outputs/apk/debug/app-debug.apk"
           idsig="$apk.idsig"
           test -s "$apk" && test -s "$idsig"
           test "$(stat -c '%s' "$apk")" -ge 2000000
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.bittergiggle.android' versionCode='32' versionName='1.5.16'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android' versionCode='33' versionName='1.5.17'" "$RUNNER_TEMP/badging.txt"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_background" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_theme" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_theme_reverse" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_audio_file_extension" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_audio_mime_type" "$RUNNER_TEMP/resources.txt"
-          run_gradle_with_retry "$RUNNER_TEMP/android-dependencies.txt" --no-daemon --max-workers=2 :app:dependencies --configuration debugRuntimeClasspath
+          run_gradle_with_retry "$RUNNER_TEMP/android-dependencies.txt" --no-daemon --max-workers=1 :app:dependencies --configuration debugRuntimeClasspath
           grep -Fq "androidx.webkit:webkit:1.15.0" "$RUNNER_TEMP/android-dependencies.txt"
+          grep -Fq 'maven-central.storage-download.googleapis.com/maven2/' settings.gradle
+          grep -Fq 'org.gradle.parallel=false' gradle.properties
           grep -Fq 'setOnLongClickListener' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'request.setDestinationInExternalPublicDir(' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq '"BG Download/" + filename' app/src/main/java/com/bittergiggle/android/MainActivity.java
@@ -288,7 +287,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: Bittergiggle-Android-1.5.16
+          name: Bittergiggle-Android-1.5.17
           path: |
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android.apk
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android.apk.idsig
@@ -331,7 +330,7 @@ jobs:
           printf '%s' "$ANDROID_DEV_VERIFICATION_SNIPPET" > "$token_file"
           cleanup_snippet() { rm -f "$token_file"; }
           trap cleanup_snippet EXIT
-          gradle --no-daemon --max-workers=2 --stacktrace :app:assembleRelease
+          gradle --no-daemon --max-workers=1 --stacktrace :app:assembleRelease
           apk="app/build/outputs/apk/release/app-release.apk"
           test -s "$apk"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/dev-verification-badging.txt"
@@ -355,17 +354,17 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Publish Release v1.5.16
+      - name: Publish Release v1.5.17
         if: ${{ inputs.publish_release }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="v1.5.16"
+          tag="v1.5.17"
           files=("$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk.idsig")
           notes="$RUNNER_TEMP/release-notes.md"
           cat > "$notes" <<'EOF'
-          ## Bittergiggle for the Android — 1.5.16
+          ## Bittergiggle for the Android — 1.5.17
 
           - O botão 🌐 abre o navegador interno do Bittergiggle, com barra de endereço/pesquisa, voltar, avançar, início, atualizar e downloads; o botão 📘, logo abaixo de 🌐 na tela principal, abre o tutorial com os recursos e as pastas de salvamento.
           - Apenas uma direção da música fica ativa por vez: a faixa não selecionada permanece pausada e sem volume.
@@ -397,9 +396,9 @@ jobs:
           EOF
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.16" --notes-file "$notes"
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.17" --notes-file "$notes"
           else
-            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.16" --notes-file "$notes"
+            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.17" --notes-file "$notes"
           fi
 
       - name: Remove temporary private source and signing files
