@@ -439,7 +439,7 @@ class MainWindow(QMainWindow):
         self.speed_button = self.make_button("⏱ Velocidade", "speed", self.show_speed_menu)
         sidebar.addWidget(self.speed_button)
         sidebar.addWidget(self.make_button("📷 Salvar imagem ▾", "photo", self.show_artwork_download_menu))
-        audio_menu_button = QPushButton("⬇ Baixar áudio ▾")
+        audio_menu_button = QPushButton("⬇ Baixar mídia ▾")
         audio_menu_button.clicked.connect(self.show_audio_download_menu)
         sidebar.addWidget(audio_menu_button)
         self.pause_button = self.make_button("⏸ Pausar", "pause", self.toggle_pause)
@@ -635,8 +635,6 @@ class MainWindow(QMainWindow):
         artwork_action.setChecked(self.artwork_inverts_with_audio)
         artwork_action.toggled.connect(self.set_artwork_inversion_enabled)
         menu.addAction(artwork_action)
-        menu.addSeparator()
-        menu.addAction("Velocidade da música: use o botão ⏱", lambda: None)
         menu.exec(self.sender().mapToGlobal(self.sender().rect().bottomLeft()))
 
     def set_artwork_inversion_enabled(self, enabled: bool) -> None:
