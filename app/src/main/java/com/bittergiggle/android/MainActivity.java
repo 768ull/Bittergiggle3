@@ -152,6 +152,8 @@ public final class MainActivity extends Activity {
     private Button browserButton;
     private FrameLayout creatorLinksMenuOverlay;
     private FrameLayout creatorBrowserOverlay;
+    private FrameLayout creatorTutorialOverlay;
+    private FrameLayout storagePermissionExplanationOverlay;
     private WebView creatorWebView;
     private EditText creatorWebAddress;
     private Button creatorWebBackButton;
@@ -769,13 +771,120 @@ public final class MainActivity extends Activity {
                 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                 != PackageManager.PERMISSION_GRANTED) {
             pendingMediaAction = action;
+            showLegacyStoragePermissionExplanation(action);
+            return;
+        }
+        performMediaAction(action);
+    }
+
+    /**
+     * Android 6–9 require a runtime storage permission for files in public folders.
+     * Explain the exact destination inside Bittergiggle before showing Android's
+     * permission prompt. No storage permission is requested during app startup.
+     */
+    private void showLegacyStoragePermissionExplanation(int action) {
+        if (rootLayout == null || storagePermissionExplanationOverlay != null || isClosing) return;
+
+        String destination;
+        if (action == ACTION_DOWNLOAD_WEB_FILE) {
+            destination = "Downloads/BG Download";
+        } else if (action == ACTION_SAVE_ARTWORK) {
+            destination = "Pictures/Bittergiggle";
+        } else {
+            destination = "Downloads/Bittergiggle";
+        }
+
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.argb(220, 0, 0, 0));
+        overlay.setClickable(true);
+        overlay.setFocusable(true);
+        overlay.setOnClickListener(view -> cancelLegacyStoragePermissionRequest());
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(16), dp(14), dp(16), dp(14));
+        GradientDrawable panelBackground = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.rgb(35, 49, 39), Color.rgb(12, 19, 14)});
+        panelBackground.setCornerRadius(dp(13));
+        panelBackground.setStroke(Math.max(1, dp(1)), Color.argb(170, 220, 235, 222));
+        panel.setBackground(panelBackground);
+        panel.setElevation(dp(16));
+        panel.setClickable(true);
+        panel.setOnClickListener(view -> { /* keep taps inside the explanation */ });
+
+        TextView title = new TextView(this);
+        title.setText("📁 Permissão para salvar arquivos");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        panel.addView(title);
+
+        TextView message = new TextView(this);
+        message.setText("Para salvar o arquivo solicitado em " + destination
+                + ", esta versão antiga do Android exige uma permissão de armazenamento. "
+                + "O Bittergiggle usará essa permissão para gravar o arquivo que você escolheu. "
+                + "Você pode continuar ou cancelar. Nenhum arquivo será salvo sem sua autorização.");
+        message.setTextColor(Color.rgb(220, 229, 221));
+        message.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        message.setLineSpacing(dp(3), 1.0f);
+        LinearLayout.LayoutParams messageParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        messageParams.topMargin = dp(10);
+        panel.addView(message, messageParams);
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams actionsParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(46));
+        actionsParams.topMargin = dp(14);
+        panel.addView(actions, actionsParams);
+
+        Button cancel = createMediaButton("CANCELAR", "Cancelar a solicitação de permissão");
+        cancel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        actions.addView(cancel, new LinearLayout.LayoutParams(0, dp(42), 1f));
+        cancel.setOnClickListener(view -> cancelLegacyStoragePermissionRequest());
+
+        Button continueButton = createMediaButton("CONTINUAR", "Continuar para a permissão do Android");
+        continueButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        LinearLayout.LayoutParams continueParams = new LinearLayout.LayoutParams(0, dp(42), 1f);
+        continueParams.leftMargin = dp(8);
+        actions.addView(continueButton, continueParams);
+        continueButton.setOnClickListener(view -> {
+            dismissLegacyStoragePermissionExplanation();
             requestPermissions(
                     new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE},
                     REQUEST_WRITE_STORAGE
             );
-            return;
+        });
+
+        int width = Math.min(dp(430), Math.max(dp(270), rootLayout.getWidth() - dp(30)));
+        overlay.addView(panel, new FrameLayout.LayoutParams(
+                width, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        storagePermissionExplanationOverlay = overlay;
+        rootLayout.addView(overlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    private void dismissLegacyStoragePermissionExplanation() {
+        if (storagePermissionExplanationOverlay != null) {
+            if (rootLayout != null
+                    && storagePermissionExplanationOverlay.getParent() == rootLayout) {
+                rootLayout.removeView(storagePermissionExplanationOverlay);
+            }
+            storagePermissionExplanationOverlay = null;
         }
-        performMediaAction(action);
+    }
+
+    private void cancelLegacyStoragePermissionRequest() {
+        dismissLegacyStoragePermissionExplanation();
+        pendingMediaAction = 0;
+        pendingDownloadUrl = null;
+        pendingDownloadUserAgent = null;
+        pendingDownloadDisposition = null;
+        pendingDownloadMimeType = null;
+        pendingDownloadFilename = null;
     }
 
     private void performMediaAction(int action) {
@@ -1048,15 +1157,21 @@ public final class MainActivity extends Activity {
 
         int action = pendingMediaAction;
         pendingMediaAction = 0;
+        dismissLegacyStoragePermissionExplanation();
         if (grantResults.length > 0
                 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             if (action == ACTION_DOWNLOAD_WEB_FILE) startCreatorWebDownload();
             else performMediaAction(action);
         } else {
+            pendingDownloadUrl = null;
+            pendingDownloadUserAgent = null;
+            pendingDownloadDisposition = null;
+            pendingDownloadMimeType = null;
+            pendingDownloadFilename = null;
             Toast.makeText(
                     this,
-                    "Permissão de armazenamento não concedida.",
-                    Toast.LENGTH_SHORT
+                    "Permissão não concedida. Nenhum arquivo foi salvo.",
+                    Toast.LENGTH_LONG
             ).show();
         }
     }
@@ -1611,6 +1726,21 @@ public final class MainActivity extends Activity {
         page.addView(content, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
+        Button tutorialButton = createMediaButton("📘 Tutorial", "Ensinar como usar o navegador e os recursos do Bittergiggle");
+        tutorialButton.setText("📘 Tutorial");
+        tutorialButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        tutorialButton.setTypeface(Typeface.DEFAULT_BOLD);
+        tutorialButton.setMinHeight(dp(42));
+        tutorialButton.setMinimumHeight(dp(42));
+        LinearLayout.LayoutParams tutorialParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(44));
+        tutorialParams.leftMargin = dp(8);
+        tutorialParams.rightMargin = dp(8);
+        tutorialParams.topMargin = dp(4);
+        tutorialParams.bottomMargin = dp(6);
+        page.addView(tutorialButton, tutorialParams);
+        tutorialButton.setOnClickListener(view -> showCreatorTutorial());
+
         overlay.addView(page, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         creatorBrowserOverlay = overlay;
@@ -1623,6 +1753,89 @@ public final class MainActivity extends Activity {
             creatorDownloadHandler.postDelayed(creatorDownloadPoller, 250L);
         }
         creatorWebView.loadUrl(url);
+    }
+
+    private void showCreatorTutorial() {
+        if (rootLayout == null || isClosing || creatorTutorialOverlay != null) return;
+
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.argb(220, 0, 0, 0));
+        overlay.setClickable(true);
+        overlay.setFocusable(true);
+        overlay.setOnClickListener(view -> dismissCreatorTutorial());
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(14), dp(10), dp(14), dp(12));
+        GradientDrawable panelBackground = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.rgb(35, 49, 39), Color.rgb(12, 19, 14)});
+        panelBackground.setCornerRadius(dp(13));
+        panelBackground.setStroke(Math.max(1, dp(1)), Color.argb(170, 220, 235, 222));
+        panel.setBackground(panelBackground);
+        panel.setElevation(dp(16));
+        panel.setClickable(true);
+        panel.setOnClickListener(view -> { /* consume taps inside the tutorial */ });
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = new TextView(this);
+        title.setText("📘 Tutorial do Bittergiggle");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setIncludeFontPadding(false);
+        header.addView(title, new LinearLayout.LayoutParams(0, dp(42), 1f));
+
+        Button close = createMediaButton("×", "Fechar tutorial");
+        close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        header.addView(close, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        close.setOnClickListener(view -> dismissCreatorTutorial());
+        panel.addView(header);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(false);
+        TextView guide = new TextView(this);
+        guide.setText(
+                "🌐 NAVEGADOR\n"
+                + "Digite um site ou uma pesquisa na barra de endereço e toque em IR. Use ‹ e › para voltar e avançar, ⌂ para abrir o Google e ↻ para atualizar a página. O navegador funciona dentro do Bittergiggle.\n\n"
+                + "⬇ DOWNLOADS\n"
+                + "Toque no botão ⬇ na barra superior para acompanhar o progresso, cancelar, excluir, abrir ou compartilhar arquivos. Para baixar uma imagem, segure a imagem e escolha SALVAR IMAGEM. Links diretos compatíveis também podem ser baixados mantendo o toque pressionado.\n\n"
+                + "📁 ONDE OS ARQUIVOS FICAM\n"
+                + "Os arquivos baixados pelo navegador ficam em Downloads/BG Download. A pasta é criada automaticamente quando o primeiro download é iniciado. Não é necessário escolher uma pasta. As músicas ficam em Downloads/Bittergiggle e a imagem estática fica em Pictures/Bittergiggle.\n\n"
+                + "🔐 PERMISSÕES\n"
+                + "O Bittergiggle não pede permissão de armazenamento ao abrir. No Android 10 ou mais recente, os downloads usam o Gerenciador de Downloads sem pedir acesso geral aos arquivos. Em versões antigas, o Android pode pedir permissão somente quando você tentar salvar algo. Você pode permitir ou cancelar; se cancelar, o arquivo não será salvo.\n\n"
+                + "🎵 MÚSICA\n"
+                + "⏸ pausa e ▶ retoma a música. ⏪ alterna entre a música original e a invertida. ⏱️ altera a velocidade. Somente a faixa selecionada deve tocar.\n\n"
+                + "📷 IMAGEM E LINKS\n"
+                + "📷 salva a arte estática original. 🔗 abre os links oficiais do criador. ❌ fecha o aplicativo."
+        );
+        guide.setTextColor(Color.rgb(225, 233, 226));
+        guide.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        guide.setLineSpacing(dp(3), 1.0f);
+        guide.setPadding(dp(5), dp(8), dp(5), dp(8));
+        scroll.addView(guide, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
+        panel.addView(scroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        int width = Math.min(dp(520), Math.max(dp(275), rootLayout.getWidth() - dp(28)));
+        int height = Math.max(dp(210), Math.min(dp(520), rootLayout.getHeight() - dp(28)));
+        overlay.addView(panel, new FrameLayout.LayoutParams(width, height, Gravity.CENTER));
+        creatorTutorialOverlay = overlay;
+        rootLayout.addView(overlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    private void dismissCreatorTutorial() {
+        if (creatorTutorialOverlay != null) {
+            if (rootLayout != null && creatorTutorialOverlay.getParent() == rootLayout) {
+                rootLayout.removeView(creatorTutorialOverlay);
+            }
+            creatorTutorialOverlay = null;
+        }
     }
 
     private void navigateCreatorBrowserAddress() {
@@ -1679,6 +1892,7 @@ public final class MainActivity extends Activity {
     }
 
     private void closeCreatorBrowser(boolean clearPageBeforeDestroy) {
+        dismissCreatorTutorial();
         dismissCreatorImageDownloadDialog();
         dismissCreatorDownloadPanel();
         dismissCreatorMediaViewer(false);
@@ -1731,7 +1945,7 @@ public final class MainActivity extends Activity {
                 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                 != PackageManager.PERMISSION_GRANTED) {
             pendingMediaAction = ACTION_DOWNLOAD_WEB_FILE;
-            requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQUEST_WRITE_STORAGE);
+            showLegacyStoragePermissionExplanation(ACTION_DOWNLOAD_WEB_FILE);
             return;
         }
         startCreatorWebDownload();
@@ -1783,14 +1997,10 @@ public final class MainActivity extends Activity {
             if (referer != null && referer.startsWith("https://")) {
                 request.addRequestHeader("Referer", referer);
             }
-            // A file URI inside the public Downloads folder allows
-            // DownloadManager to create and use the BG Downloads subfolder.
-            // Passing "BG Downloads/name" as a public-dir subPath is treated as
-            // a filename hint by some Android versions and can silently flatten it.
-            File downloadsRoot = Environment.getExternalStoragePublicDirectory(
-                    Environment.DIRECTORY_DOWNLOADS);
-            File targetFile = new File(new File(downloadsRoot, "BG Downloads"), filename);
-            request.setDestinationUri(Uri.fromFile(targetFile));
+            // DownloadManager creates Downloads/BG Download on the first save.
+            // Android 10+ does not need broad storage access for this public folder.
+            request.setDestinationInExternalPublicDir(
+                    Environment.DIRECTORY_DOWNLOADS, "BG Download/" + filename);
             if (pendingDownloadMimeType != null && !pendingDownloadMimeType.trim().isEmpty()) {
                 request.setMimeType(pendingDownloadMimeType);
             }
@@ -1807,7 +2017,7 @@ public final class MainActivity extends Activity {
                 creatorDownloadHandler.postDelayed(creatorDownloadPoller, 300L);
             }
             Toast.makeText(this,
-                    "Download iniciado em Downloads/BG Downloads. Acompanhe pelo botão ⬇.",
+                    "Download iniciado em Downloads/BG Download. Acompanhe pelo botão ⬇.",
                     Toast.LENGTH_LONG).show();
         } catch (Exception error) {
             android.util.Log.e("Bittergiggle", "Falha ao iniciar download pelo WebView.", error);
@@ -1950,7 +2160,7 @@ public final class MainActivity extends Activity {
         fileInfo.addView(folderLabel, folderParams);
 
         TextView folderPath = new TextView(this);
-        folderPath.setText("Downloads/BG Downloads");
+        folderPath.setText("Downloads/BG Download");
         folderPath.setTextColor(Color.WHITE);
         folderPath.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         folderPath.setTypeface(Typeface.DEFAULT_BOLD);
@@ -2112,7 +2322,7 @@ public final class MainActivity extends Activity {
         }
         File downloadsRoot = Environment.getExternalStoragePublicDirectory(
                 Environment.DIRECTORY_DOWNLOADS);
-        File targetFile = new File(new File(downloadsRoot, "BG Downloads"), item.filename);
+        File targetFile = new File(new File(downloadsRoot, "BG Download"), item.filename);
         if (targetFile.isFile()) {
             try {
                 return FileProvider.getUriForFile(
@@ -2508,7 +2718,7 @@ public final class MainActivity extends Activity {
         }
         File downloadsRoot = Environment.getExternalStoragePublicDirectory(
                 Environment.DIRECTORY_DOWNLOADS);
-        File targetFile = new File(new File(downloadsRoot, "BG Downloads"), safeFilename);
+        File targetFile = new File(new File(downloadsRoot, "BG Download"), safeFilename);
         boolean fileGone = !targetFile.exists() || targetFile.delete();
 
         if (removedFromManager > 0 || fileGone) {
@@ -2663,7 +2873,7 @@ public final class MainActivity extends Activity {
         ));
 
         TextView folder = new TextView(this);
-        folder.setText("Pasta: Downloads/BG Downloads");
+        folder.setText("Pasta: Downloads/BG Download");
         folder.setTextColor(Color.rgb(195, 207, 197));
         folder.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         folder.setPadding(dp(4), dp(8), dp(4), 0);
