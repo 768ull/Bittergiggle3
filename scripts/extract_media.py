@@ -502,7 +502,9 @@ def main() -> None:
     raw_output = ROOT / "app" / "src" / "main" / "res" / "raw"
     for folder, pattern in (
         (drawable_output, "bittergiggle_background.*"),
+        (drawable_output, "bittergiggle_background_inverted.png"),
         (raw_output, "bittergiggle_theme.*"),
+        (raw_output, "bittergiggle_video_*.mp4"),
         (raw_output, "bittergiggle_theme_reverse.*"),
         (raw_output, "bittergiggle_download_*.mp3"),
     ):
@@ -609,6 +611,12 @@ def main() -> None:
             image.save(image_target, "PNG", optimize=True)
     make_launcher_icons(best_image["path"])
 
+    inverted_artwork_target = drawable / "bittergiggle_background_inverted.png"
+    with Image.open(image_target) as original_artwork:
+        inverted_artwork = ImageOps.invert(original_artwork.convert("RGB"))
+        inverted_artwork.save(inverted_artwork_target, format="PNG", optimize=True)
+    note(f"Inverted artwork generated: {inverted_artwork_target.name}")
+
     source_extension = best_audio["path"].suffix.lower()
     native_android_audio = {".mp3", ".ogg", ".oga", ".wav", ".m4a", ".aac", ".flac", ".opus"}
     if source_extension in native_android_audio:
@@ -673,7 +681,58 @@ def main() -> None:
     create_tagged_download_mp3(music_target, cover_path, download_original)
     create_tagged_download_mp3(music_target, inverted_cover_path, download_reversed, reverse=True)
 
-    # The download button exports MP3 with embedded cover art.
+    def create_download_video(
+        image_source: Path, audio_source: Path, destination: Path, description: str
+    ) -> None:
+        command = [
+            "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+            "-loop", "1", "-framerate", "1", "-i", str(image_source),
+            "-i", str(audio_source),
+            "-map", "0:v:0", "-map", "1:a:0", "-shortest",
+            "-vf", "scale=960:544:force_original_aspect_ratio=decrease,"
+                  "pad=960:544:(ow-iw)/2:(oh-ih)/2,format=yuv420p",
+            "-r", "24", "-c:v", "libx264", "-preset", "veryfast",
+            "-tune", "stillimage", "-crf", "27",
+            "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart",
+            str(destination),
+        ]
+        result = subprocess.run(
+            command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, encoding="utf-8", errors="replace", timeout=600, check=False
+        )
+        if result.returncode != 0 or not destination.is_file() or destination.stat().st_size < 4096:
+            destination.unlink(missing_ok=True)
+            raise SystemExit(
+                f"Could not create {description}: " + (result.stdout or "")[-4000:]
+            )
+        with destination.open("rb") as stream:
+            if stream.read(8)[4:8] != b"ftyp":
+                raise SystemExit(f"Generated video is not a valid MP4 container: {destination}")
+        validation = subprocess.run(
+            ["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(destination),
+             "-f", "null", "-"],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            encoding="utf-8", errors="replace", timeout=600, check=False
+        )
+        if validation.returncode != 0:
+            raise SystemExit(f"Generated video failed decoding ({description}): {validation.stdout[-4000:]}")
+        note(f"Video created and decoded: {destination.name} ({destination.stat().st_size:,} bytes)")
+
+    create_download_video(
+        image_target, music_target, raw / "bittergiggle_video_original.mp4",
+        "the original-artwork/original-audio MP4"
+    )
+    create_download_video(
+        inverted_artwork_target, reverse_target, raw / "bittergiggle_video_reversed.mp4",
+        "the inverted-artwork/reversed-audio MP4"
+    )
+    create_download_video(
+        image_target, reverse_target,
+        raw / "bittergiggle_video_original_art_reversed_audio.mp4",
+        "the original-artwork/reversed-audio MP4"
+    )
+
+    # The download button exports MP3 with embedded cover art and three offline MP4 variants.
     # download button. Both the artwork and soundtrack remain compiled into the APK.
     audio_extension = "mp3"
     audio_mime_type = "audio/mpeg"
@@ -696,6 +755,7 @@ def main() -> None:
     note(f"Soundtrack duration: {best_audio['duration']:.2f} seconds")
     note(f"Packaged playback music: {music_target.name} ({music_target.stat().st_size:,} bytes)")
     note(f"Tagged MP3 downloads: {download_original.name}, {download_reversed.name}")
+    note("Packaged videos: bittergiggle_video_original.mp4, bittergiggle_video_reversed.mp4, bittergiggle_video_original_art_reversed_audio.mp4")
     note(f"Packaged artwork: {image_target.relative_to(ROOT).as_posix()} (source preserved when natively supported)")
     note(f"Other valid images: {len(valid_images) - 1}; other audio files: {len(valid_audio) - 1}")
 
