@@ -59,12 +59,21 @@ jobs:
         if: github.event_name == 'push' || inputs.include_emulator_demo
         uses: android-actions/setup-android@v4
 
-      - name: Install Android emulator image
+      - name: Enable KVM hardware acceleration for Android Emulator
         if: github.event_name == 'push' || inputs.include_emulator_demo
         run: |
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager --install "platforms;android-36" "system-images;android-36;google_apis;x86_64" "emulator" "platform-tools"
-          echo "no" | avdmanager create avd --force --name BittergiggleVideo --package "system-images;android-36;google_apis;x86_64" --device "pixel_2"
+          set -euo pipefail
+          if [[ ! -e /dev/kvm ]]; then
+            echo "::error::GitHub runner has no /dev/kvm; hardware-accelerated Android Emulator cannot start."
+            exit 1
+          fi
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo chmod 0666 /dev/kvm
+          ls -l /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          grep -E -m1 -o 'vmx|svm' /proc/cpuinfo
 
       - name: Boot emulator, run app and record real interactions
         if: github.event_name == 'push' || inputs.include_emulator_demo
@@ -74,7 +83,15 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096
+          avd-name: BittergiggleVideo
+          force-avd-creation: true
+          cores: 2
+          ram-size: 4096M
+          heap-size: 512M
+          disk-size: 4G
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect -no-metrics -camera-back none
+          disable-linux-hw-accel: false
           disable-animations: true
           script: |
             adb shell wm size 1920x1080
