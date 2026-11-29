@@ -23,7 +23,7 @@
     </Page.Resources>
 
     <Grid x:Name="RootGrid" Background="#080B09" Padding="34"
-          XYFocusKeyboardNavigation="Enabled" TabNavigation="Cycle">
+          XYFocusKeyboardNavigation="Enabled">
 
         <Grid x:Name="HomePanel">
             <Grid.RowDefinitions>
@@ -112,7 +112,7 @@
                         Click="BrowserClose_Click" />
             </Grid>
             <WebView x:Name="Browser" Grid.Row="1" DefaultBackgroundColor="#FFFFFF"
-                     IsTabStop="True" NavigationStarting="Browser_NavigationStarting"
+                     NavigationStarting="Browser_NavigationStarting"
                      UnviewableContentIdentified="Browser_UnviewableContentIdentified"
                      LongRunningScriptDetected="Browser_LongRunningScriptDetected" />
         </Grid>

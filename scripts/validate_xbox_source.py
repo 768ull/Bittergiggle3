@@ -33,6 +33,15 @@ if "WebView2" in code or "PySide6" in code:
     raise SystemExit("Xbox app must use the UWP WebView and UWP APIs, not the desktop stack.")
 if "XYFocusKeyboardNavigation=\"Enabled\"" not in xaml:
     raise SystemExit("Controller directional focus navigation is not enabled.")
+# These are not valid UWP members on the specified controls. Catch them
+# before invoking the Windows XAML compiler, which otherwise fails late.
+root_xaml = ET.parse(MAIN_XAML).getroot()
+for element in root_xaml.iter():
+    local_name = element.tag.rsplit("}", 1)[-1]
+    if local_name == "Grid" and "TabNavigation" in element.attrib:
+        raise SystemExit("Grid.TabNavigation is not a supported UWP property; use XYFocusKeyboardNavigation.")
+    if local_name == "WebView" and "IsTabStop" in element.attrib:
+        raise SystemExit("WebView.IsTabStop is not a supported UWP property.")
 if "CoreWindow_KeyDown" not in code or "VirtualKey.GamepadB" not in code:
     raise SystemExit("Controller B/Back handling is missing.")
 if "definitely-not-a-real-video" in code:
