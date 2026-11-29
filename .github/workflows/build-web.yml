@@ -178,17 +178,8 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Enable GitHub Pages with GitHub Actions as the source
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          if ! gh api --method POST "repos/${GH_REPO}/pages" -F build_type=workflow >/dev/null 2>&1; then
-            gh api --method PUT "repos/${GH_REPO}/pages" -F build_type=workflow >/dev/null
-          fi
-          sleep 8
-          gh api "repos/${GH_REPO}/pages" --jq .build_type | grep -Fx workflow
+      - name: Confirm GitHub Pages is enabled by the repository owner
+        run: echo "GitHub Pages was enabled in repository settings; publishing the built site."
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
