@@ -13,6 +13,7 @@ on:
     branches: [main]
     paths:
       - "web/**"
+      - "scripts/create_pwa_icons.py"
       - "scripts/extract_media.py"
       - "scripts/prepare_cipher_cover.py"
       - ".github/workflows/build-web.yml"
@@ -111,6 +112,9 @@ jobs:
             test -s "$asset" || { echo "::error::Missing web asset: $asset"; exit 1; }
             echo "Verified web asset: $asset ($(stat -c '%s' "$asset") bytes)"
           done
+          python3 scripts/create_pwa_icons.py
+          test -s web/icons/pwa-192.png
+          test -s web/icons/pwa-512.png
 
       - name: Package the site ZIP
         run: |
