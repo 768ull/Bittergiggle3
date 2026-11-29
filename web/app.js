@@ -117,12 +117,19 @@
     });
   }
 
-  window.addEventListener('load', tryStartOnLoad);
+  // Inicie a tentativa assim que o HTML e os elementos de áudio já existem.
+  // Esperar pelo evento window.load atrasava a primeira tentativa enquanto
+  // outros recursos da página terminavam de carregar.
+  tryStartOnLoad();
 
-  window.addEventListener('pointerdown', () => {
-    if (waitingForGesture) {
-      playActive();
-    }
+  window.addEventListener('pointerdown', (event) => {
+    if (!waitingForGesture) return;
+
+    // Os próprios controles já iniciam a faixa em seus handlers de clique.
+    // Não iniciar também no pointerdown evita tocar e pausar no mesmo toque.
+    if (event.target.closest('#playPauseButton, #reverseButton')) return;
+
+    playActive();
   }, { passive: true });
 
   // Ao sair, escurecimento suave de 1,4 s e pausa da faixa ativa.
