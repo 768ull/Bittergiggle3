@@ -303,17 +303,6 @@ public final class MainActivity extends Activity {
         artwork.setImageResource(R.drawable.bittergiggle_background);
         artwork.setScaleType(ImageView.ScaleType.FIT_CENTER);
         artwork.setContentDescription(getString(R.string.image_description));
-        artwork.setOnLongClickListener(view -> {
-            showArtworkDownloadMenu();
-            return true;
-        });
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            artwork.setOnContextClickListener(view -> {
-                showArtworkDownloadMenu();
-                return true;
-            });
-        }
-
         rootLayout = new FrameLayout(this);
         rootLayout.addOnLayoutChangeListener((view, left, top, right, bottom,
                                               oldLeft, oldTop, oldRight, oldBottom) ->
