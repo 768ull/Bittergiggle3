@@ -152,7 +152,7 @@ public final class PwaActivity extends Activity {
 
     private void addManualOrientationButton() {
         orientationButton = new TextView(this);
-        orientationButton.setText("↻ VIRAR TELA");
+        updateOrientationButtonLabel();
         orientationButton.setTextColor(Color.WHITE);
         orientationButton.setTextSize(13f);
         orientationButton.setGravity(Gravity.CENTER);
@@ -185,11 +185,15 @@ public final class PwaActivity extends Activity {
         setRequestedOrientation(manualLandscape
                 ? ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-        if (orientationButton != null) {
-            orientationButton.setContentDescription(manualLandscape
-                    ? "Virar a tela manualmente para retrato"
-                    : "Virar a tela manualmente para paisagem");
-        }
+        updateOrientationButtonLabel();
+    }
+
+    private void updateOrientationButtonLabel() {
+        if (orientationButton == null) return;
+        orientationButton.setText(manualLandscape ? "↻ RETRATO" : "↻ PAISAGEM");
+        orientationButton.setContentDescription(manualLandscape
+                ? "Virar a tela manualmente para retrato"
+                : "Virar a tela manualmente para paisagem");
     }
 
     private int dp(float value) {
