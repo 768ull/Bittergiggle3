@@ -51,7 +51,7 @@ O aplicativo mantém `minSdk 23`. A versão AndroidX WebKit 1.15.0 foi escolhida
 
 ## Compilação
 
-A compilação está preparada no GitHub Actions em **Actions → Build Bittergiggle Android 1.5.20**. A execução é manual.
+A compilação está preparada no GitHub Actions em **Actions → Build Bittergiggle Android and Googlebook 1.5.20**. A execução é manual.
 
 O workflow gera somente o APK de instalação direta. Não gera AAB e não exige credenciais da Google Play. Antes da primeira execução, configure os secrets descritos em [ACTIONS-SECRETS-SETUP.md](ACTIONS-SECRETS-SETUP.md).
 
