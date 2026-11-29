@@ -30,6 +30,21 @@ Desktop 2.0.9 is the Windows and Linux edition maintained in the third Bittergig
 
 Supported Windows host: Windows 10 version 1809 or newer, x64. Qt 6.8 (including the bundled Qt WebEngine) requires Windows 10 1809 or later. The EXE installer now stores its payload without compression (Compression=none, SolidCompression=no), so the setup program does not run a decompressor while writing Qt DLLs to disk. This deliberately makes the EXE larger and serves as a direct test of whether GameHub/Wine is failing during decompression or during the file-copy operation itself. The setup smoke test also compares the SHA-256 of Qt6ShaderTools.dll before and after extraction. The EXE installer checks for a 64-bit Windows environment rather than relying on an x64-compatible architecture flag. The application payload remains x64; on Windows ARM64, use Windows 11 with x64 emulation. GameHub runtime compatibility on Android still depends on its Wine/Box64 and graphics implementation. Windows installers are not Authenticode-signed; SmartScreen may display a warning.
 
+## Googlebook desktop input
+
+The Linux desktop build can run in the Debian VM provided by Googlebook Terminal. The desktop interface supports mouse menus, touch-friendly 44–48 px button targets, and Qt touch-to-click translation for touchscreens.
+
+Keyboard shortcuts:
+
+- `Space`: pause/resume soundtrack.
+- `R`: switch original/reversed soundtrack.
+- `Ctrl+L`: focus the browser address bar.
+- `Ctrl+D`: open downloads.
+- `Esc`: browser back / return to main screen.
+- `X`: close the application.
+
+See [GOOGLEBOOK-LINUX.md](GOOGLEBOOK-LINUX.md) for the Googlebook Debian package and portable archive instructions for x86_64 and ARM64.
+
 ## Linux packages
 
 - Bittergiggle-for-the-Linux-x86_64.AppImage — portable AppImage; mark executable and run.
