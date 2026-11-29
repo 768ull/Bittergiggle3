@@ -12,7 +12,7 @@ case "$(uname -m)" in
   x86_64)
     DEB_ARCH="amd64"
     PACKAGE_ARCH="x86_64"
-    GLIBC_MIN="2.35"
+    GLIBC_MIN="2.39"
     ;;
   aarch64|arm64)
     DEB_ARCH="arm64"
