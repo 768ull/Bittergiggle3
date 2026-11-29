@@ -122,15 +122,21 @@
   // outros recursos da página terminavam de carregar.
   tryStartOnLoad();
 
-  window.addEventListener('pointerdown', (event) => {
+  function unlockAudioFromFirstInteraction(event) {
     if (!waitingForGesture) return;
 
-    // Os próprios controles já iniciam a faixa em seus handlers de clique.
-    // Não iniciar também no pointerdown evita tocar e pausar no mesmo toque.
-    if (event.target.closest('#playPauseButton, #reverseButton')) return;
+    // Os controles de reprodução já cuidam do próprio clique. Pular esses
+    // dois evita iniciar no pointerup e pausar logo depois no evento click.
+    const target = event.target instanceof Element ? event.target : null;
+    if (target && target.closest('#playPauseButton, #reverseButton')) return;
 
+    // O pointerup (toque/clique concluído) é aceito como gesto do usuário em
+    // navegadores móveis. Assim qualquer toque na página libera a trilha.
     playActive();
-  }, { passive: true });
+  }
+
+  document.addEventListener('pointerup', unlockAudioFromFirstInteraction, true);
+  document.addEventListener('keydown', unlockAudioFromFirstInteraction, true);
 
   // Ao sair, escurecimento suave de 1,4 s e pausa da faixa ativa.
   $('exitButton').addEventListener('click', () => {
