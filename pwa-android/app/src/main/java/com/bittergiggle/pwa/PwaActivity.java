@@ -5,6 +5,8 @@ import android.app.DownloadManager;
 import android.content.Context;
 import android.content.pm.ActivityInfo;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -155,25 +157,37 @@ public final class PwaActivity extends Activity {
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setOrientation(LinearLayout.HORIZONTAL);
         toolbar.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
-        toolbar.setPadding(dp(8), dp(4), dp(12), dp(4));
-        toolbar.setBackgroundColor(Color.rgb(18, 18, 18));
+        toolbar.setPadding(dp(8), dp(3), dp(10), dp(3));
+        toolbar.setBackgroundColor(Color.BLACK);
 
         orientationButton = new Button(this);
         updateOrientationButtonLabel();
         orientationButton.setAllCaps(false);
         orientationButton.setTextColor(Color.WHITE);
-        orientationButton.setTextSize(15f);
-        orientationButton.setMinWidth(dp(176));
-        orientationButton.setMinHeight(dp(48));
-        orientationButton.setPadding(dp(16), dp(8), dp(16), dp(8));
+        orientationButton.setTextSize(25f);
+        orientationButton.setTypeface(Typeface.DEFAULT_BOLD);
+        orientationButton.setGravity(Gravity.CENTER);
+        orientationButton.setIncludeFontPadding(false);
+        orientationButton.setMinWidth(0);
+        orientationButton.setMinHeight(0);
+        orientationButton.setPadding(0, 0, 0, 0);
+        orientationButton.setElevation(dp(1));
+
+        // Botão nativo circular que segue a aparência dos controles escuros
+        // do Bittergiggle, sem o estilo retangular padrão do Android.
+        GradientDrawable buttonShape = new GradientDrawable();
+        buttonShape.setShape(GradientDrawable.OVAL);
+        buttonShape.setColor(Color.rgb(35, 35, 35));
+        buttonShape.setStroke(dp(2), Color.rgb(94, 94, 94));
+        orientationButton.setBackground(buttonShape);
+
         orientationButton.setContentDescription(
                 "Virar a tela manualmente para paisagem");
         orientationButton.setOnClickListener(view -> toggleManualOrientation());
 
-        toolbar.addView(orientationButton, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
+        toolbar.addView(orientationButton, new LinearLayout.LayoutParams(dp(46), dp(46)));
         rootLayout.addView(toolbar, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
     }
 
     private void toggleManualOrientation() {
@@ -186,9 +200,7 @@ public final class PwaActivity extends Activity {
 
     private void updateOrientationButtonLabel() {
         if (orientationButton == null) return;
-        orientationButton.setText(manualLandscape
-                ? "Virar para retrato"
-                : "Virar para paisagem");
+        orientationButton.setText("↻");
         orientationButton.setContentDescription(manualLandscape
                 ? "Virar a tela manualmente para retrato"
                 : "Virar a tela manualmente para paisagem");
