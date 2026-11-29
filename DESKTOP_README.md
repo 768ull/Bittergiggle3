@@ -1,6 +1,6 @@
 # Bittergiggle for Windows and Linux — Desktop 2.0.7
 
-Desktop 2.0.7 is the Windows and Linux edition maintained in the third Bittergiggle repository. It uses the original PS Vita artwork and OGG source track, and brings desktop equivalents of the features in Bittergiggle Android 1.5.16. The app is a native desktop GUI using PySide6/Qt; its integrated browser uses Qt WebEngine (Chromium engine) and remains inside the app.
+Desktop 2.0.7 is the Windows and Linux edition maintained in the third Bittergiggle repository. It uses the original PS Vita artwork and OGG source track, and brings desktop equivalents of the features in Bittergiggle Android 1.5.17. The app is a native desktop GUI using PySide6/Qt; its integrated browser uses Qt WebEngine (Chromium engine) and remains inside the app.
 
 ## Shared features
 
