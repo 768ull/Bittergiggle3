@@ -199,6 +199,7 @@ jobs:
           grep -Fq "bittergiggle_video_original" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_video_reversed" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_video_original_art_reversed_audio" "$RUNNER_TEMP/resources.txt"
+          grep -Fq "bittergiggle_video_inverted_art_original_audio" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_audio_file_extension" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_audio_mime_type" "$RUNNER_TEMP/resources.txt"
           run_gradle_with_retry "$RUNNER_TEMP/android-dependencies.txt" --no-daemon --max-workers=1 :app:dependencies --configuration debugRuntimeClasspath
@@ -210,6 +211,11 @@ jobs:
           grep -Fq '"BG Download/" + filename' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private void showCreatorTutorial()' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private void showLegacyStoragePermissionExplanation(int action)' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'private void showVideoCustomizationMenu()' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'ACTION_OPEN_VIDEO_CUSTOMIZATION' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'ACTION_DOWNLOAD_VIDEO_INVERTED_ART_ORIGINAL_AUDIO' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'customVideoArtworkInverted' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'customVideoAudioReversed' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'tutorialButtonParams.topMargin = controlTopOffset(2);' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'screen.addView(tutorialButton, tutorialButtonParams);' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'tutorialButton.setOnClickListener(view -> showCreatorTutorial());' app/src/main/java/com/bittergiggle/android/MainActivity.java
