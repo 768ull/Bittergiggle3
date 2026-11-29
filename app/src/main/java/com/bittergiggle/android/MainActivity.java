@@ -164,6 +164,21 @@ public final class MainActivity extends Activity {
     private Button downloadButton;
     private Button playPauseButton;
     private Button reverseAudioButton;
+    private Button musicProgressButton;
+    private FrameLayout musicProgressOverlay;
+    private ProgressBar musicProgressBar;
+    private TextView musicProgressTrack;
+    private TextView musicProgressElapsed;
+    private TextView musicProgressRemaining;
+    private final Handler musicProgressHandler = new Handler(Looper.getMainLooper());
+    private final Runnable musicProgressUpdater = new Runnable() {
+        @Override
+        public void run() {
+            if (musicProgressOverlay == null || isFinishing() || isClosing) return;
+            updateMusicProgressDisplay();
+            musicProgressHandler.postDelayed(this, 250L);
+        }
+    };
     private Button linksButton;
     private Button browserButton;
     private Button settingsButton;
@@ -438,6 +453,19 @@ public final class MainActivity extends Activity {
         screen.addView(settingsButton, settingsButtonParams);
         settingsButton.setOnClickListener(view -> showSettingsMenu());
 
+        musicProgressButton = createMediaButton("📊",
+                "Mostrar progresso e tempo até repetir a música");
+        FrameLayout.LayoutParams musicProgressButtonParams = new FrameLayout.LayoutParams(
+                controlButtonSize(), controlButtonSize(), Gravity.TOP | Gravity.START
+        );
+        musicProgressButtonParams.topMargin = controlTopOffset(4);
+        musicProgressButtonParams.setMarginStart(controlSideMargin());
+        screen.addView(musicProgressButton, musicProgressButtonParams);
+        musicProgressButton.setOnClickListener(view -> {
+            if (musicProgressOverlay != null) dismissMusicProgressOverlay();
+            else showMusicProgressOverlay();
+        });
+
         if (isTelevisionDevice()) {
             addTelevisionControlLabel(screen, exitButton, "SAIR", false, 0);
             addTelevisionControlLabel(screen, speedButton, "VELOCIDADE", false, 1);
@@ -449,6 +477,7 @@ public final class MainActivity extends Activity {
             addTelevisionControlLabel(screen, browserButton, "NAVEGADOR", true, 1);
             addTelevisionControlLabel(screen, tutorialButton, "TUTORIAL", true, 2);
             addTelevisionControlLabel(screen, settingsButton, "CONFIGURAÇÕES", true, 3);
+            addTelevisionControlLabel(screen, musicProgressButton, "TEMPO DA MÚSICA", true, 4);
             configureTelevisionFocusNavigation();
         }
 
@@ -788,6 +817,185 @@ public final class MainActivity extends Activity {
         playPauseButton.setContentDescription(
                 playing ? "Pausar música" : "Retomar música"
         );
+        if (musicProgressOverlay != null) updateMusicProgressDisplay();
+    }
+
+    private void showMusicProgressOverlay() {
+        if (isClosing || rootLayout == null || musicProgressOverlay != null) return;
+
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.argb(185, 0, 0, 0));
+        overlay.setClickable(true);
+        overlay.setFocusable(true);
+        overlay.setContentDescription("Progresso em tempo real da música");
+        overlay.setOnClickListener(view -> dismissMusicProgressOverlay());
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(16), dp(12), dp(16), dp(14));
+        GradientDrawable background = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.rgb(35, 49, 39), Color.rgb(12, 19, 14)}
+        );
+        background.setCornerRadius(dp(13));
+        background.setStroke(Math.max(1, dp(1)), Color.argb(175, 220, 235, 222));
+        panel.setBackground(background);
+        panel.setElevation(dp(16));
+        panel.setClickable(true);
+        panel.setOnClickListener(view -> { });
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView title = new TextView(this);
+        title.setText("📊 PROGRESSO DA MÚSICA");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setIncludeFontPadding(false);
+        header.addView(title, new LinearLayout.LayoutParams(0, dp(42), 1f));
+
+        Button close = createMediaButton("×", "Fechar progresso da música");
+        close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        header.addView(close, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        close.setOnClickListener(view -> dismissMusicProgressOverlay());
+        panel.addView(header);
+
+        musicProgressTrack = new TextView(this);
+        musicProgressTrack.setTextColor(Color.rgb(220, 235, 222));
+        musicProgressTrack.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        musicProgressTrack.setTypeface(Typeface.DEFAULT_BOLD);
+        musicProgressTrack.setGravity(Gravity.CENTER);
+        musicProgressTrack.setPadding(0, dp(5), 0, dp(6));
+        panel.addView(musicProgressTrack, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(30)));
+
+        musicProgressBar = new ProgressBar(
+                this, null, android.R.attr.progressBarStyleHorizontal);
+        musicProgressBar.setMax(1000);
+        musicProgressBar.setProgress(0);
+        musicProgressBar.setProgressTintList(
+                android.content.res.ColorStateList.valueOf(Color.rgb(105, 220, 145)));
+        musicProgressBar.setProgressBackgroundTintList(
+                android.content.res.ColorStateList.valueOf(Color.rgb(62, 72, 64)));
+        LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(9));
+        barParams.topMargin = dp(9);
+        barParams.bottomMargin = dp(12);
+        panel.addView(musicProgressBar, barParams);
+
+        LinearLayout times = new LinearLayout(this);
+        times.setOrientation(LinearLayout.HORIZONTAL);
+        times.setGravity(Gravity.CENTER_VERTICAL);
+
+        musicProgressElapsed = new TextView(this);
+        musicProgressElapsed.setTextColor(Color.WHITE);
+        musicProgressElapsed.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        musicProgressElapsed.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        times.addView(musicProgressElapsed, new LinearLayout.LayoutParams(0, dp(30), 1f));
+
+        musicProgressRemaining = new TextView(this);
+        musicProgressRemaining.setTextColor(Color.rgb(145, 235, 170));
+        musicProgressRemaining.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        musicProgressRemaining.setTypeface(Typeface.DEFAULT_BOLD);
+        musicProgressRemaining.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        times.addView(musicProgressRemaining, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)));
+        panel.addView(times);
+
+        TextView repeatHint = new TextView(this);
+        repeatHint.setText("A barra volta ao início automaticamente quando a trilha repetir.");
+        repeatHint.setTextColor(Color.rgb(192, 205, 194));
+        repeatHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        repeatHint.setGravity(Gravity.CENTER);
+        repeatHint.setPadding(0, dp(5), 0, 0);
+        panel.addView(repeatHint);
+
+        int availableWidth = rootLayout.getWidth() > 0
+                ? rootLayout.getWidth() - dp(36) : dp(320);
+        int panelWidth = Math.min(dp(420), Math.max(dp(260), availableWidth));
+        FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
+                panelWidth, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        overlay.addView(panel, panelParams);
+
+        musicProgressOverlay = overlay;
+        rootLayout.addView(overlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        updateMusicProgressDisplay();
+        musicProgressHandler.removeCallbacks(musicProgressUpdater);
+        musicProgressHandler.post(musicProgressUpdater);
+        requestTelevisionFocus(close);
+    }
+
+    private void dismissMusicProgressOverlay() {
+        musicProgressHandler.removeCallbacks(musicProgressUpdater);
+        if (musicProgressOverlay != null) {
+            if (rootLayout != null && musicProgressOverlay.getParent() == rootLayout) {
+                rootLayout.removeView(musicProgressOverlay);
+            }
+            musicProgressOverlay = null;
+        }
+        musicProgressBar = null;
+        musicProgressTrack = null;
+        musicProgressElapsed = null;
+        musicProgressRemaining = null;
+        requestTelevisionFocus(musicProgressButton);
+    }
+
+    private void updateMusicProgressDisplay() {
+        if (musicProgressOverlay == null) return;
+        MediaPlayer activeMusic = getActiveMusicPlayer();
+        if (activeMusic == null) {
+            if (musicProgressTrack != null) musicProgressTrack.setText("MÚSICA INDISPONÍVEL");
+            if (musicProgressElapsed != null) musicProgressElapsed.setText("--:-- / --:--");
+            if (musicProgressRemaining != null) musicProgressRemaining.setText("REPETE EM --:--");
+            if (musicProgressBar != null) musicProgressBar.setProgress(0);
+            return;
+        }
+
+        try {
+            int duration = Math.max(0, activeMusic.getDuration());
+            int position = Math.max(0, activeMusic.getCurrentPosition());
+            if (duration > 0) {
+                position = Math.min(position, duration);
+                int progress = (int) Math.round(position * 1000.0 / duration);
+                if (musicProgressBar != null) {
+                    musicProgressBar.setProgress(Math.max(0, Math.min(1000, progress)));
+                }
+                if (musicProgressElapsed != null) {
+                    musicProgressElapsed.setText(
+                            formatCreatorMediaTime(position) + " / "
+                                    + formatCreatorMediaTime(duration));
+                }
+
+                // Convert remaining media time to wall-clock time at the current speed.
+                double safeSpeed = Math.max(0.5, playbackSpeed);
+                long remainingMediaMs = Math.max(0L, (long) duration - position);
+                int remainingClockMs = (int) Math.min(Integer.MAX_VALUE,
+                        Math.ceil(remainingMediaMs / safeSpeed));
+                if (musicProgressRemaining != null) {
+                    musicProgressRemaining.setText(
+                            "REPETE EM " + formatCreatorMediaTime(remainingClockMs));
+                }
+            } else {
+                if (musicProgressElapsed != null) musicProgressElapsed.setText("--:-- / --:--");
+                if (musicProgressRemaining != null) {
+                    musicProgressRemaining.setText("REPETE EM --:--");
+                }
+                if (musicProgressBar != null) musicProgressBar.setProgress(0);
+            }
+
+            boolean playing = activeMusic.isPlaying() && !userPausedPlayback;
+            if (musicProgressTrack != null) {
+                musicProgressTrack.setText((reverseAudioEnabled
+                        ? "ÁUDIO INVERTIDO" : "ÁUDIO ORIGINAL")
+                        + (playing ? "  •  TOCANDO" : "  •  PAUSADO"));
+            }
+        } catch (IllegalStateException exception) {
+            // The player may be released while the progress overlay is closing.
+        }
     }
 
     private void updateReverseAudioButton() {
@@ -3689,7 +3897,8 @@ public final class MainActivity extends Activity {
 
     private void configureTelevisionFocusNavigation() {
         if (!isTelevisionDevice()) return;
-        Button[] left = {linksButton, browserButton, tutorialButton, settingsButton};
+        Button[] left = {linksButton, browserButton, tutorialButton, settingsButton,
+                musicProgressButton};
         Button[] right = {exitButton, speedButton, photoButton, downloadButton,
                 playPauseButton, reverseAudioButton};
         for (Button button : left) {
@@ -3927,6 +4136,10 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (musicProgressOverlay != null) {
+            dismissMusicProgressOverlay();
+            return;
+        }
         if (videoCustomizationOverlay != null) {
             dismissVideoCustomizationMenu();
             return;
@@ -3981,6 +4194,11 @@ public final class MainActivity extends Activity {
         activityResumed = true;
         if (creatorWebView != null) creatorWebView.onResume();
         hideSystemBars();
+        if (musicProgressOverlay != null) {
+            updateMusicProgressDisplay();
+            musicProgressHandler.removeCallbacks(musicProgressUpdater);
+            musicProgressHandler.post(musicProgressUpdater);
+        }
         if (creatorMediaViewerOverlay != null) {
             if (resumeDownloadedMediaAfterPause) {
                 try {
@@ -4000,6 +4218,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onPause() {
         activityResumed = false;
+        musicProgressHandler.removeCallbacks(musicProgressUpdater);
         dismissPlaybackSpeedMenu();
         if (creatorWebView != null) creatorWebView.onPause();
         resumeDownloadedMediaAfterPause = false;
@@ -4128,6 +4347,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        musicProgressHandler.removeCallbacks(musicProgressUpdater);
         creatorDownloadHandler.removeCallbacks(creatorDownloadPoller);
         creatorMediaHandler.removeCallbacks(creatorDownloadedAudioProgress);
         dismissCreatorImageDownloadDialog();
