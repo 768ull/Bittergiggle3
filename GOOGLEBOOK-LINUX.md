@@ -15,7 +15,7 @@ Use the matching package:
 - `amd64`: Intel/x86-64 Googlebook. Install the `bittergiggle_2.0.9_amd64.deb` package.
 - `arm64`: Qualcomm/Snapdragon Googlebook. Install the `bittergiggle_2.0.9_arm64.deb` package.
 
-The build workflow also produces a portable TAR.GZ for each architecture. The ARM64 build targets glibc 2.35 or newer; the x86-64 build targets glibc 2.35 or newer.
+The build workflow also produces a portable TAR.GZ for each architecture. The ARM64 build targets glibc 2.39 or newer; the x86-64 build targets glibc 2.35 or newer.
 
 ## Install the Debian package
 
