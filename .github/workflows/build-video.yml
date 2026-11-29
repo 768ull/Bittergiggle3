@@ -1,0 +1,165 @@
+name: Build Bittergiggle Video Tour 1080p60
+
+# Generates the full pt-BR MP4 video tour: narration, emulator screencasts,
+# artwork showcase and audio comparison, composed with FFmpeg.
+concurrency:
+  group: bittergiggle-video-tour-${{ github.ref }}
+  cancel-in-progress: false
+
+on:
+  workflow_dispatch:
+    inputs:
+      narrator_voice:
+        description: "edge-tts pt-BR narrator voice"
+        required: true
+        type: string
+        default: "pt-BR-ThalitaNeural"
+      music_bed_volume:
+        description: "Music bed volume under the narration (0 to 1)"
+        required: true
+        type: string
+        default: "0.10"
+      skip_emulator:
+        description: "Skip the live emulator demos (text/art-only video)"
+        required: true
+        type: boolean
+        default: false
+      publish_release:
+        description: "Publish the generated MP4 as a GitHub Release"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-video:
+    name: Generate the MP4 video tour
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Temurin JDK 27
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "27"
+
+      - name: Install media and UI tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg p7zip-full python3-pil fonts-dejavu-core unzip zip
+          ffmpeg -version | head -n 1
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install SDK components and emulator system image
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" platform-tools emulator "cmdline-tools;latest" "system-images;android-31;google_apis;x86_64"
+
+      - name: Check KVM acceleration
+        run: |
+          ls -l /dev/kvm || (echo "::warning::/dev/kvm unavailable; emulator may run slowly or fail.")
+
+      - name: Verify original console packages included in this repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          declare -A expected_sizes=(
+            ["Bittergiggle - BITG.wad"]=3646912
+            ["BittergigglePSP.zip (1)"]=2901453
+            ["bittergiggle (1).vpk"]=2292301
+            ["bittergigglePS3 (1).pkg"]=3930528
+          )
+          for file in "${!expected_sizes[@]}"; do
+            test -s "$file" || { echo "::error::Missing source package in Bittergiggle3: $file"; exit 1; }
+          done
+          echo "Source packages verified."
+
+      - name: Prepare artwork, soundtrack and launcher icons
+        run: |
+          set -euo pipefail
+          python3 scripts/extract_media.py
+          python3 scripts/extract_console_launcher_icon.py
+          python3 scripts/create_launcher_icons.py
+          find app/src/main/res/drawable-nodpi -maxdepth 1 -type f -name 'bittergiggle_background.*' -size +0c | grep -q .
+          test -s app/src/main/res/drawable-nodpi/bittergiggle_background_inverted.png
+          find app/src/main/res/raw -maxdepth 1 -type f -name 'bittergiggle_theme.*' -size +0c | grep -q .
+          test -s app/src/main/res/raw/bittergiggle_theme_reverse.mp3
+
+      - name: Restore signing key
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD; do
+            [[ -z "${!name:-}" ]] && { echo "::error::Missing repository Actions secret: $name."; exit 1; } || true
+          done
+          key_dir="$RUNNER_TEMP/bittergiggle-signing"
+          mkdir -p "$key_dir" && chmod 700 "$key_dir"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$key_dir/bittergiggle-release.p12"
+          echo "ANDROID_KEYSTORE_FILE=$key_dir/bittergiggle-release.p12" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Install Gradle 9.8.2
+        run: |
+          curl --fail --location --retry 3 https://services.gradle.org/distributions/gradle-9.8.2-bin.zip --output "$RUNNER_TEMP/gradle.zip"
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gradle-9.8.2/bin" >> "$GITHUB_PATH"
+
+      - name: Build debug APK for the emulator
+        run: |
+          set -euo pipefail
+          gradle assembleDebug --no-daemon 2>&1 | tee gradle-video.log
+          test -s app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Install narration engines
+        run: |
+          python3 -m pip install --quiet --upgrade pip
+          python3 -m pip install --quiet edge-tts gTTS
+
+      - name: Generate the video tour
+        run: |
+          python3 scripts/video_engine/build_video.py \
+            --repo-root . \
+            --apk app/build/outputs/apk/debug/app-debug.apk \
+            --out dist/bittergiggle_tour_1080p60.mp4 \
+            --voice "${{ inputs.narrator_voice }}" \
+            --music-bed-volume "${{ inputs.music_bed_volume }}" \
+            ${{ inputs.skip_emulator == true && '--skip-emulator' || '' }}
+
+      - name: Validate the final MP4
+        run: |
+          set -euo pipefail
+          test -s dist/bittergiggle_tour_1080p60.mp4
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of csv=p=0 dist/bittergiggle_tour_1080p60.mp4 | tee probe.txt
+          grep -Fq "h264,1920,1080" probe.txt || { echo "::error::Video is not 1080p H.264."; exit 1; }
+          cat dist/video_summary.json
+
+      - name: Upload the MP4 as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bittergiggle-tour-1080p60
+          path: |
+            dist/bittergiggle_tour_1080p60.mp4
+            dist/video_summary.json
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Publish the MP4 as a GitHub Release
+        if: ${{ inputs.publish_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "video-tour-${{ github.run_number }}" \
+            dist/bittergiggle_tour_1080p60.mp4 \
+            --title "Bittergiggle Video Tour 1080p60 (#${{ github.run_number }})" \
+            --notes "Vídeo tour gerado automaticamente pelo repositório (1080p, 60 FPS, narração em português)." || \
+            gh release upload "video-tour-${{ github.run_number }}" dist/bittergiggle_tour_1080p60.mp4 --clobber
