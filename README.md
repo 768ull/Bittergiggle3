@@ -2,7 +2,7 @@
 
 ## Downloads nas versões oficiais
 
-- **Android / Google TV / Android TV / Googlebook — APK 1.5.22:** [abrir versão e baixar APK](https://github.com/768ull/Bittergiggle3/releases/tag/v1.5.22)
+- **Android / Google TV / Android TV / Googlebook — APK 1.5.23:** [abrir versão e baixar APK](https://github.com/768ull/Bittergiggle3/releases/tag/v1.5.23)
 - **Googlebook Linux — 2.0.9:** [abrir versão e baixar DEB/TAR.GZ para x86_64 e ARM64](https://github.com/768ull/Bittergiggle3/releases/tag/googlebook-linux-v2.0.9)
 - **Windows e Linux desktop — 2.0.9:** [abrir versão desktop](https://github.com/768ull/Bittergiggle3/releases/tag/desktop-v2.0.9)
 
@@ -13,7 +13,8 @@ Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e m
 - A imagem estática e a música são extraídas durante a compilação e ficam dentro do APK. O aplicativo não precisa baixá-las da internet para exibi-las ou reproduzi-las.
 - O botão 📷 abre um menu para salvar a arte original ou a versão com as cores invertidas, sem barras pretas ou controles, em `Pictures/Bittergiggle`.
 - O botão ⏪ inverte o áudio e, por padrão, também a imagem principal. Em ⚙️ Configurações, você pode desligar a inversão da imagem sem alterar o áudio.
-- O botão ⬇ oferece as músicas original/invertida e três vídeos MP4 offline: imagem normal + áudio original; imagem espelhada horizontalmente + áudio invertido; imagem normal + áudio invertido. Os vídeos já vêm dentro do APK, então baixá-los não exige internet.
+- O botão ⬇ oferece as músicas original/invertida e quatro vídeos MP4 offline, todos incluídos no APK: imagem normal + áudio original; imagem normal + áudio invertido; imagem espelhada horizontalmente + áudio original; imagem espelhada horizontalmente + áudio invertido.
+- A opção **PERSONALIZAR VÍDEO** permite escolher independentemente a orientação da imagem (normal ou espelhada horizontalmente) e a direção do áudio (original ou reproduzido de trás para frente). O download usa a combinação selecionada; não há conversão nem necessidade de internet no aparelho.
 - Os downloads de áudio continuam disponíveis como MP3 com metadados ID3 e capa incorporada: a original usa a capa de *Light Electronic* e a invertida usa a versão em negativo.
 - Downloads de arquivos nas páginas são salvos em `Downloads/BG Download`, criada automaticamente no primeiro download. O aplicativo não pede permissão ao abrir; em Android 10 ou mais recente, o Gerenciador de Downloads grava nessa pasta sem acesso geral ao armazenamento. Em Android 6 a 9, a permissão só é explicada e solicitada quando a pessoa tenta salvar um arquivo. O cancelamento interrompe o download ativo; `EXCLUIR` remove o arquivo parcial ou concluído e também tira o item do histórico interno do Bittergiggle.
 - Ao pressionar uma imagem por alguns instantes, abre uma tela própria do Bittergiggle com prévia e botões grandes `SALVAR IMAGEM` e `CANCELAR`; o salvamento não depende da janela padrão do Android.
@@ -38,13 +39,13 @@ Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e m
 
 ## Google TV e Android TV
 
-A versão Android 1.5.22 também anuncia compatibilidade com o launcher de Android TV/Google TV. Na televisão, os controles são maiores, recebem rótulos e têm foco destacado. A navegação foi preparada para o direcional (cima, baixo, esquerda e direita), OK/Enter e Voltar, sem exigir touchscreen.
+A versão Android 1.5.23 também anuncia compatibilidade com o launcher de Android TV/Google TV. Na televisão, os controles são maiores, recebem rótulos e têm foco destacado. A navegação foi preparada para o direcional (cima, baixo, esquerda e direita), OK/Enter e Voltar, sem exigir touchscreen.
 
 Para usar o telefone como controle, abra o app oficial [Google TV](https://play.google.com/store/apps/details?id=com.google.android.videos), toque em **TVs próximas** ou **Controle remoto**, selecione a televisão e informe o código exibido na tela. O telefone e a TV precisam estar na mesma rede Wi-Fi. O teclado do telefone permite digitar quando a barra de endereço do navegador do Bittergiggle estiver selecionada. Consulte a [ajuda oficial do Google](https://support.google.com/googletv/answer/11136134?hl=pt-BR).
 
 ## Googlebook
 
-O APK Android 1.5.22 também é a versão compatível com Googlebook: o sistema executa apps Android nativamente, então não existe um formato APK separado. Esta compilação adapta a janela para redimensionamento, mantém a experiência horizontal nos telefones, libera rotação e janelas grandes, aumenta as áreas clicáveis e acrescenta suporte explícito a teclado, mouse, trackpad e toque.
+O APK Android 1.5.23 também é a versão compatível com Googlebook: o sistema executa apps Android nativamente, então não existe um formato APK separado. Esta compilação adapta a janela para redimensionamento, mantém a experiência horizontal nos telefones, libera rotação e janelas grandes, aumenta as áreas clicáveis e acrescenta suporte explícito a teclado, mouse, trackpad e toque.
 
 Controles de computador:
 - **Espaço:** pausar/retomar a música.
@@ -63,7 +64,7 @@ O aplicativo mantém `minSdk 23`. A versão AndroidX WebKit 1.15.0 foi escolhida
 
 ## Compilação
 
-A compilação é iniciada automaticamente quando a branch `googlebook-support` recebe atualizações; o workflow também permanece disponível para execução manual em **Actions → Build Bittergiggle Android, TV and Googlebook 1.5.22**.
+A compilação é iniciada automaticamente quando a branch `googlebook-support` recebe atualizações; o workflow também permanece disponível para execução manual em **Actions → Build Bittergiggle Android, TV and Googlebook 1.5.23**.
 
 O workflow gera somente o APK de instalação direta. Não gera AAB e não exige credenciais da Google Play. Antes da primeira execução, configure os secrets descritos em [ACTIONS-SECRETS-SETUP.md](ACTIONS-SECRETS-SETUP.md).
 
@@ -77,9 +78,9 @@ O arquivo P12 e a senha devem permanecer fora do repositório público e ser gua
 
 ## Versão
 
-Android 1.5.22 — package name `com.bittergiggle.android`, versionCode 38.
+Android 1.5.23 — package name `com.bittergiggle.android`, versionCode 39.
 
-O workflow prioriza o espelho Google Cloud Storage do Maven Central para evitar HTTP 429, mantém Maven Central como alternativa e repete erros temporários sem forçar a atualização de todo o cache. Ele valida o APK e suas assinaturas V1/V2/V3, gera o sidecar V4 `.idsig` e checksums, e publica a Release 1.5.22 após a compilação e as validações serem concluídas com sucesso.
+O workflow prioriza o espelho Google Cloud Storage do Maven Central para evitar HTTP 429, mantém Maven Central como alternativa e repete erros temporários sem forçar a atualização de todo o cache. Ele valida o APK e suas assinaturas V1/V2/V3, gera o sidecar V4 `.idsig` e checksums, e publica a Release 1.5.23 após a compilação e as validações serem concluídas com sucesso.
 
 
 ## Versões para Windows e Linux
