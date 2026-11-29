@@ -1,6 +1,6 @@
-# Bittergiggle for Windows and Linux — Desktop 2.0.7
+# Bittergiggle for Windows and Linux — Desktop 2.0.8
 
-Desktop 2.0.7 is the Windows and Linux edition maintained in the third Bittergiggle repository. It uses the original PS Vita artwork and OGG source track, and brings desktop equivalents of the features in Bittergiggle Android 1.5.17. The app is a native desktop GUI using PySide6/Qt; its integrated browser uses Qt WebEngine (Chromium engine) and remains inside the app.
+Desktop 2.0.8 is the Windows and Linux edition maintained in the third Bittergiggle repository. It uses the original PS Vita artwork and OGG source track, and brings desktop equivalents of the features in Bittergiggle Android 1.5.18. The app is a native desktop GUI using PySide6/Qt; its integrated browser uses Qt WebEngine (Chromium engine) and remains inside the app.
 
 ## Shared features
 
@@ -10,6 +10,10 @@ Desktop 2.0.7 is the Windows and Linux edition maintained in the third Bittergig
 - Playback speeds from 0.5× to 2.0×, saved between launches.
 - Download menu with separate original audio and reversed audio choices. Both downloads are MP3 files with ID3 metadata and embedded Light Electronic album artwork; the reversed track uses a color-negative cover. Files are saved in Downloads/Bittergiggle.
 - Save the original artwork to Pictures/Bittergiggle using a native save dialog; no controls, borders or black bars are included in the image.
+- The photo menu saves the original artwork or its color-inverted version.
+- The ⏪ audio-direction control also inverts the displayed artwork by default. Settings can disable this and keep the main artwork normal while reversed audio plays.
+- Download three ready-to-save MP4 videos: original image + original audio; inverted image + reversed audio; original image + reversed audio. The videos are generated during packaging, so downloading them does not need internet or FFmpeg on the device.
+- Exported MP4 files and audio files are saved in Downloads/Bittergiggle.
 - Official creator links for the original devlogs, game downloads, profile and social accounts.
 - Internal browser with address/search bar, Google search, back, forward, home, reload and zoom. A 📘 Tutorial button directly below 🌐 Navegador on the main screen explains the browser, download controls and save location. Pages stay inside Bittergiggle; it does not launch Chrome or an external browser for normal navigation.
 - Browser downloads saved to Downloads/BG Download, created automatically when the first browser download starts, with a session download list, progress, pause, resume, cancel and delete controls.
@@ -29,8 +33,8 @@ Supported Windows host: Windows 10 version 1809 or newer, x64. Qt 6.8 (including
 ## Linux packages
 
 - Bittergiggle-for-the-Linux-x86_64.AppImage — portable AppImage; mark executable and run.
-- bittergiggle_2.0.7_amd64.deb — Debian/Ubuntu.
-- bittergiggle-2.0.7-1.x86_64.rpm — Fedora/RHEL/openSUSE family.
+- bittergiggle_2.0.8_amd64.deb — Debian/Ubuntu.
+- bittergiggle-2.0.8-1.x86_64.rpm — Fedora/RHEL/openSUSE family.
 - Bittergiggle-for-the-Linux-Portable-x86_64.tar.gz — portable PyInstaller folder.
 
 The published Linux packages target x86_64 and are built on Ubuntu 22.04. They require glibc 2.35 or newer and the host's supported X11/Wayland, graphics and audio libraries. ARM64/aarch64 Linux packages are not produced in this release. Linux packages are not GPG-signed.
@@ -38,6 +42,10 @@ The published Linux packages target x86_64 and are built on Ubuntu 22.04. They r
 ## Downloads
 
 The GitHub Actions workflow builds Windows and Linux packages separately, runs self-tests on the bundled executable and publishes the release only after both platform jobs succeed. The release contains all seven installers, a combined ZIP, installation notes and SHA-256 checksums.
+
+## Video export variants
+
+The desktop asset preparation step produces three validated H.264/AAC MP4 files from the exact 960×544 Bittergiggle artwork and soundtrack. All three are decoded by FFmpeg during the build self-test.
 
 ## Audio export metadata
 
