@@ -200,7 +200,7 @@ public final class PwaActivity extends Activity {
 
     private void updateOrientationButtonLabel() {
         if (orientationButton == null) return;
-        orientationButton.setText("↻");
+        orientationButton.setText("🔄");
         orientationButton.setContentDescription(manualLandscape
                 ? "Virar a tela manualmente para retrato"
                 : "Virar a tela manualmente para paisagem");
