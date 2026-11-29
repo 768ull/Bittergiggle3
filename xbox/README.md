@@ -1,6 +1,6 @@
 # Bittergiggle for Xbox — Developer Mode
 
-**Target consoles:** Xbox One S, Xbox One X, Xbox Series S and Xbox Series X.
+**Target consoles:** Xbox One (original model), Xbox One S, Xbox One X, Xbox Series S and Xbox Series X.
 
 **Package:** signed x64 UWP `.appx`, built for the `Windows.Xbox` device family. This is a Developer Mode test app, not a retail Microsoft Store submission, Xbox GDK title, or modified console firmware.
 

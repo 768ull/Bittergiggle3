@@ -5,7 +5,7 @@
 - **Android / Google TV / Android TV / Googlebook — APK 1.5.23:** [abrir versão e baixar APK](https://github.com/768ull/Bittergiggle3/releases/tag/v1.5.23)
 - **Googlebook Linux — 2.1.0:** [abrir versão e baixar DEB/TAR.GZ para x86_64 e ARM64](https://github.com/768ull/Bittergiggle3/releases/tag/googlebook-linux-v2.1.0)
 - **Windows e Linux desktop — 2.1.0:** [abrir versão desktop](https://github.com/768ull/Bittergiggle3/releases/tag/desktop-v2.1.0)
-- **Xbox One S/X e Xbox Series S/X — Developer Mode 1.0.0 Preview:** [pacote UWP x64 e certificado](https://github.com/768ull/Bittergiggle3/releases/tag/xbox-devmode-v1.0.0-preview)
+- **Xbox One padrão/S/X e Xbox Series S/X — Developer Mode 1.0.0 Preview:** [pacote UWP x64 e certificado](https://github.com/768ull/Bittergiggle3/releases/tag/xbox-devmode-v1.0.0-preview)
 
 Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e menu de links do criador.
 
@@ -105,7 +105,7 @@ A edição Linux preparada para o Terminal do Googlebook tem uma ação própria
 
 ## Xbox Developer Mode
 
-A edição Xbox é um aplicativo UWP x64 separado, destinado à família de dispositivos `Windows.Xbox`. O mesmo pacote foi preparado para Xbox One S, Xbox One X, Xbox Series S e Xbox Series X, com navegação pelo controle, navegador interno, áudio, imagens, downloads e os quatro vídeos offline com personalização independente.
+A edição Xbox é um aplicativo UWP x64 separado, destinado à família de dispositivos `Windows.Xbox`. O mesmo pacote foi preparado para Xbox One original, Xbox One S, Xbox One X, Xbox Series S e Xbox Series X, com navegação pelo controle, navegador interno, áudio, imagens, downloads e os quatro vídeos offline com personalização independente.
 
 A instalação é feita em Developer Mode por meio do Xbox Device Portal, usando o `.appx` e o certificado público incluído no pacote. Esta edição não é um instalador EXE de Windows, não modifica o console e não é uma publicação da Microsoft Store. Consulte [xbox/README.md](xbox/README.md) para ativar o Developer Mode e instalar o pacote.
 
