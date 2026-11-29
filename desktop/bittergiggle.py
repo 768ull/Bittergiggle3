@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
     QWidget, QHeaderView, QAbstractItemView,
 )
 
-APP_VERSION = "2.0.3"
+APP_VERSION = "2.0.4"
 ARTWORK_SIZE = (960, 544)
 SHUTDOWN_SECONDS = 1.4
 PLAYBACK_SPEEDS = (0.50, 0.75, 1.00, 1.25, 1.50, 1.75, 2.00)
@@ -101,7 +101,9 @@ def self_test() -> None:
     original = resource_path("Bittergiggle.ogg")
     reversed_audio = resource_path("Bittergiggle-Reversed.ogg")
     icon = resource_path("Bittergiggle-icon.png")
-    for path in (artwork, original, reversed_audio, icon):
+    original_download = resource_path("Bittergiggle-Cipher.mp3")
+    reversed_download = resource_path("Bittergiggle-Cipher-Reversed.mp3")
+    for path in (artwork, original, reversed_audio, icon, original_download, reversed_download):
         if not path.is_file() or path.stat().st_size == 0:
             raise SystemExit(f"FAIL: arquivo obrigatório ausente ou vazio: {path}")
     image = QImage(str(artwork))
@@ -111,7 +113,14 @@ def self_test() -> None:
         with audio.open("rb") as stream:
             if stream.read(4) != b"OggS":
                 raise SystemExit(f"FAIL: o arquivo não é um fluxo OGG válido: {audio}")
-    print("PASS: arte 960x544, ícone e trilhas OGG original/invertida validados.")
+    for tagged_audio in (original_download, reversed_download):
+        data = tagged_audio.read_bytes()[:2 * 1024 * 1024]
+        if not data.startswith(b"ID3") or b"APIC" not in data:
+            raise SystemExit(f"FAIL: MP3 sem capa ID3/APIC incorporada: {tagged_audio}")
+    print(
+        "PASS: arte 960x544, ícone, OGG de reprodução e MP3 de download "
+        "com capas ID3/APIC original/invertida validados."
+    )
 
 
 class BrowserView(QWebEngineView):
@@ -563,10 +572,15 @@ class MainWindow(QMainWindow):
         menu.exec(self.sender().mapToGlobal(self.sender().rect().bottomLeft()))
 
     def save_audio(self, reversed_audio: bool) -> None:
-        source = resource_path("Bittergiggle-Reversed.ogg" if reversed_audio else "Bittergiggle.ogg")
+        source = resource_path(
+            "Bittergiggle-Cipher-Reversed.mp3" if reversed_audio else "Bittergiggle-Cipher.mp3"
+        )
         label = "Invertida" if reversed_audio else "Original"
         timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        target = unique_path(download_dir("Bittergiggle"), f"Bittergiggle-Trilha-Sonora-{label}-{timestamp}.ogg")
+        target = unique_path(
+            download_dir("Bittergiggle"),
+            f"Bittergiggle-Trilha-Sonora-{label}-{timestamp}.mp3",
+        )
         try:
             shutil.copyfile(source, target)
             QMessageBox.information(self, "Download concluído", f"Áudio {label.lower()} salvo em:\n{target}")

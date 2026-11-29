@@ -12,6 +12,8 @@ from pathlib import Path
 import imageio_ffmpeg
 from PIL import Image
 
+from prepare_cipher_cover import prepare_cipher_cover
+
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "bittergiggle (1).vpk"
 ASSETS = ROOT / "desktop" / "assets"
@@ -96,6 +98,8 @@ def main() -> None:
     artwork_path = ASSETS / "Bittergiggle.png"
     original_path = ASSETS / "Bittergiggle.ogg"
     reverse_path = ASSETS / "Bittergiggle-Reversed.ogg"
+    download_original_path = ASSETS / "Bittergiggle-Cipher.mp3"
+    download_reversed_path = ASSETS / "Bittergiggle-Cipher-Reversed.mp3"
     artwork_path.write_bytes(extracted["resources/bittergiggle.png"])
     original_path.write_bytes(extracted["resources/music.ogg"])
     icon.resize((512, 512), Image.Resampling.LANCZOS).save(
@@ -106,6 +110,12 @@ def main() -> None:
         sizes=[(size, size) for size in (16, 24, 32, 48, 64, 128, 256)],
     )
     print("Original artwork, original OGG and icon saved.", flush=True)
+
+    cover_path, inverted_cover_path = prepare_cipher_cover()
+    cover_asset = ASSETS / "Cipher-Light-Electronic.jpg"
+    inverted_cover_asset = ASSETS / "Cipher-Light-Electronic-Inverted.jpg"
+    cover_asset.write_bytes(cover_path.read_bytes())
+    inverted_cover_asset.write_bytes(inverted_cover_path.read_bytes())
 
     if original_path.read_bytes()[:4] != b"OggS":
         raise SystemExit("The original soundtrack is not a valid OGG container.")
@@ -133,8 +143,42 @@ def main() -> None:
         "validating the reversed OGG soundtrack",
     )
 
+    def create_tagged_download(source: Path, cover: Path, destination: Path, *, reverse: bool) -> None:
+        args = [
+            "-y", "-i", str(source), "-i", str(cover),
+            "-map", "0:a:0", "-map", "1:v:0", "-map_metadata", "-1",
+        ]
+        if reverse:
+            args.extend(["-af", "areverse"])
+        args.extend([
+            "-c:a", "libmp3lame", "-b:a", "192k",
+            "-c:v", "copy", "-id3v2_version", "3", "-write_id3v1", "1",
+            "-metadata", "title=" + ("Cipher (Reversed)" if reverse else "Cipher"),
+            "-metadata", "artist=Kevin MacLeod",
+            "-metadata", "album=Light Electronic",
+            "-metadata", "album_artist=Kevin MacLeod",
+            "-metadata", "genre=Electronica",
+            "-metadata", "date=2014",
+            "-metadata", (
+                'comment=Music: "Cipher" Kevin MacLeod (incompetech.com). '
+                "Licensed under Creative Commons: By Attribution 4.0 License. "
+                "http://creativecommons.org/licenses/by/4.0/"
+            ),
+            "-metadata:s:v:0", "title=Light Electronic - Album Cover",
+            "-metadata:s:v:0", "comment=Cover (front)",
+            "-disposition:v:0", "attached_pic",
+            str(destination),
+        ])
+        run_ffmpeg(ffmpeg, args, f"creating tagged audio download {destination.name}")
+        tag_data = destination.read_bytes()[:2 * 1024 * 1024]
+        if not tag_data.startswith(b"ID3") or b"APIC" not in tag_data:
+            raise SystemExit(f"Tagged MP3 is missing its embedded cover: {destination}")
+
+    create_tagged_download(original_path, cover_asset, download_original_path, reverse=False)
+    create_tagged_download(original_path, inverted_cover_asset, download_reversed_path, reverse=True)
+
     manifest = {
-        "version": "2.0.0",
+        "version": "2.0.4",
         "artwork": {
             "file": "Bittergiggle.png", "source": "resources/bittergiggle.png",
             "dimensions": "960x544", "sha256": digest(extracted["resources/bittergiggle.png"]),
@@ -148,6 +192,26 @@ def main() -> None:
             "file": "Bittergiggle-Reversed.ogg", "derived_from": "Bittergiggle.ogg",
             "method": "FFmpeg decoded audio frames reversed in time; re-encoded as OGG/Vorbis",
             "sha256": digest(reverse_path.read_bytes()),
+        },
+        "audio_downloads": {
+            "original": {
+                "file": download_original_path.name,
+                "format": "MP3 with ID3v2.3/APIC embedded album artwork",
+                "cover": cover_asset.name,
+                "title": "Cipher",
+                "artist": "Kevin MacLeod",
+                "album": "Light Electronic",
+                "sha256": digest(download_original_path.read_bytes()),
+            },
+            "reversed": {
+                "file": download_reversed_path.name,
+                "format": "MP3 with ID3v2.3/APIC embedded negative album artwork",
+                "cover": inverted_cover_asset.name,
+                "title": "Cipher (Reversed)",
+                "artist": "Kevin MacLeod",
+                "album": "Light Electronic",
+                "sha256": digest(download_reversed_path.read_bytes()),
+            },
         },
         "icon": {
             "source": "sce_sys/icon0.png", "source_dimensions": "128x128",

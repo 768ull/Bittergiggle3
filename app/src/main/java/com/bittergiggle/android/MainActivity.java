@@ -978,8 +978,8 @@ public final class MainActivity extends Activity {
         if (mimeType.isEmpty()) mimeType = "application/octet-stream";
 
         int audioResource = reversed
-                ? R.raw.bittergiggle_theme_reverse
-                : R.raw.bittergiggle_theme;
+                ? R.raw.bittergiggle_download_reverse
+                : R.raw.bittergiggle_download_original;
         String versionLabel = reversed ? "Invertida" : "Original";
         String filename = "Bittergiggle-Trilha-Sonora-" + versionLabel + "-"
                 + createMediaTimestamp() + "." + extension;

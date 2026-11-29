@@ -1,4 +1,4 @@
-# Bittergiggle for Android — 1.5.12
+# Bittergiggle for Android — 1.5.13
 
 Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e menu de links do criador.
 
@@ -6,7 +6,7 @@ Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e m
 
 - A imagem estática e a música são extraídas durante a compilação e ficam dentro do APK. O aplicativo não precisa baixá-las da internet para exibi-las ou reproduzi-las.
 - O botão de câmera salva somente a imagem estática original, sem as bordas pretas e sem os botões da interface, em `Pictures/Bittergiggle`.
-- O botão de download da tela principal abre um menu com duas opções: trilha sonora original e trilha sonora invertida. Cada opção salva o arquivo correspondente em `Downloads/Bittergiggle`, com nome próprio e extensão correta.
+- O botão de download oferece a trilha sonora original e a invertida como MP3 com metadados ID3 e capa incorporada: a original usa a capa de *Light Electronic* e a invertida usa a versão em negativo.
 - Downloads de arquivos nas páginas são salvos em `Downloads/BG Downloads`. O cancelamento interrompe o download ativo; `EXCLUIR` remove o arquivo parcial ou concluído e também tira o item do histórico interno do Bittergiggle.
 - Ao pressionar uma imagem por alguns instantes, abre uma tela própria do Bittergiggle com prévia e botões grandes `SALVAR IMAGEM` e `CANCELAR`; o salvamento não depende da janela padrão do Android.
 - O botão `⬇` na barra do navegador mostra o andamento dos downloads e permite consultar os arquivos iniciados na sessão; downloads ativos têm `CANCELAR DOWNLOAD` e os itens concluídos, cancelados ou com falha têm `EXCLUIR`.
@@ -33,7 +33,7 @@ O aplicativo mantém `minSdk 23`. A versão AndroidX WebKit 1.15.0 foi escolhida
 
 ## Compilação
 
-A compilação está preparada no GitHub Actions em **Actions → Build Bittergiggle Android 1.5.12**. A execução é manual.
+A compilação está preparada no GitHub Actions em **Actions → Build Bittergiggle Android 1.5.13**. A execução é manual.
 
 O workflow gera somente o APK de instalação direta. Não gera AAB e não exige credenciais da Google Play. Antes da primeira execução, configure os secrets descritos em [ACTIONS-SECRETS-SETUP.md](ACTIONS-SECRETS-SETUP.md).
 
@@ -47,7 +47,7 @@ O arquivo P12 e a senha devem permanecer fora do repositório público e ser gua
 
 ## Versão
 
-Android 1.5.12 — package name `com.bittergiggle.android`, versionCode 28.
+Android 1.5.13 — package name `com.bittergiggle.android`, versionCode 29.
 
 O workflow valida o APK e suas assinaturas V1/V2/V3, gera o sidecar V4 `.idsig` e checksums, e pode publicar a Release após as validações.
 
@@ -59,7 +59,7 @@ O mesmo repositório também contém a edição desktop, independente do aplicat
 - **Windows 10 versão 1809 ou superior (x64):** instalador EXE, pacote MSI e ZIP portátil.
 - **Linux (x86_64):** AppImage, DEB, RPM e TAR.GZ portátil.
 
-A versão desktop usa uma interface nativa, navegador Chromium interno, gerenciador de downloads com pausar/retomar/cancelar/excluir, visualizador de mídia e controles de música original/invertida. Consulte [DESKTOP_README.md](DESKTOP_README.md).
+A versão desktop 2.0.4 usa uma interface nativa, navegador Chromium interno, gerenciador de downloads, visualizador de mídia e controles de música original/invertida. Os downloads de áudio incluem metadados e capa incorporada. Consulte [DESKTOP_README.md](DESKTOP_README.md).
 
 ### Compilação desktop
 

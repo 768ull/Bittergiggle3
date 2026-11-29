@@ -16,6 +16,8 @@ import zipfile
 from xml.sax.saxutils import escape
 from pathlib import Path
 
+from prepare_cipher_cover import prepare_cipher_cover
+
 try:
     from PIL import Image, ImageOps, ImageDraw
 except ImportError as exc:
@@ -343,6 +345,59 @@ def name_score(name: str, keywords: list[str], negatives: list[str]) -> int:
     return score
 
 
+def create_tagged_download_mp3(
+    source: Path, cover: Path, destination: Path, *, reverse: bool = False
+) -> None:
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise SystemExit("FFmpeg is required to embed the Cipher album cover.")
+
+    command = [
+        ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
+        "-i", str(source), "-i", str(cover),
+        "-map", "0:a:0", "-map", "1:v:0", "-map_metadata", "-1",
+    ]
+    if reverse:
+        command.extend(["-af", "areverse"])
+    command.extend([
+        "-c:a", "libmp3lame", "-b:a", "192k",
+        "-c:v", "copy", "-id3v2_version", "3", "-write_id3v1", "1",
+        "-metadata", "title=" + ("Cipher (Reversed)" if reverse else "Cipher"),
+        "-metadata", "artist=Kevin MacLeod",
+        "-metadata", "album=Light Electronic",
+        "-metadata", "album_artist=Kevin MacLeod",
+        "-metadata", "genre=Electronica",
+        "-metadata", "date=2014",
+        "-metadata", (
+            'comment=Music: "Cipher" Kevin MacLeod (incompetech.com). '
+            "Licensed under Creative Commons: By Attribution 4.0 License. "
+            "http://creativecommons.org/licenses/by/4.0/"
+        ),
+        "-metadata:s:v:0", "title=Light Electronic - Album Cover",
+        "-metadata:s:v:0", "comment=Cover (front)",
+        "-disposition:v:0", "attached_pic",
+        str(destination),
+    ])
+    result = subprocess.run(
+        command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, encoding="utf-8", errors="replace", timeout=300, check=False
+    )
+    if result.returncode != 0 or not destination.is_file() or destination.stat().st_size < 4096:
+        destination.unlink(missing_ok=True)
+        raise SystemExit(
+            "Could not create tagged MP3 with embedded album art: "
+            + result.stdout[-4000:]
+        )
+    tag_data = destination.read_bytes()[:2 * 1024 * 1024]
+    if not tag_data.startswith(b"ID3") or b"APIC" not in tag_data:
+        destination.unlink(missing_ok=True)
+        raise SystemExit("The exported MP3 does not contain an embedded ID3/APIC cover.")
+    note(
+        f"Tagged audio created: {destination.name} "
+        f"({destination.stat().st_size:,} bytes; embedded cover verified)"
+    )
+
+
 def audio_duration(path: Path) -> float:
     if not shutil.which("ffprobe"):
         return 0.0
@@ -449,6 +504,7 @@ def main() -> None:
         (drawable_output, "bittergiggle_background.*"),
         (raw_output, "bittergiggle_theme.*"),
         (raw_output, "bittergiggle_theme_reverse.*"),
+        (raw_output, "bittergiggle_download_*.mp3"),
     ):
         if folder.exists():
             for stale in folder.glob(pattern):
@@ -610,23 +666,17 @@ def main() -> None:
         f"({reverse_target.stat().st_size:,} bytes; reverse samples)"
     )
 
-    # Keep the exact packaged audio extension and MIME type available to the Android
+    # Create MP3 downloads with ID3/APIC art; keep playback resources separate.
+    cover_path, inverted_cover_path = prepare_cipher_cover()
+    download_original = raw / "bittergiggle_download_original.mp3"
+    download_reversed = raw / "bittergiggle_download_reverse.mp3"
+    create_tagged_download_mp3(music_target, cover_path, download_original)
+    create_tagged_download_mp3(music_target, inverted_cover_path, download_reversed, reverse=True)
+
+    # The download button exports MP3 with embedded cover art.
     # download button. Both the artwork and soundtrack remain compiled into the APK.
-    audio_extension = music_target.suffix.lower().lstrip(".")
-    audio_mime_types = {
-        "mp3": "audio/mpeg",
-        "ogg": "audio/ogg",
-        "oga": "audio/ogg",
-        "opus": "audio/ogg",
-        "wav": "audio/wav",
-        "m4a": "audio/mp4",
-        "aac": "audio/aac",
-        "flac": "audio/flac",
-        "wma": "audio/x-ms-wma",
-        "aiff": "audio/aiff",
-        "aif": "audio/aiff",
-    }
-    audio_mime_type = audio_mime_types.get(audio_extension, "application/octet-stream")
+    audio_extension = "mp3"
+    audio_mime_type = "audio/mpeg"
     values_dir = ROOT / "app" / "src" / "main" / "res" / "values"
     values_dir.mkdir(parents=True, exist_ok=True)
     media_info = values_dir / "bittergiggle_media.xml"
@@ -644,7 +694,8 @@ def main() -> None:
     note(f"Artwork dimensions: {best_image['width']}x{best_image['height']}")
     note(f"Selected soundtrack: {best_audio['name']}")
     note(f"Soundtrack duration: {best_audio['duration']:.2f} seconds")
-    note(f"Packaged music file: {music_target.name} ({music_target.stat().st_size:,} bytes)")
+    note(f"Packaged playback music: {music_target.name} ({music_target.stat().st_size:,} bytes)")
+    note(f"Tagged MP3 downloads: {download_original.name}, {download_reversed.name}")
     note(f"Packaged artwork: {image_target.relative_to(ROOT).as_posix()} (source preserved when natively supported)")
     note(f"Other valid images: {len(valid_images) - 1}; other audio files: {len(valid_audio) - 1}")
 

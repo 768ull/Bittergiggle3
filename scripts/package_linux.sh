@@ -63,7 +63,7 @@ install -m 0644 desktop/assets/Bittergiggle-icon.png \
 
 cat > "$STAGE/DEBIAN/control" <<'EOF'
 Package: bittergiggle
-Version: 2.0.3
+Version: 2.0.4
 Section: games
 Priority: optional
 Architecture: amd64
@@ -75,8 +75,8 @@ EOF
 chmod 0755 "$STAGE/DEBIAN"
 chmod 0644 "$STAGE/DEBIAN/control"
 dpkg-deb --root-owner-group --build -Zxz "$STAGE" \
-  "$PACKAGES/bittergiggle_2.0.3_amd64.deb"
-dpkg-deb --info "$PACKAGES/bittergiggle_2.0.3_amd64.deb"
+  "$PACKAGES/bittergiggle_2.0.4_amd64.deb"
+dpkg-deb --info "$PACKAGES/bittergiggle_2.0.4_amd64.deb"
 
 rm -rf "$STAGE/DEBIAN"
 RPM_TOP="$RUNNER_TEMP/rpmbuild"
@@ -84,7 +84,7 @@ mkdir -p "$RPM_TOP/BUILD" "$RPM_TOP/BUILDROOT" "$RPM_TOP/RPMS" \
          "$RPM_TOP/SOURCES" "$RPM_TOP/SPECS" "$RPM_TOP/SRPMS"
 cat > "$RPM_TOP/SPECS/bittergiggle.spec" <<'EOF'
 Name: bittergiggle
-Version: 2.0.3
+Version: 2.0.4
 Release: 1
 Summary: Bittergiggle for the Linux
 License: Proprietary
@@ -108,8 +108,8 @@ cp -a %{_stagepath}/. %{buildroot}/
 EOF
 rpmbuild -bb --define "_topdir $RPM_TOP" --define "_stagepath $STAGE" \
   "$RPM_TOP/SPECS/bittergiggle.spec"
-install -m 0644 "$RPM_TOP/RPMS/x86_64/bittergiggle-2.0.3-1.x86_64.rpm" \
-  "$PACKAGES/bittergiggle-2.0.3-1.x86_64.rpm"
+install -m 0644 "$RPM_TOP/RPMS/x86_64/bittergiggle-2.0.4-1.x86_64.rpm" \
+  "$PACKAGES/bittergiggle-2.0.4-1.x86_64.rpm"
 
 for package in "$PACKAGES"/*; do
   test -s "$package"

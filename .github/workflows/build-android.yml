@@ -1,15 +1,15 @@
-name: Build Bittergiggle Android 1.5.12
+name: Build Bittergiggle Android 1.5.13
 
 # Serialize Android releases so one run cannot publish stale APK files over another.
 concurrency:
-  group: bittergiggle-android-1.5.12-${{ github.ref }}
+  group: bittergiggle-android-1.5.13-${{ github.ref }}
   cancel-in-progress: false
 
 on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Publish the validated 1.5.12 APK as a GitHub Release"
+        description: "Publish the validated 1.5.13 APK as a GitHub Release"
         required: true
         type: boolean
         default: true
@@ -89,6 +89,15 @@ jobs:
           find app/src/main/res/raw -maxdepth 1 -type f -name 'bittergiggle_theme.*' -size +0c | grep -q .
           test -s app/src/main/res/values/bittergiggle_media.xml
           test -s app/src/main/res/raw/bittergiggle_theme_reverse.mp3
+          test -s app/src/main/res/raw/bittergiggle_download_original.mp3
+          test -s app/src/main/res/raw/bittergiggle_download_reverse.mp3
+          for audio in app/src/main/res/raw/bittergiggle_download_original.mp3 app/src/main/res/raw/bittergiggle_download_reverse.mp3; do
+            ffprobe -v error -show_entries format_tags=title,artist,album,comment -of default=nw=1 "$audio" > "$RUNNER_TEMP/audio-tags.txt"
+            grep -Fq "Cipher" "$RUNNER_TEMP/audio-tags.txt"
+            grep -Fq "Kevin MacLeod" "$RUNNER_TEMP/audio-tags.txt"
+            grep -Fq "Light Electronic" "$RUNNER_TEMP/audio-tags.txt"
+            ffprobe -v error -select_streams v:0 -show_entries stream_disposition=attached_pic -of default=nw=1:nk=1 "$audio" | grep -Fxq "1"
+          done
           grep -Fq 'bittergiggle_audio_file_extension' app/src/main/res/values/bittergiggle_media.xml
           grep -Fq 'bittergiggle_audio_mime_type' app/src/main/res/values/bittergiggle_media.xml
           test -s app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
@@ -172,7 +181,7 @@ jobs:
           test -s "$apk" && test -s "$idsig"
           test "$(stat -c '%s' "$apk")" -ge 2000000
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.bittergiggle.android' versionCode='28' versionName='1.5.12'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android' versionCode='29' versionName='1.5.13'" "$RUNNER_TEMP/badging.txt"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_background" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_theme" "$RUNNER_TEMP/resources.txt"
@@ -237,6 +246,8 @@ jobs:
           ! grep -Fq '<package android:name="com.android.chrome" />' app/src/main/AndroidManifest.xml
           grep -Fq 'private void showAudioDownloadMenu()' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private void downloadBackgroundMusic(boolean reversed)' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'R.raw.bittergiggle_download_original' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'R.raw.bittergiggle_download_reverse' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'R.raw.bittergiggle_theme_reverse' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'requestMediaAction(ACTION_DOWNLOAD_AUDIO_REVERSED)' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private void toggleAudioDirection()' app/src/main/java/com/bittergiggle/android/MainActivity.java
@@ -271,7 +282,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: Bittergiggle-Android-1.5.12
+          name: Bittergiggle-Android-1.5.13
           path: |
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android.apk
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android.apk.idsig
@@ -338,17 +349,17 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Publish Release v1.5.12
+      - name: Publish Release v1.5.13
         if: ${{ inputs.publish_release }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="v1.5.12"
+          tag="v1.5.13"
           files=("$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk.idsig")
           notes="$RUNNER_TEMP/release-notes.md"
           cat > "$notes" <<'EOF'
-          ## Bittergiggle for the Android — 1.5.12
+          ## Bittergiggle for the Android — 1.5.13
 
           - O botão 🌐 abre o navegador interno do Bittergiggle, com barra de endereço/pesquisa, voltar, avançar, início, atualizar e downloads; as páginas permanecem dentro do aplicativo, usando Android System WebView baseado em Chromium.
           - Ao sair do aplicativo ou enviá-lo para segundo plano, a música normal e a invertida são pausadas; ao voltar, a faixa selecionada retoma automaticamente, exceto quando a pausa manual estava ativa.
@@ -371,16 +382,17 @@ jobs:
           - O botão SALVAR IMAGEM inicia o download da imagem na pasta Downloads/BG Downloads, sem depender da janela padrão do Android.
           - Botão ⬇ dentro do navegador mostra o progresso e a lista dos downloads recentes da sessão.
           - Botão de imagem salva somente a arte estática original, sem barras pretas ou controles da interface, em Pictures/Bittergiggle.
-          - O botão de download da tela principal abre um menu para salvar a trilha sonora original ou a versão realmente invertida, ambas em Downloads/Bittergiggle.
+          - O botão de download salva a trilha original ou invertida como MP3 com metadados ID3 e capa do álbum Light Electronic incorporada; o normal usa a capa original e o invertido usa a capa em negativo.
+          - Os arquivos exportados identificam Cipher, Kevin MacLeod e Light Electronic e mantêm os créditos da licença Creative Commons Attribution 4.0 nos metadados.
           - Arte e música permanecem empacotadas dentro do APK.
           - Controle de velocidade do áudio de 0,5× a 2×, com preferência salva no aparelho.
           - APK assinado com a chave exclusiva do Bittergiggle3; assinaturas V1/V2/V3 verificadas e sidecar V4 incluído.
           EOF
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.12" --notes-file "$notes"
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.13" --notes-file "$notes"
           else
-            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.12" --notes-file "$notes"
+            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.13" --notes-file "$notes"
           fi
 
       - name: Remove temporary private source and signing files
