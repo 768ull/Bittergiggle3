@@ -206,7 +206,8 @@ jobs:
           grep -Fq "androidx.webkit:webkit:1.15.0" "$RUNNER_TEMP/android-dependencies.txt"
           grep -Fq 'maven-central.storage-download.googleapis.com/maven2/' settings.gradle
           grep -Fq 'org.gradle.parallel=false' gradle.properties
-          grep -Fq 'setOnLongClickListener' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'creatorWebView.setOnLongClickListener' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          ! grep -Fq 'artwork.setOnLongClickListener' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'request.setDestinationInExternalPublicDir(' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq '"BG Download/" + filename' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private void showCreatorTutorial()' app/src/main/java/com/bittergiggle/android/MainActivity.java
@@ -227,7 +228,7 @@ jobs:
           grep -Fq 'KeyEvent.KEYCODE_SPACE' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'android.R.attr.state_hovered' app/src/main/java/com/bittergiggle/android/MainActivity.java
-          grep -Fq 'artwork.setOnContextClickListener' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          ! grep -Fq 'artwork.setOnContextClickListener' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'updateResponsiveArtworkBounds()' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'android:resizeableActivity="true"' app/src/main/AndroidManifest.xml
           ! grep -Fq 'screenOrientation="landscape"' app/src/main/AndroidManifest.xml
