@@ -67,6 +67,12 @@ jobs:
           unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/gradle-9.8.2/bin" >> "$GITHUB_PATH"
 
+      - name: Restore the dedicated PWA signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: bittergiggle-pwa-signing-key-v1
+
       - name: Build PWA APK
         run: |
           set -euo pipefail
@@ -100,7 +106,7 @@ jobs:
 
           - Pacote Android independente: com.bittergiggle.pwa
           - Requer internet na primeira abertura; o PWA instala o service worker e prepara o cache para uso posterior.
-          - Este APK usa uma assinatura PWA separada, diferente da assinatura do aplicativo Android nativo.
+          - Usa uma chave de assinatura PWA dedicada, separada da assinatura do aplicativo Android nativo e preservada para atualizações.
           EOF
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --title "Bittergiggle PWA 1.0.1" --notes-file "$notes"
