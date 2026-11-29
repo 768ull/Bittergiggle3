@@ -69,40 +69,123 @@ html, body {
   z-index: 60;
 }
 
-/* Controles na barra preta lateral direita, fora da arte. */
+/* Botão Recursos: permanece acessível enquanto a barra de ícones está recolhida. */
+.resources-toggle {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(10px, env(safe-area-inset-left));
+  z-index: 32;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255,255,255,.32);
+  border-radius: 999px;
+  background: rgba(24,24,24,.88);
+  color: #fff;
+  box-shadow: 0 2px 12px rgba(0,0,0,.35);
+  font: 650 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background .2s ease, transform .2s ease;
+}
+.resources-toggle:hover { background: rgba(70,70,70,.92); }
+.resources-toggle:active { transform: scale(.96); }
+
+/* A barra é sempre horizontal. Em retrato ela começa recolhida e abre com animação. */
 #controls {
   position: fixed;
-  top: 10px;
-  right: 10px;
+  top: auto;
+  right: auto;
+  left: 50%;
+  bottom: max(8px, env(safe-area-inset-bottom));
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  max-width: calc(100vw - 12px);
+  max-height: 48px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px;
   z-index: 30;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(-50%, 14px) scale(.96);
+  transform-origin: center bottom;
+  transition: opacity .22s ease, transform .22s ease, visibility .22s ease;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
 }
+#screen.resources-open #controls {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate(-50%, 0) scale(1);
+}
+#controls::-webkit-scrollbar { display: none; }
 
 .ctrl {
-  width: 40px;
-  height: 40px;
+  flex: 0 0 34px;
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  min-height: 34px;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.28);
   background: rgba(255, 255, 255, 0.10);
   color: #fff;
-  font-size: 17px;
+  font-size: 15px;
   line-height: 1;
   cursor: pointer;
   padding: 0;
 }
-
 .ctrl:hover { background: rgba(255, 255, 255, 0.20); }
-
 .ctrl.active {
   background: rgba(120, 220, 140, 0.30);
   border-color: rgba(120, 220, 140, 0.70);
 }
 
-@media (max-height: 560px) {
-  #controls { gap: 3px; }
-  .ctrl { width: 34px; height: 34px; font-size: 15px; }
+@media screen and (orientation: portrait) {
+  #controls {
+    gap: clamp(1px, .55vw, 3px);
+    max-width: calc(100vw - 12px);
+    padding: 3px;
+  }
+  #controls .ctrl {
+    flex: 0 0 clamp(20px, 6vw, 28px);
+    width: clamp(20px, 6vw, 28px);
+    min-width: clamp(20px, 6vw, 28px);
+    height: clamp(20px, 6vw, 28px);
+    min-height: clamp(20px, 6vw, 28px);
+    font-size: clamp(11px, 3.6vw, 14px);
+  }
+}
+
+@media screen and (orientation: landscape) and (max-height: 800px) {
+  #controls {
+    gap: 4px;
+    max-width: calc(100vw - 16px);
+    padding: 4px;
+  }
+  #controls .ctrl {
+    flex: 0 0 34px;
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    min-height: 34px;
+    font-size: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #controls, .resources-toggle { transition: none; }
 }
 
 /* Sobreposições */
