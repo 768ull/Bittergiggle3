@@ -23,6 +23,7 @@ import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -2615,6 +2616,9 @@ public final class MainActivity extends Activity {
                 mime = manager.getMimeTypeForDownloadedFile(item.id);
             } catch (Exception ignored) { }
         }
+        if (item.filename != null && item.filename.toLowerCase(Locale.ROOT).endsWith(".apk")) {
+            return "application/vnd.android.package-archive";
+        }
         if (mime == null || mime.trim().isEmpty()
                 || "application/octet-stream".equalsIgnoreCase(mime)) {
             String extension = MimeTypeMap.getFileExtensionFromUrl(item.filename);
@@ -2700,6 +2704,24 @@ public final class MainActivity extends Activity {
     }
 
     private void openCreatorDownloadWithExternalApp(Uri uri, String mime, String filename) {
+        boolean isAndroidPackage = filename != null
+                && filename.toLowerCase(Locale.ROOT).endsWith(".apk");
+        if (isAndroidPackage) {
+            mime = "application/vnd.android.package-archive";
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    && !getPackageManager().canRequestPackageInstalls()) {
+                Intent permission = new Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName()));
+                try {
+                    startActivity(permission);
+                } catch (Exception error) {
+                    android.util.Log.w("Bittergiggle",
+                            "Não foi possível abrir a configuração de instalação de APK.", error);
+                }
+                return;
+            }
+        }
         Intent open = new Intent(Intent.ACTION_VIEW);
         open.setDataAndType(uri, mime);
         open.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
