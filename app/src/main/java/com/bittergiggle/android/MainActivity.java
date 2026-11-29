@@ -2841,9 +2841,12 @@ public final class MainActivity extends Activity {
                         + "‹ volta à página anterior; › avança; ⌂ abre a página inicial do Google; ↻ atualiza; × fecha o navegador. O botão ↓ mostra os downloads do navegador. Arquivos baixados por ele ficam em Downloads/BG Download.\n"
                         + "Em páginas compatíveis, toque e segure um link ou uma imagem dentro do navegador para iniciar o download. Isso é diferente da foto da tela inicial, que não abre o menu ao ser pressionada.";
             case 6:
-                return "📺 Em Google TV e Android TV, use as setas do controle para mover o foco e OK/Enter para selecionar. Voltar fecha o painel atual ou retorna à página anterior. Os botões também exibem seus nomes ao lado na interface de TV.\n"
-                        + "⌨️ Com teclado: Ctrl+L seleciona a barra de endereço do navegador; Ctrl+D abre os downloads do navegador; Espaço alterna tocar/pausar quando o foco não está em um campo de texto ou botão; R alterna o áudio quando nenhum campo de texto ou botão está em foco; Esc executa Voltar.\n"
-                        + "🖱️ Com mouse, clique nos botões. O destaque aparece ao passar o ponteiro sobre os controles.";
+                return "📺 GOOGLE TV E ANDROID TV\\n"
+                        + "Use as setas do controle para mover o foco, OK/Enter para selecionar e Voltar para fechar o painel atual ou retornar à página anterior. Os botões exibem seus nomes ao lado na interface de TV.\\n\\n"
+                        + "📱 CONTROLE PELO TELEFONE\\n"
+                        + "Em uma TV compatível, abra o app Google TV no telefone, entre em Controle remoto/TVs próximas, selecione a televisão e digite o código mostrado na TV. Normalmente, os dois aparelhos precisam estar na mesma rede Wi-Fi.\\n\\n"
+                        + "⌨️ TECLADO E MOUSE\\n"
+                        + "Ctrl+L seleciona a barra de endereço; Ctrl+D abre os downloads do navegador; Espaço alterna tocar/pausar quando nenhum campo de texto ou botão está em foco; R alterna o áudio quando nenhum campo de texto ou botão está em foco; Esc executa Voltar. Com mouse, clique nos botões; o destaque aparece ao passar o ponteiro sobre os controles.";
             case 7:
                 return "⚙️ Configurações controla se a imagem principal também deve espelhar horizontalmente quando você ativa ⏪. Se desligar essa opção, o áudio ainda pode ser invertido, mas a imagem permanece no sentido normal.\n"
                         + "A velocidade da música é escolhida separadamente no botão ⏱️. A escolha da arte da tela inicial é feita em 🧰 Ferramentas → 🖼️ Trocar imagem.";
