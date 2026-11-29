@@ -29,11 +29,6 @@ on:
         required: true
         type: boolean
         default: false
-  push:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/build-video.yml"
 
 permissions:
   contents: write
