@@ -3560,6 +3560,10 @@ public final class MainActivity extends Activity {
                 toggleBackgroundMusic();
                 return true;
             }
+            if (keyCode == KeyEvent.KEYCODE_ESCAPE && !editingText) {
+                onBackPressed();
+                return true;
+            }
             if (keyCode == KeyEvent.KEYCODE_SPACE && !editingText
                     && !browserContentFocused && !(focused instanceof Button)) {
                 toggleBackgroundMusic();
@@ -3577,10 +3581,6 @@ public final class MainActivity extends Activity {
                 return true;
             }
             if (!editingText && !browserContentFocused) {
-                if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
-                    onBackPressed();
-                    return true;
-                }
                 if (keyCode == KeyEvent.KEYCODE_R && !event.isCtrlPressed()
                         && !event.isAltPressed() && !event.isMetaPressed()
                         && !(focused instanceof Button)) {
