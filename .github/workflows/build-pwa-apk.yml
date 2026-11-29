@@ -1,5 +1,7 @@
 name: Build Bittergiggle PWA APK
 
+# The PWA container loads the website from GitHub Pages. Web-only feature updates
+# are deployed by build-web.yml and do not require rebuilding or re-signing this shell APK.
 on:
   push:
     branches: [main]
@@ -8,7 +10,6 @@ on:
       - "scripts/create_pwa_icons.py"
       - "scripts/extract_console_launcher_icon.py"
       - "bittergiggle (1).vpk"
-      - "web/**"
       - ".github/workflows/build-pwa-apk.yml"
   workflow_dispatch:
 
