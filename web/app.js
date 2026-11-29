@@ -1,4 +1,4 @@
-/* Bittergiggle Web 1.1.3 — PWA instalável com ação de instalação integrada. */
+/* Bittergiggle Web 1.1.4 — porta de Recursos no lugar do segundo X. */
 (() => {
   'use strict';
 
@@ -220,8 +220,8 @@
   function setResourcesExpanded(expanded) {
     screen.classList.toggle('resources-open', expanded);
     resourcesToggleButton.setAttribute('aria-expanded', String(expanded));
-    resourcesToggleButton.textContent = expanded ? '✕' : '🧰 Recursos';
-    resourcesToggleButton.title = expanded ? 'Fechar recursos' : 'Recursos';
+    resourcesToggleButton.textContent = expanded ? '🚪' : '🚪 Recursos';
+    resourcesToggleButton.title = expanded ? 'Fechar recursos' : 'Abrir recursos';
     resourcesToggleButton.setAttribute('aria-label', expanded ? 'Fechar recursos' : 'Recursos');
   }
 

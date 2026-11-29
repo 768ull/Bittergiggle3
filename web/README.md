@@ -1,4 +1,4 @@
-# Bittergiggle Web 1.1.3
+# Bittergiggle Web 1.1.4
 
 Edição para navegador do Bittergiggle, atualizada para acompanhar os recursos recentes do aplicativo Android. O Web App é HTML, CSS e JavaScript estáticos; o PWA Android usa a mesma página publicada e mantém seu próprio botão nativo de orientação manual.
 
@@ -10,7 +10,7 @@ Edição para navegador do Bittergiggle, atualizada para acompanhar os recursos 
 * ⏸️ e ⏪ controlam a trilha original/invertida; ⏱️ seleciona de 0,5× a 2,0×. 📊 mostra posição, duração, contagem até repetir e barra de progresso em tempo real.
 * ⬇️ oferece os MP3 original/invertido e quatro combinações de vídeo offline. “Personalizar vídeo” permite escolher a arte normal/espelhada e o áudio original/invertido separadamente.
 * 🧰 é o espaço para ferramentas extras. O progresso da música continua como botão próprio na tela inicial.
-* 🧰 Recursos é o primeiro botão da própria barra horizontal. Ele abre e fecha os ícones nessa mesma barra; não existe um botão separado flutuando no canto.
+* 🚪 Recursos é o primeiro botão da própria barra horizontal. O emoji de porta abre e fecha os controles nessa mesma barra; o X continua reservado exclusivamente para sair do aplicativo.
 * O dock acompanha a borda inferior da arte exibida, mantendo a mesma posição relativa em retrato e paisagem.
 * O PWA Android mostra o controle de orientação com o emoji 🔄; a rotação manual continua alternando entre retrato e paisagem.
 * O menu 🧰 Recursos inclui 📲 Instalar Web App, que chama a instalação nativa do navegador ou mostra as instruções para adicionar à tela inicial.
@@ -29,4 +29,4 @@ O workflow busca as três artes alternativas na branch `googlebook-support`, ext
 
 ## Publicação
 
-O workflow `.github/workflows/build-web.yml` cria o ZIP `Bittergiggle-Web-1.1.3.zip`, atualiza a release `web-v1.1.3` e publica o site no GitHub Pages, quando Pages está habilitado com a origem **GitHub Actions**.
+O workflow `.github/workflows/build-web.yml` cria o ZIP `Bittergiggle-Web-1.1.4.zip`, atualiza a release `web-v1.1.4` e publica o site no GitHub Pages, quando Pages está habilitado com a origem **GitHub Actions**.
