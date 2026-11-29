@@ -37,7 +37,7 @@ def log(message: str) -> None:
     print(message, flush=True)
 
 
-def first_existing(paths) -> Path | None:
+def first_existing(paths):
     for path in paths:
         if path.exists() and path.stat().st_size > 0:
             return path
@@ -69,8 +69,7 @@ def prepare_assets(repo_root: Path) -> None:
                        cwd=repo_root, check=True)
 
 
-def synthesize_narration(segments, narr_dir: Path, voice: str,
-                         rate: str) -> dict:
+def synthesize_narration(segments, narr_dir: Path, voice: str, rate: str) -> dict:
     narr_dir.mkdir(parents=True, exist_ok=True)
     clips: dict = {}
     for seg in segments:
@@ -123,14 +122,14 @@ def build_segment(seg: dict, clips: list, assets: dict, demos: dict,
     av = tmp / (seg_id + "_av.mp4")
 
     if kind in {"title", "text", "outro"}:
+        narr = audio_duration(clips[0])
         if kind == "title":
-            compose.make_title_card(assets["art"], silent, 10.0, seg["heading"],
+            dur = max(10.0, narr + 3.2)
+            compose.make_title_card(assets["art"], silent, dur, seg["heading"],
                                     seg.get("subheading", ""), font, tmp)
-            dur = 10.0
         else:
-            footer = "Gerado automaticamente pelo repositorio" if kind == "outro" else None
-            narr = audio_duration(clips[0])
             dur = max(6.0, narr + 3.2)
+            footer = "Gerado automaticamente pelo repositorio" if kind == "outro" else None
             compose.make_text_slide(silent, dur, seg["chapter"], seg["heading"],
                                     seg.get("lines", []), font, tmp, footer=footer)
         compose.mux_narration(silent, [(clips[0], 0.8)], dur, av)
@@ -165,10 +164,17 @@ def build_segment(seg: dict, clips: list, assets: dict, demos: dict,
         return av, dur
 
     if kind == "audio_compare":
-        texts = {part["anchor"]: part["text"] for part in seg["parts"]}
-        dur, timed = compose.make_audio_compare(
-            assets["music_orig"], assets["music_rev"], silent, texts, font, tmp)
-        compose.mux_narration(silent, timed, dur, av)
+        orig = assets["music_orig"]
+        rev = assets["music_rev"]
+        if not (orig and rev):
+            compose.make_text_slide(silent, 10.0, seg["chapter"], seg["heading"],
+                                    ["Trilhas indisponiveis nesta execucao"], font, tmp)
+            compose.mux_narration(silent, [(clips[0], 0.8)], 10.0, av)
+            return av, 10.0
+        times = compose.make_audio_compare(orig, rev, silent, font, tmp)
+        pairs = list(zip(clips, times))
+        dur = times[-1] + audio_duration(clips[-1]) + 3.0
+        compose.mux_narration(silent, pairs, dur, av)
         return av, dur
 
     if kind == "demo":
