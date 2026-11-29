@@ -1,4 +1,4 @@
-# Bittergiggle for Android — 1.5.16
+# Bittergiggle for Android — 1.5.17
 
 Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e menu de links do criador.
 
@@ -33,7 +33,7 @@ O aplicativo mantém `minSdk 23`. A versão AndroidX WebKit 1.15.0 foi escolhida
 
 ## Compilação
 
-A compilação está preparada no GitHub Actions em **Actions → Build Bittergiggle Android 1.5.16**. A execução é manual.
+A compilação está preparada no GitHub Actions em **Actions → Build Bittergiggle Android 1.5.17**. A execução é manual.
 
 O workflow gera somente o APK de instalação direta. Não gera AAB e não exige credenciais da Google Play. Antes da primeira execução, configure os secrets descritos em [ACTIONS-SECRETS-SETUP.md](ACTIONS-SECRETS-SETUP.md).
 
@@ -47,9 +47,9 @@ O arquivo P12 e a senha devem permanecer fora do repositório público e ser gua
 
 ## Versão
 
-Android 1.5.16 — package name `com.bittergiggle.android`, versionCode 32.
+Android 1.5.17 — package name `com.bittergiggle.android`, versionCode 33.
 
-O workflow valida o APK e suas assinaturas V1/V2/V3, gera o sidecar V4 `.idsig` e checksums, e pode publicar a Release após as validações.
+O workflow prioriza o espelho Google Cloud Storage do Maven Central para evitar HTTP 429, mantém Maven Central como alternativa e repete erros temporários sem forçar a atualização de todo o cache. Ele valida o APK e suas assinaturas V1/V2/V3, gera o sidecar V4 `.idsig` e checksums, e pode publicar a Release após as validações.
 
 
 ## Versões para Windows e Linux
