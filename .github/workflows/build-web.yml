@@ -171,19 +171,28 @@ jobs:
           gh release upload "$tag" "Bittergiggle-Web-1.0.0.zip" --clobber
 
   deploy:
-    name: Deploy to GitHub Pages (needs Pages enabled)
+    name: Deploy to GitHub Pages
     needs: [build]
     runs-on: ubuntu-24.04
-    continue-on-error: true
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Enable GitHub Pages with GitHub Actions as the source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if ! gh api --method POST "repos/${GH_REPO}/pages" -F build_type=workflow >/dev/null 2>&1; then
+            gh api --method PUT "repos/${GH_REPO}/pages" -F build_type=workflow >/dev/null
+          fi
+          sleep 8
+          gh api "repos/${GH_REPO}/pages" --jq .build_type | grep -Fx workflow
       - name: Deploy
         id: deployment
-        continue-on-error: true
         uses: actions/deploy-pages@v4
       - name: Explain how to enable Pages when the deployment is rejected
-        if: steps.deployment.outcome == 'failure'
+        if: failure()
         run: |
           echo "::warning::GitHub Pages is not enabled yet. Open https://github.com/${{ github.repository }}/settings/pages, set Source to \"GitHub Actions\", then run this workflow again. The site ZIP was still published in the web-v1.0.0 release."
