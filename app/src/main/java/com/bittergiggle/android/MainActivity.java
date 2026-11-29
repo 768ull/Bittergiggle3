@@ -14,6 +14,10 @@ import android.content.pm.PackageManager;
 import android.content.pm.PackageInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Environment;
@@ -88,10 +92,15 @@ public final class MainActivity extends Activity {
     private static final long EXIT_ANIMATION_DURATION_MS = 1400L;
     private static final String PREFERENCES_NAME = "bittergiggle_settings";
     private static final String PREFERENCE_AUDIO_SPEED = "audio_speed";
+    private static final String PREFERENCE_INVERT_ARTWORK_WITH_AUDIO = "invert_artwork_with_audio";
     private static final int ACTION_SAVE_ARTWORK = 1;
+    private static final int ACTION_SAVE_ARTWORK_REVERSED = 2;
     private static final int REQUEST_WRITE_STORAGE = 640;
     private static final int ACTION_DOWNLOAD_AUDIO_ORIGINAL = 4;
     private static final int ACTION_DOWNLOAD_AUDIO_REVERSED = 5;
+    private static final int ACTION_DOWNLOAD_VIDEO_ORIGINAL = 6;
+    private static final int ACTION_DOWNLOAD_VIDEO_REVERSED = 7;
+    private static final int ACTION_DOWNLOAD_VIDEO_ORIGINAL_ART_REVERSED_AUDIO = 8;
     private static final int ACTION_DOWNLOAD_WEB_FILE = 3;
     private static final int MAX_TRACKED_CREATOR_DOWNLOADS = 12;
 
@@ -142,6 +151,8 @@ public final class MainActivity extends Activity {
     private ImageView artwork;
     private FrameLayout rootLayout;
     private FrameLayout speedMenuOverlay;
+    private FrameLayout artworkDownloadMenuOverlay;
+    private FrameLayout settingsOverlay;
     private Button exitButton;
     private Button speedButton;
     private Button photoButton;
@@ -150,6 +161,8 @@ public final class MainActivity extends Activity {
     private Button reverseAudioButton;
     private Button linksButton;
     private Button browserButton;
+    private Button settingsButton;
+    private Button settingsArtworkToggleButton;
     private FrameLayout creatorLinksMenuOverlay;
     private FrameLayout creatorBrowserOverlay;
     private FrameLayout creatorTutorialOverlay;
@@ -224,6 +237,7 @@ public final class MainActivity extends Activity {
     private boolean isClosing;
     private boolean userPausedPlayback;
     private boolean reverseAudioEnabled;
+    private boolean invertArtworkWithAudio = true;
     private float focusVolume = 1f;
     private float playbackSpeed = 1.0f;
 
@@ -311,9 +325,9 @@ public final class MainActivity extends Activity {
         photoButtonParams.topMargin = dp(114);
         photoButtonParams.setMarginEnd(dp(10));
         screen.addView(photoButton, photoButtonParams);
-        photoButton.setOnClickListener(view -> requestMediaAction(ACTION_SAVE_ARTWORK));
+        photoButton.setOnClickListener(view -> showArtworkDownloadMenu());
 
-        downloadButton = createMediaButton("⬇️", "Baixar a música de Bittergiggle");
+        downloadButton = createMediaButton("⬇️", "Baixar áudios e vídeos de Bittergiggle");
         FrameLayout.LayoutParams downloadButtonParams = new FrameLayout.LayoutParams(
                 dp(40),
                 dp(40),
@@ -382,6 +396,16 @@ public final class MainActivity extends Activity {
         screen.addView(tutorialButton, tutorialButtonParams);
         tutorialButton.setOnClickListener(view -> showCreatorTutorial());
 
+        // Configurações fica logo abaixo do tutorial, no painel lateral esquerdo.
+        settingsButton = createMediaButton("⚙️", "Abrir configurações do Bittergiggle");
+        FrameLayout.LayoutParams settingsButtonParams = new FrameLayout.LayoutParams(
+                dp(40), dp(40), Gravity.TOP | Gravity.START
+        );
+        settingsButtonParams.topMargin = dp(166);
+        settingsButtonParams.setMarginStart(dp(10));
+        screen.addView(settingsButton, settingsButtonParams);
+        settingsButton.setOnClickListener(view -> showSettingsMenu());
+
         screen.setContentDescription(getString(R.string.image_description));
         setContentView(screen);
 
@@ -390,6 +414,10 @@ public final class MainActivity extends Activity {
         playbackSpeed = normalizePlaybackSpeed(
                 preferences.getFloat(PREFERENCE_AUDIO_SPEED, 1.0f)
         );
+        invertArtworkWithAudio = preferences.getBoolean(
+                PREFERENCE_INVERT_ARTWORK_WITH_AUDIO, true
+        );
+        updateArtworkAppearance();
         updateSpeedButtonLabel();
 
         audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
@@ -728,6 +756,7 @@ public final class MainActivity extends Activity {
         pauseBundledMusicPlayers();
         reverseAudioEnabled = !reverseAudioEnabled;
         userPausedPlayback = false;
+        updateArtworkAppearance();
         applyPlaybackSpeed(getActiveMusicPlayer(), playbackSpeed);
         setPlayerVolume(focusVolume);
         startPlayback();
@@ -773,6 +802,208 @@ public final class MainActivity extends Activity {
     }
 
 
+    private ColorMatrix createArtworkInversionMatrix() {
+        return new ColorMatrix(new float[]{
+                -1f, 0f, 0f, 0f, 255f,
+                0f, -1f, 0f, 0f, 255f,
+                0f, 0f, -1f, 0f, 255f,
+                0f, 0f, 0f, 1f, 0f
+        });
+    }
+
+    private void updateArtworkAppearance() {
+        if (artwork == null) return;
+        if (reverseAudioEnabled && invertArtworkWithAudio) {
+            artwork.setColorFilter(new ColorMatrixColorFilter(createArtworkInversionMatrix()));
+        } else {
+            artwork.clearColorFilter();
+        }
+    }
+
+    private Bitmap createInvertedArtwork(Bitmap source) {
+        Bitmap inverted = Bitmap.createBitmap(
+                source.getWidth(), source.getHeight(), Bitmap.Config.ARGB_8888
+        );
+        Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+        paint.setColorFilter(new ColorMatrixColorFilter(createArtworkInversionMatrix()));
+        new Canvas(inverted).drawBitmap(source, 0f, 0f, paint);
+        return inverted;
+    }
+
+    private void showArtworkDownloadMenu() {
+        if (isClosing || rootLayout == null || artworkDownloadMenuOverlay != null) return;
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.argb(205, 0, 0, 0));
+        overlay.setClickable(true);
+        overlay.setFocusable(true);
+        overlay.setOnClickListener(view -> dismissArtworkDownloadMenu());
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(16), dp(14), dp(16), dp(14));
+        GradientDrawable background = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.rgb(35, 49, 39), Color.rgb(12, 19, 14)}
+        );
+        background.setCornerRadius(dp(14));
+        background.setStroke(Math.max(1, dp(1)), Color.argb(170, 220, 235, 222));
+        panel.setBackground(background);
+        panel.setElevation(dp(16));
+        panel.setClickable(true);
+        panel.setOnClickListener(view -> { });
+
+        TextView title = new TextView(this);
+        title.setText("SALVAR IMAGEM");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setPadding(0, 0, 0, dp(10));
+        panel.addView(title);
+
+        Button original = createMediaButton("📷  IMAGEM ORIGINAL", "Salvar a imagem original");
+        original.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        panel.addView(original, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
+        original.setOnClickListener(view -> {
+            dismissArtworkDownloadMenu();
+            requestMediaAction(ACTION_SAVE_ARTWORK);
+        });
+
+        Button reversed = createMediaButton("🪞  IMAGEM INVERTIDA", "Salvar a imagem com as cores invertidas");
+        reversed.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        LinearLayout.LayoutParams reversedParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
+        reversedParams.topMargin = dp(8);
+        panel.addView(reversed, reversedParams);
+        reversed.setOnClickListener(view -> {
+            dismissArtworkDownloadMenu();
+            requestMediaAction(ACTION_SAVE_ARTWORK_REVERSED);
+        });
+
+        Button cancel = createMediaButton("CANCELAR", "Fechar sem salvar a imagem");
+        cancel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        LinearLayout.LayoutParams cancelParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(42));
+        cancelParams.topMargin = dp(8);
+        panel.addView(cancel, cancelParams);
+        cancel.setOnClickListener(view -> dismissArtworkDownloadMenu());
+
+        int width = Math.min(dp(420),
+                Math.max(dp(260), getResources().getDisplayMetrics().widthPixels - dp(32)));
+        overlay.addView(panel, new FrameLayout.LayoutParams(
+                width, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        artworkDownloadMenuOverlay = overlay;
+        rootLayout.addView(overlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    private void dismissArtworkDownloadMenu() {
+        if (artworkDownloadMenuOverlay == null) return;
+        if (rootLayout != null && artworkDownloadMenuOverlay.getParent() == rootLayout) {
+            rootLayout.removeView(artworkDownloadMenuOverlay);
+        }
+        artworkDownloadMenuOverlay = null;
+    }
+
+    private void updateSettingsArtworkToggleButton() {
+        if (settingsArtworkToggleButton == null) return;
+        settingsArtworkToggleButton.setText(
+                "🪞 Imagem junto com ⏪: " + (invertArtworkWithAudio ? "LIGADO" : "DESLIGADO")
+        );
+        settingsArtworkToggleButton.setContentDescription(
+                "Alternar inversão da imagem junto com o áudio"
+        );
+    }
+
+    private void showSettingsMenu() {
+        if (isClosing || rootLayout == null || settingsOverlay != null) return;
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.argb(205, 0, 0, 0));
+        overlay.setClickable(true);
+        overlay.setFocusable(true);
+        overlay.setOnClickListener(view -> dismissSettingsMenu());
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(16), dp(14), dp(16), dp(14));
+        GradientDrawable background = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.rgb(35, 49, 39), Color.rgb(12, 19, 14)}
+        );
+        background.setCornerRadius(dp(14));
+        background.setStroke(Math.max(1, dp(1)), Color.argb(170, 220, 235, 222));
+        panel.setBackground(background);
+        panel.setElevation(dp(16));
+        panel.setClickable(true);
+        panel.setOnClickListener(view -> { });
+
+        TextView title = new TextView(this);
+        title.setText("⚙️ CONFIGURAÇÕES");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        panel.addView(title);
+
+        TextView description = new TextView(this);
+        description.setText("Escolha se a imagem principal também deve inverter quando você tocar em ⏪. O áudio continua invertendo normalmente.");
+        description.setTextColor(Color.rgb(220, 229, 221));
+        description.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        description.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams descriptionParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        descriptionParams.topMargin = dp(8);
+        descriptionParams.bottomMargin = dp(12);
+        panel.addView(description, descriptionParams);
+
+        settingsArtworkToggleButton = createMediaButton("", "Alternar inversão da imagem junto com o áudio");
+        settingsArtworkToggleButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        panel.addView(settingsArtworkToggleButton, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
+        updateSettingsArtworkToggleButton();
+        settingsArtworkToggleButton.setOnClickListener(view -> {
+            invertArtworkWithAudio = !invertArtworkWithAudio;
+            getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putBoolean(PREFERENCE_INVERT_ARTWORK_WITH_AUDIO, invertArtworkWithAudio)
+                    .apply();
+            updateArtworkAppearance();
+            updateSettingsArtworkToggleButton();
+        });
+
+        TextView speedInfo = new TextView(this);
+        speedInfo.setText("⏱️ A velocidade da música continua disponível no botão de relógio.");
+        speedInfo.setTextColor(Color.rgb(190, 204, 193));
+        speedInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        speedInfo.setPadding(0, dp(10), 0, dp(4));
+        panel.addView(speedInfo);
+
+        Button close = createMediaButton("FECHAR", "Fechar configurações");
+        close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(42));
+        closeParams.topMargin = dp(10);
+        panel.addView(close, closeParams);
+        close.setOnClickListener(view -> dismissSettingsMenu());
+
+        int width = Math.min(dp(430),
+                Math.max(dp(270), getResources().getDisplayMetrics().widthPixels - dp(32)));
+        overlay.addView(panel, new FrameLayout.LayoutParams(
+                width, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        settingsOverlay = overlay;
+        rootLayout.addView(overlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    private void dismissSettingsMenu() {
+        if (settingsOverlay != null) {
+            if (rootLayout != null && settingsOverlay.getParent() == rootLayout) {
+                rootLayout.removeView(settingsOverlay);
+            }
+            settingsOverlay = null;
+        }
+        settingsArtworkToggleButton = null;
+    }
+
     private void requestMediaAction(int action) {
         if (isClosing) return;
 
@@ -798,7 +1029,7 @@ public final class MainActivity extends Activity {
         String destination;
         if (action == ACTION_DOWNLOAD_WEB_FILE) {
             destination = "Downloads/BG Download";
-        } else if (action == ACTION_SAVE_ARTWORK) {
+        } else if (action == ACTION_SAVE_ARTWORK || action == ACTION_SAVE_ARTWORK_REVERSED) {
             destination = "Pictures/Bittergiggle";
         } else {
             destination = "Downloads/Bittergiggle";
@@ -899,11 +1130,17 @@ public final class MainActivity extends Activity {
 
     private void performMediaAction(int action) {
         if (action == ACTION_SAVE_ARTWORK) {
-            saveStaticArtwork();
+            saveStaticArtwork(false);
+        } else if (action == ACTION_SAVE_ARTWORK_REVERSED) {
+            saveStaticArtwork(true);
         } else if (action == ACTION_DOWNLOAD_AUDIO_ORIGINAL) {
             downloadBackgroundMusic(false);
         } else if (action == ACTION_DOWNLOAD_AUDIO_REVERSED) {
             downloadBackgroundMusic(true);
+        } else if (action == ACTION_DOWNLOAD_VIDEO_ORIGINAL
+                || action == ACTION_DOWNLOAD_VIDEO_REVERSED
+                || action == ACTION_DOWNLOAD_VIDEO_ORIGINAL_ART_REVERSED_AUDIO) {
+            downloadBackgroundVideo(action);
         }
     }
 
@@ -911,19 +1148,18 @@ public final class MainActivity extends Activity {
         return new SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US).format(new Date());
     }
 
-    private void saveStaticArtwork() {
-        // Decode the actual still artwork resource, not the screen. This excludes
-        // the black FIT_CENTER bars, all buttons, and every other UI element.
-        Bitmap bitmap = BitmapFactory.decodeResource(
-                getResources(),
-                R.drawable.bittergiggle_background
+    private void saveStaticArtwork(boolean inverted) {
+        // Export only the artwork, never the screen or its controls.
+        Bitmap sourceBitmap = BitmapFactory.decodeResource(
+                getResources(), R.drawable.bittergiggle_background
         );
-        if (bitmap == null) {
+        if (sourceBitmap == null) {
             Toast.makeText(this, "Não foi possível carregar a imagem.", Toast.LENGTH_SHORT).show();
             return;
         }
-
-        String filename = "Bittergiggle-Imagem-Estatica-" + createMediaTimestamp() + ".png";
+        Bitmap bitmap = inverted ? createInvertedArtwork(sourceBitmap) : sourceBitmap;
+        String imageLabel = inverted ? "Invertida" : "Original";
+        String filename = "Bittergiggle-Imagem-" + imageLabel + "-" + createMediaTimestamp() + ".png";
         Uri insertedUri = null;
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -970,13 +1206,15 @@ public final class MainActivity extends Activity {
                         null
                 );
             }
-            Toast.makeText(this, "Imagem salva em Pictures/Bittergiggle.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Imagem " + imageLabel.toLowerCase(Locale.ROOT)
+                    + " salva em Pictures/Bittergiggle.", Toast.LENGTH_LONG).show();
         } catch (Exception exception) {
             if (insertedUri != null) getContentResolver().delete(insertedUri, null, null);
             android.util.Log.e("Bittergiggle", "Falha ao salvar a imagem estática.", exception);
             Toast.makeText(this, "Não foi possível salvar a imagem.", Toast.LENGTH_SHORT).show();
         } finally {
             bitmap.recycle();
+            if (bitmap != sourceBitmap && !sourceBitmap.isRecycled()) sourceBitmap.recycle();
         }
     }
 
@@ -991,7 +1229,7 @@ public final class MainActivity extends Activity {
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(16), dp(14), dp(16), dp(14));
+        panel.setPadding(dp(14), dp(12), dp(14), dp(12));
         GradientDrawable panelBackground = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{Color.rgb(35, 49, 39), Color.rgb(12, 19, 14)}
@@ -1001,71 +1239,80 @@ public final class MainActivity extends Activity {
         panel.setBackground(panelBackground);
         panel.setElevation(dp(16));
         panel.setClickable(true);
-        panel.setFocusable(true);
-        panel.setOnClickListener(view -> { /* consume taps inside the menu */ });
+        panel.setOnClickListener(view -> { });
 
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = new TextView(this);
-        title.setText("BAIXAR TRILHA SONORA");
+        title.setText("BAIXAR ÁUDIO E VÍDEO");
         title.setTextColor(Color.WHITE);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setIncludeFontPadding(false);
-        header.addView(title, new LinearLayout.LayoutParams(0, dp(42), 1f));
-
-        Button close = createMediaButton("×", "Fechar menu de áudio");
+        header.addView(title, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        Button close = createMediaButton("×", "Fechar menu de downloads");
         close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
-        header.addView(close, new LinearLayout.LayoutParams(dp(42), dp(42)));
+        header.addView(close, new LinearLayout.LayoutParams(dp(40), dp(40)));
         close.setOnClickListener(view -> dismissAudioDownloadMenu());
         panel.addView(header);
 
         TextView description = new TextView(this);
-        description.setText("Escolha qual arquivo deseja salvar em Downloads/Bittergiggle.");
+        description.setText("Os arquivos serão salvos em Downloads/Bittergiggle. Escolha uma das combinações:");
         description.setTextColor(Color.rgb(210, 222, 213));
-        description.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        description.setPadding(0, dp(4), 0, dp(12));
+        description.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        description.setPadding(0, dp(2), 0, dp(8));
         panel.addView(description);
 
-        Button original = createMediaButton("⬇  ÁUDIO ORIGINAL", "Baixar a trilha sonora original");
-        original.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        panel.addView(original, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
-        original.setOnClickListener(view -> {
-            dismissAudioDownloadMenu();
-            requestMediaAction(ACTION_DOWNLOAD_AUDIO_ORIGINAL);
-        });
-
-        Button reversed = createMediaButton("⏪  ÁUDIO INVERTIDO", "Baixar a trilha sonora invertida");
-        reversed.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        LinearLayout.LayoutParams reversedParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
-        reversedParams.topMargin = dp(9);
-        panel.addView(reversed, reversedParams);
-        reversed.setOnClickListener(view -> {
-            dismissAudioDownloadMenu();
-            requestMediaAction(ACTION_DOWNLOAD_AUDIO_REVERSED);
-        });
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout options = new LinearLayout(this);
+        options.setOrientation(LinearLayout.VERTICAL);
+        addDownloadChoice(options, "🎵 ÁUDIO ORIGINAL", "Baixar áudio original", ACTION_DOWNLOAD_AUDIO_ORIGINAL);
+        addDownloadChoice(options, "⏪ ÁUDIO INVERTIDO", "Baixar áudio invertido", ACTION_DOWNLOAD_AUDIO_REVERSED);
+        addDownloadChoice(options, "🎬 VÍDEO · IMAGEM NORMAL + ÁUDIO ORIGINAL", "Baixar vídeo normal com áudio original", ACTION_DOWNLOAD_VIDEO_ORIGINAL);
+        addDownloadChoice(options, "🎬 VÍDEO · IMAGEM INVERTIDA + ÁUDIO INVERTIDO", "Baixar vídeo com imagem e áudio invertidos", ACTION_DOWNLOAD_VIDEO_REVERSED);
+        addDownloadChoice(options, "🎬 VÍDEO · IMAGEM NORMAL + ÁUDIO INVERTIDO", "Baixar vídeo com imagem normal e áudio invertido", ACTION_DOWNLOAD_VIDEO_ORIGINAL_ART_REVERSED_AUDIO);
+        scroll.addView(options);
+        panel.addView(scroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         Button cancel = createMediaButton("CANCELAR", "Fechar sem baixar");
         cancel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         LinearLayout.LayoutParams cancelParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(42));
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(40));
         cancelParams.topMargin = dp(8);
         panel.addView(cancel, cancelParams);
         cancel.setOnClickListener(view -> dismissAudioDownloadMenu());
 
-        int menuWidth = Math.min(dp(420),
-                Math.max(dp(260), getResources().getDisplayMetrics().widthPixels - dp(32)));
+        int menuWidth = Math.min(dp(460),
+                Math.max(dp(270), getResources().getDisplayMetrics().widthPixels - dp(28)));
+        int menuHeight = Math.min(dp(500),
+                Math.max(dp(260), getResources().getDisplayMetrics().heightPixels - dp(34)));
         FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
-                menuWidth, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
-        panelParams.setMargins(dp(16), dp(16), dp(16), dp(16));
+                menuWidth, menuHeight, Gravity.CENTER);
+        panelParams.setMargins(dp(12), dp(12), dp(12), dp(12));
         overlay.addView(panel, panelParams);
-
         audioDownloadMenuOverlay = overlay;
         rootLayout.addView(overlay, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    private void addDownloadChoice(
+            LinearLayout container, String label, String description, int action
+    ) {
+        Button choice = createMediaButton(label, description);
+        choice.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        choice.setMaxLines(2);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
+        params.topMargin = dp(4);
+        container.addView(choice, params);
+        choice.setOnClickListener(view -> {
+            dismissAudioDownloadMenu();
+            requestMediaAction(action);
+        });
     }
 
     private void dismissAudioDownloadMenu() {
@@ -1144,6 +1391,73 @@ public final class MainActivity extends Activity {
                     "Falha ao baixar a trilha sonora " + versionLabel.toLowerCase(Locale.ROOT) + ".",
                     exception);
             Toast.makeText(this, "Não foi possível baixar o áudio.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void downloadBackgroundVideo(int action) {
+        int videoResource;
+        String label;
+        if (action == ACTION_DOWNLOAD_VIDEO_REVERSED) {
+            videoResource = R.raw.bittergiggle_video_reversed;
+            label = "Imagem-Invertida-Audio-Invertido";
+        } else if (action == ACTION_DOWNLOAD_VIDEO_ORIGINAL_ART_REVERSED_AUDIO) {
+            videoResource = R.raw.bittergiggle_video_original_art_reversed_audio;
+            label = "Imagem-Normal-Audio-Invertido";
+        } else {
+            videoResource = R.raw.bittergiggle_video_original;
+            label = "Imagem-Normal-Audio-Original";
+        }
+
+        String filename = "Bittergiggle-Video-" + label + "-" + createMediaTimestamp() + ".mp4";
+        Uri insertedUri = null;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
+                values.put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4");
+                values.put(
+                        MediaStore.MediaColumns.RELATIVE_PATH,
+                        Environment.DIRECTORY_DOWNLOADS + "/Bittergiggle"
+                );
+                values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                insertedUri = getContentResolver().insert(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI, values
+                );
+                if (insertedUri == null) {
+                    throw new IOException("Não foi possível criar o arquivo de vídeo.");
+                }
+                try (InputStream input = getResources().openRawResource(videoResource);
+                     OutputStream output = getContentResolver().openOutputStream(insertedUri)) {
+                    if (output == null) throw new IOException("Não foi possível abrir o arquivo de destino.");
+                    copyMediaStream(input, output);
+                }
+                ContentValues completed = new ContentValues();
+                completed.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                getContentResolver().update(insertedUri, completed, null, null);
+            } else {
+                File directory = new File(
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                        "Bittergiggle"
+                );
+                if (!directory.exists() && !directory.mkdirs()) {
+                    throw new IOException("Não foi possível criar Downloads/Bittergiggle.");
+                }
+                File videoFile = new File(directory, filename);
+                try (InputStream input = getResources().openRawResource(videoResource);
+                     FileOutputStream output = new FileOutputStream(videoFile)) {
+                    copyMediaStream(input, output);
+                }
+                MediaScannerConnection.scanFile(
+                        this, new String[]{videoFile.getAbsolutePath()},
+                        new String[]{"video/mp4"}, null
+                );
+            }
+            Toast.makeText(this,
+                    "Vídeo salvo em Downloads/Bittergiggle.", Toast.LENGTH_LONG).show();
+        } catch (Exception exception) {
+            if (insertedUri != null) getContentResolver().delete(insertedUri, null, null);
+            android.util.Log.e("Bittergiggle", "Falha ao salvar o vídeo " + label, exception);
+            Toast.makeText(this, "Não foi possível baixar o vídeo.", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -1803,9 +2117,11 @@ public final class MainActivity extends Activity {
                 + "🔐 PERMISSÕES\n"
                 + "O Bittergiggle não pede permissão de armazenamento ao abrir. No Android 10 ou mais recente, os downloads usam o Gerenciador de Downloads sem pedir acesso geral aos arquivos. Em versões antigas, o Android pode pedir permissão somente quando você tentar salvar algo. Você pode permitir ou cancelar; se cancelar, o arquivo não será salvo.\n\n"
                 + "🎵 MÚSICA\n"
-                + "⏸ pausa e ▶ retoma a música. ⏪ alterna entre a música original e a invertida. ⏱️ altera a velocidade. Somente a faixa selecionada deve tocar.\n\n"
-                + "📷 IMAGEM E LINKS\n"
-                + "📷 salva a arte estática original. 🔗 abre os links oficiais do criador. ❌ fecha o aplicativo."
+                + "⏸ pausa e ▶ retoma a música. ⏪ alterna entre a música original e a invertida. Quando ativado, a imagem também inverte. Em ⚙️ Configurações você pode desligar a inversão da imagem. ⏱️ altera a velocidade.\n\n"
+                + "🎬 VÍDEOS E IMAGENS\n"
+                + "⬇ oferece áudio original/invertido e três vídeos: imagem normal + áudio original; imagem invertida + áudio invertido; imagem normal + áudio invertido. 📷 oferece salvar a imagem original ou invertida.\n\n"
+                + "🔗 LINKS E CONFIGURAÇÕES\n"
+                + "🔗 abre os links oficiais do criador. ⚙️ controla a inversão automática da imagem. ❌ fecha o aplicativo."
         );
         guide.setTextColor(Color.rgb(225, 233, 226));
         guide.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
@@ -3208,6 +3524,14 @@ public final class MainActivity extends Activity {
     public void onBackPressed() {
         if (audioDownloadMenuOverlay != null) {
             dismissAudioDownloadMenu();
+            return;
+        }
+        if (artworkDownloadMenuOverlay != null) {
+            dismissArtworkDownloadMenu();
+            return;
+        }
+        if (settingsOverlay != null) {
+            dismissSettingsMenu();
             return;
         }
         if (creatorMediaViewerOverlay != null) {
