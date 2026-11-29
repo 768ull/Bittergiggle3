@@ -252,6 +252,8 @@ jobs:
           grep -Fq 'shareCreatorDownload' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'Intent.ACTION_SEND' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'Intent.ACTION_VIEW' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'application/vnd.android.package-archive' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'REQUEST_INSTALL_PACKAGES' app/src/main/AndroidManifest.xml
           grep -Fq 'downloadCreatorMediaAtPoint' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'document.elementFromPoint(' app/src/main/java/com/bittergiggle/android/MainActivity.java
           ! grep -Fq 'WebView.HitTestResult.VIDEO_TYPE' app/src/main/java/com/bittergiggle/android/MainActivity.java
