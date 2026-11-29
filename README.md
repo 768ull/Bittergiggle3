@@ -81,4 +81,8 @@ A versão desktop 2.0.9 usa uma interface nativa, navegador Chromium interno, ge
 
 ### Compilação desktop
 
-A ação independente **Build Bittergiggle Desktop 2.0.9 for Windows and Linux** está em [Actions](https://github.com/768ull/Bittergiggle3/actions/workflows/build-desktop.yml). Ela pode ser iniciada manualmente em **Actions → Build Bittergiggle Desktop 2.0.9 for Windows and Linux → Run workflow**. A ação Android permanece separada em seu próprio workflow.
+A ação independente **Build Bittergiggle Desktop 2.0.9 for Windows and Linux** está em [Actions](https://github.com/768ull/Bittergiggle3/actions/workflows/build-desktop.yml). Ela pode ser iniciada manualmente em **Actions → Build Bittergiggle Desktop 2.0.9 for Windows and Linux → Run workflow**.
+
+### Pacotes Linux para Googlebook
+
+A edição Linux preparada para o Terminal do Googlebook tem uma ação própria: [Build Bittergiggle Linux for Googlebook](https://github.com/768ull/Bittergiggle3/actions/workflows/build-googlebook-linux.yml). Ela compila o aplicativo nativamente para **x86_64/amd64** e **ARM64/aarch64**, produzindo um pacote Debian `.deb` e um arquivo portátil `.tar.gz` para cada arquitetura. Consulte [GOOGLEBOOK-LINUX.md](GOOGLEBOOK-LINUX.md) para identificar a arquitetura, instalar e iniciar o aplicativo na VM Debian.
