@@ -1,0 +1,89 @@
+name: Build Bittergiggle PWA APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "pwa-android/**"
+      - "web/**"
+      - ".github/workflows/build-pwa-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bittergiggle-pwa-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build standalone PWA container APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Temurin JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "27"
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK 36
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" platform-tools
+
+      - name: Install Gradle 9.8.2
+        run: |
+          curl --fail --location --retry 3 https://services.gradle.org/distributions/gradle-9.8.2-bin.zip --output "$RUNNER_TEMP/gradle.zip"
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gradle-9.8.2/bin" >> "$GITHUB_PATH"
+
+      - name: Build PWA APK
+        run: |
+          set -euo pipefail
+          gradle -p pwa-android --no-daemon --max-workers=1 clean :app:assembleDebug
+          apk="pwa-android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/pwa-badging.txt"
+          grep -Fq "package: name='com.bittergiggle.pwa' versionCode='1' versionName='1.0.0'" "$RUNNER_TEMP/pwa-badging.txt"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$apk"
+          cp "$apk" Bittergiggle-PWA-1.0.0.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bittergiggle-PWA-1.0.0-APK
+          path: Bittergiggle-PWA-1.0.0.apk
+          if-no-files-found: error
+
+      - name: Publish public APK release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="pwa-v1.0.0"
+          notes="$RUNNER_TEMP/pwa-release.md"
+          cat > "$notes" <<'EOF'
+          ## Bittergiggle PWA 1.0.0
+
+          Aplicativo Android mínimo que abre o Bittergiggle Web em tela cheia. A interface e as funções são fornecidas pelo PWA hospedado em GitHub Pages; este pacote não incorpora o aplicativo Android nativo original.
+
+          - Pacote Android independente: com.bittergiggle.pwa
+          - Requer internet na primeira abertura; o PWA instala o service worker e prepara o cache para uso posterior.
+          - Este APK de teste é assinado com a chave debug gerada pelo Gradle no processo de compilação.
+          EOF
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --title "Bittergiggle PWA 1.0.0" --notes-file "$notes"
+          else
+            gh release create "$tag" --title "Bittergiggle PWA 1.0.0" --notes-file "$notes" --target "$GITHUB_SHA"
+          fi
+          gh release upload "$tag" "Bittergiggle-PWA-1.0.0.apk" --clobber
