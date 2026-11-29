@@ -233,6 +233,14 @@ jobs:
           grep -Fq 'screen.addView(settingsButton, settingsButtonParams);' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'settingsButton.setOnClickListener(view -> showSettingsMenu());' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'photoButton.setOnClickListener(view -> showArtworkDownloadMenu());' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'ACTION_SAVE_ARTWORK_WITH_FRAME = 11;' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq '🟥  IMAGEM ATUAL + MOLDURA VERMELHA' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'saveStaticArtworkWithAlignmentFrame();' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'saveStaticArtwork(inverted, true, true);' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'alignmentPaint.setColor(Color.RED);' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'Math.max(4f, framedBitmap.getWidth() * 0.005f)' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'MOLDURA VERMELHA salva a arte que está selecionada na tela' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'OPÇÃO EXTRA: SALVAR COM MOLDURA VERMELHA' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'public boolean dispatchKeyEvent(KeyEvent event)' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'KeyEvent.KEYCODE_SPACE' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE' app/src/main/java/com/bittergiggle/android/MainActivity.java
@@ -449,6 +457,7 @@ jobs:
           cat > "$notes" <<'EOF'
           ## Bittergiggle for Android, Google TV, Android TV and Googlebook — 1.5.34
           - Added a thin red alignment frame around the central artwork. It follows the artwork bounds across screen sizes and orientations and stays clear of the side controls.
+          - Added a separate 📷 save option, “IMAGEM ATUAL + MOLDURA VERMELHA”, which exports the currently selected artwork (respecting its mirrored state) with the red alignment border embedded in the PNG. The image tutorial now documents this option.
           
           - Fixed the uploaded Bittergiggle close-up artwork so it uses its original green/olive background.
           - Kept the earlier black-background close-up as a separate selectable image option.
