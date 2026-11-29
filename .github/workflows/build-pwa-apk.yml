@@ -77,39 +77,41 @@ jobs:
         run: |
           set -euo pipefail
           gradle -p pwa-android --no-daemon --max-workers=1 clean :app:assembleRelease
-          unsigned="pwa-android/app/build/outputs/apk/release/app-release.apk"
+          unsigned="pwa-android/app/build/outputs/apk/release/app-release-unsigned.apk"
           test -s "$unsigned"
 
           key="$HOME/.android/debug.keystore"
-          test -s "$key" || { echo "::error::The dedicated PWA signing key was not restored or generated."; exit 1; }
+          test -s "$key" || { echo "::error::The dedicated PWA signing key was not restored."; exit 1; }
+          keytool -list -keystore "$key" -storepass android -alias androiddebugkey >/dev/null
 
+          aligned="$RUNNER_TEMP/Bittergiggle-PWA-1.0.2-aligned.apk"
           apk="Bittergiggle-PWA-1.0.2.apk"
-          cp "$unsigned" "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -f -v 4 "$unsigned" "$aligned"
 
-          # Release signing already writes V1, V2 and V3 into the APK.
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/pwa-signatures-before-v4.txt"
-          grep -Fq "Verified using v1 scheme (JAR signing): true" "$RUNNER_TEMP/pwa-signatures-before-v4.txt"
-          grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" "$RUNNER_TEMP/pwa-signatures-before-v4.txt"
-          grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" "$RUNNER_TEMP/pwa-signatures-before-v4.txt"
-
-          # V4 is intentionally generated as a separate .idsig sidecar.
+          # V1, V2 and V3 are embedded in the APK. V4 is emitted as a separate .idsig.
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
-            --v4-signing-enabled only \
             --ks "$key" \
             --ks-pass pass:android \
             --ks-key-alias androiddebugkey \
             --key-pass pass:android \
-            "$apk"
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --v4-signing-enabled true \
+            --out "$apk" \
+            "$aligned"
 
+          test -s "$apk"
           test -s "$apk.idsig"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/pwa-badging.txt"
           grep -Fq "package: name='com.bittergiggle.pwa' versionCode='3' versionName='1.0.2'" "$RUNNER_TEMP/pwa-badging.txt"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/pwa-signatures-final.txt"
-          grep -Fq "Verified using v1 scheme (JAR signing): true" "$RUNNER_TEMP/pwa-signatures-final.txt"
-          grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" "$RUNNER_TEMP/pwa-signatures-final.txt"
-          grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" "$RUNNER_TEMP/pwa-signatures-final.txt"
+
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/pwa-signatures.txt"
+          grep -Fq "Verified using v1 scheme (JAR signing): true" "$RUNNER_TEMP/pwa-signatures.txt"
+          grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" "$RUNNER_TEMP/pwa-signatures.txt"
+          grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" "$RUNNER_TEMP/pwa-signatures.txt"
           cp "$apk.idsig" "Bittergiggle-PWA-1.0.2.apk.idsig"
-          echo "APK V1/V2/V3 signatures verified; separate V4 .idsig generated."
+          echo "APK V1/V2/V3 signatures verified; V4 sidecar generated separately."
           ls -lh "Bittergiggle-PWA-1.0.2.apk" "Bittergiggle-PWA-1.0.2.apk.idsig"
 
       - name: Upload APK artifact
