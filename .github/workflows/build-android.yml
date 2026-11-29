@@ -33,6 +33,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Set up Python 3.12 for the documentation generator
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
 
       - name: Set up Temurin JDK 27 (proven Android build toolchain)
         uses: actions/setup-java@v6
@@ -46,6 +50,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg p7zip-full python3-pil zip unzip
           java -version
+
+      - name: Install PDF and media documentation dependencies
+        run: |
+          python -m pip install --disable-pip-version-check --upgrade pip
+          python -m pip install --disable-pip-version-check Pillow reportlab PyMuPDF
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
@@ -375,6 +384,21 @@ jobs:
           (cd "$RUNNER_TEMP/bittergiggle-output" && sha256sum Bittergiggle-Googlebook-Android.apk Bittergiggle-Googlebook-Android.apk.idsig > SHA256SUMS.txt)
           cat "$RUNNER_TEMP/bittergiggle-output/SHA256SUMS.txt"
 
+      - name: Generate complete native Android PDF documentation
+        env:
+          BITTERGIGGLE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          python scripts/generate_android_documentation.py \
+            --repo-root . \
+            --apk "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk" \
+            --idsig "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig" \
+            --output "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.34-Documentacao-Completa.pdf" \
+            --bundle "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.34-Fontes-e-Midias.zip"
+          test -s "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.34-Documentacao-Completa.pdf"
+          test -s "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.34-Fontes-e-Midias.zip"
+          ls -lh "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.34-Documentacao-Completa.pdf" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.34-Fontes-e-Midias.zip"
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
@@ -383,6 +407,8 @@ jobs:
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Googlebook-Android.apk
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig
             ${{ runner.temp }}/bittergiggle-output/SHA256SUMS.txt
+            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android-1.5.34-Documentacao-Completa.pdf
+            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android-1.5.34-Fontes-e-Midias.zip
           if-no-files-found: error
           retention-days: 30
 
@@ -452,7 +478,12 @@ jobs:
         run: |
           set -euo pipefail
           tag="v1.5.34"
-          files=("$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig")
+          files=(
+            "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk"
+            "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig"
+            "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.34-Documentacao-Completa.pdf"
+            "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.34-Fontes-e-Midias.zip"
+          )
           notes="$RUNNER_TEMP/release-notes.md"
           cat > "$notes" <<'EOF'
           ## Bittergiggle for Android, Google TV, Android TV and Googlebook — 1.5.34
@@ -501,6 +532,8 @@ jobs:
           - Controle de velocidade do áudio de 0,5× a 2×, com preferência salva no aparelho.
           - Long-pressing or context-clicking the main artwork no longer opens the image save/download menu; that menu is opened only with the dedicated camera/save-image button.
           - APK assinado com a chave exclusiva do Bittergiggle3; assinaturas V1/V2/V3 verificadas e sidecar V4 incluído.
+          - PDF de documentação completa da versão Android: código-fonte, tutorial integral, links, imagens/ícones, inventário de áudio/vídeo, estrutura de pastas, tarefas do workflow e hashes.
+          - O PDF incorpora o ZIP completo com fontes, pacotes originais de console, recursos extraídos/gerados, mídia, APK e sidecar .idsig; secrets e chave privada não são incluídos.
           EOF
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
