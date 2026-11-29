@@ -12,8 +12,8 @@ dpkg --print-architecture
 
 Use the matching package:
 
-- `amd64`: Intel/x86-64 Googlebook. Install the `bittergiggle_2.0.9_amd64.deb` package.
-- `arm64`: Qualcomm/Snapdragon Googlebook. Install the `bittergiggle_2.0.9_arm64.deb` package.
+- `amd64`: Intel/x86-64 Googlebook. Install the `bittergiggle_2.1.0_amd64.deb` package.
+- `arm64`: Qualcomm/Snapdragon Googlebook. Install the `bittergiggle_2.1.0_arm64.deb` package.
 
 The build workflow also produces a portable TAR.GZ for each architecture. The ARM64 build targets glibc 2.39 or newer; the x86-64 build targets glibc 2.35 or newer.
 
@@ -23,10 +23,10 @@ After downloading the artifact and making it available inside the Linux VM:
 
 ```bash
 sudo apt update
-sudo apt install ./bittergiggle_2.0.9_amd64.deb
+sudo apt install ./bittergiggle_2.1.0_amd64.deb
 ```
 
-For Snapdragon/ARM64, replace the filename with `bittergiggle_2.0.9_arm64.deb`.
+For Snapdragon/ARM64, replace the filename with `bittergiggle_2.1.0_arm64.deb`.
 
 Launch the app with:
 
@@ -66,3 +66,10 @@ Text fields, browser content, sliders and buttons keep their own keyboard intera
 Run **Actions → Build Bittergiggle Linux for Googlebook**. The workflow creates separate native builds on x86-64 and ARM64 runners, validates the bundled executable, and uploads a Debian package plus a portable archive for each architecture.
 
 These packages are for the Googlebook Debian Linux VM. They are not Android APKs and do not replace the native Googlebook/Android version.
+
+
+## Vídeos offline e personalização
+
+O menu `⬇ Baixar mídia` inclui quatro vídeos MP4 prontos, empacotados no aplicativo. Eles cobrem todas as combinações: imagem normal + áudio original; imagem normal + áudio invertido; imagem espelhada horizontalmente + áudio original; imagem espelhada horizontalmente + áudio invertido.
+
+A opção `PERSONALIZAR VÍDEO` permite escolher a imagem e o áudio separadamente e salvar a combinação correspondente sem internet, sem FFmpeg instalado e sem conversão durante o download.

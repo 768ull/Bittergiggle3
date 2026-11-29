@@ -23,13 +23,13 @@ from PySide6.QtMultimediaWidgets import QVideoWidget
 from PySide6.QtWebEngineCore import QWebEngineContextMenuRequest, QWebEngineDownloadRequest, QWebEnginePage, QWebEngineProfile, QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (
-    QApplication, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
+    QApplication, QComboBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
     QMainWindow, QMenu, QMessageBox, QProgressBar, QPushButton, QScrollArea,
     QSlider, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout,
     QWidget, QHeaderView, QAbstractItemView,
 )
 
-APP_VERSION = "2.0.9"
+APP_VERSION = "2.1.0"
 ARTWORK_SIZE = (960, 544)
 SHUTDOWN_SECONDS = 1.4
 PLAYBACK_SPEEDS = (0.50, 0.75, 1.00, 1.25, 1.50, 1.75, 2.00)
@@ -108,6 +108,7 @@ def self_test() -> None:
         resource_path("Bittergiggle-Video-Original.mp4"),
         resource_path("Bittergiggle-Video-Inverted.mp4"),
         resource_path("Bittergiggle-Video-Original-Art-Reversed-Audio.mp4"),
+        resource_path("Bittergiggle-Video-Inverted-Art-Original-Audio.mp4"),
     )
     for path in (artwork, inverted_artwork, original, reversed_audio, icon, original_download, reversed_download, *videos):
         if not path.is_file() or path.stat().st_size == 0:
@@ -131,8 +132,8 @@ def self_test() -> None:
             if stream.read(8)[4:8] != b"ftyp":
                 raise SystemExit(f"FAIL: contêiner MP4 inválido: {video}")
     print(
-        "PASS: artes normal/invertida 960x544, ícone, OGG, MP3 com capas "
-        "e três vídeos MP4 validados."
+        "PASS: artes normal/espelhada 960x544, ícone, OGG, MP3 com capas "
+        "e quatro vídeos MP4 validados."
     )
 
 
@@ -550,9 +551,10 @@ class MainWindow(QMainWindow):
             "⏱ altera a velocidade. Somente a faixa selecionada deve tocar.\n"
             "⚙ Em Configurações, escolha se a imagem também deve ficar invertida.\n\n"
             "📷 IMAGEM, VÍDEO E LINKS\n"
-            "📷 oferece a imagem original ou invertida. O botão de download oferece os áudios "
-            "e três vídeos: arte normal/áudio original, arte invertida/áudio invertido e arte "
-            "normal/áudio invertido. 🔗 abre os links oficiais do criador. "
+            "📷 oferece a imagem original ou espelhada. O botão de download oferece os áudios, "
+            "quatro vídeos offline e PERSONALIZAR VÍDEO. Na personalização, escolha "
+            "independentemente imagem normal/espelhada e áudio original/reproduzido de trás "
+            "para frente. 🔗 abre os links oficiais do criador. "
             "✕ fecha o navegador e volta para a arte."
         )
 
@@ -646,13 +648,19 @@ class MainWindow(QMainWindow):
     def show_audio_download_menu(self) -> None:
         menu = QMenu(self)
         menu.addAction("⬇ Áudio original", lambda: self.save_audio(False))
-        menu.addAction("⏪ Áudio invertido", lambda: self.save_audio(True))
+        menu.addAction("⏪ Áudio invertido (de trás para frente)", lambda: self.save_audio(True))
         menu.addSeparator()
-        menu.addAction("🎬 Vídeo: imagem normal + áudio original", lambda: self.save_video("original"))
-        menu.addAction("🎬 Vídeo: imagem invertida + áudio invertido", lambda: self.save_video("inverted"))
-        menu.addAction("🎬 Vídeo: imagem normal + áudio invertido", lambda: self.save_video("original_art_reversed_audio"))
+        menu.addAction("🎬 Vídeo: imagem normal + áudio original", lambda: self.save_video(False, False))
+        menu.addAction("🎬 Vídeo: imagem normal + áudio invertido", lambda: self.save_video(False, True))
+        menu.addAction("🎬 Vídeo: imagem espelhada + áudio invertido", lambda: self.save_video(True, True))
+        menu.addAction("🎬 Vídeo: imagem espelhada + áudio original", lambda: self.save_video(True, False))
         menu.addSeparator()
-        menu.addAction("Abrir pasta Downloads/Bittergiggle", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(download_dir("Bittergiggle")))))
+        menu.addAction("⚙ PERSONALIZAR VÍDEO...", self.show_video_customization_dialog)
+        menu.addSeparator()
+        menu.addAction(
+            "Abrir pasta Downloads/Bittergiggle",
+            lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(download_dir("Bittergiggle")))),
+        )
         menu.exec(self.sender().mapToGlobal(self.sender().rect().bottomLeft()))
 
     def save_audio(self, reversed_audio: bool) -> None:
@@ -671,18 +679,60 @@ class MainWindow(QMainWindow):
         except OSError as exc:
             QMessageBox.critical(self, "Falha no download", f"Não foi possível salvar o áudio.\n{exc}")
 
-    def save_video(self, variant: str) -> None:
+    def show_video_customization_dialog(self) -> None:
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Personalizar vídeo")
+        dialog.setMinimumWidth(390)
+        dialog.setStyleSheet(
+            "QDialog{background:#111713;color:white}"
+            "QLabel{color:white;font-size:13px}"
+            "QComboBox{background:#19231b;color:white;border:1px solid #526653;"
+            "border-radius:7px;padding:8px;min-height:30px}"
+            "QPushButton{background:#314234;color:white;border:1px solid #566b59;"
+            "border-radius:7px;padding:8px 14px;min-height:34px}"
+            "QPushButton:hover{background:#405744}"
+        )
+        layout = QVBoxLayout(dialog)
+        layout.setContentsMargins(18, 18, 18, 18)
+        layout.setSpacing(10)
+        layout.addWidget(QLabel("Escolha separadamente a imagem e o áudio do vídeo:"))
+
+        layout.addWidget(QLabel("POSIÇÃO DA IMAGEM"))
+        image_choice = QComboBox(dialog)
+        image_choice.addItem("Imagem normal", False)
+        image_choice.addItem("Imagem espelhada horizontalmente", True)
+        image_choice.setCurrentIndex(1 if self.reverse_enabled and self.artwork_inverts_with_audio else 0)
+        layout.addWidget(image_choice)
+
+        layout.addWidget(QLabel("DIREÇÃO DO ÁUDIO"))
+        audio_choice = QComboBox(dialog)
+        audio_choice.addItem("Áudio original", False)
+        audio_choice.addItem("Áudio invertido (de trás para frente)", True)
+        audio_choice.setCurrentIndex(1 if self.reverse_enabled else 0)
+        layout.addWidget(audio_choice)
+
+        buttons = QHBoxLayout()
+        buttons.addStretch(1)
+        cancel_button = QPushButton("CANCELAR", dialog)
+        cancel_button.clicked.connect(dialog.reject)
+        download_button = QPushButton("BAIXAR VÍDEO", dialog)
+        download_button.setDefault(True)
+        download_button.clicked.connect(dialog.accept)
+        buttons.addWidget(cancel_button)
+        buttons.addWidget(download_button)
+        layout.addLayout(buttons)
+
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.save_video(bool(image_choice.currentData()), bool(audio_choice.currentData()))
+
+    def save_video(self, mirrored_artwork: bool, reversed_audio: bool) -> None:
         assets = {
-            "original": ("Bittergiggle-Video-Original.mp4", "Imagem-Normal-Audio-Original"),
-            "inverted": ("Bittergiggle-Video-Inverted.mp4", "Imagem-Invertida-Audio-Invertido"),
-            "original_art_reversed_audio": (
-                "Bittergiggle-Video-Original-Art-Reversed-Audio.mp4",
-                "Imagem-Normal-Audio-Invertido",
-            ),
+            (False, False): ("Bittergiggle-Video-Original.mp4", "Imagem-Normal-Audio-Original"),
+            (False, True): ("Bittergiggle-Video-Original-Art-Reversed-Audio.mp4", "Imagem-Normal-Audio-Invertido"),
+            (True, False): ("Bittergiggle-Video-Inverted-Art-Original-Audio.mp4", "Imagem-Espelhada-Audio-Original"),
+            (True, True): ("Bittergiggle-Video-Inverted.mp4", "Imagem-Espelhada-Audio-Invertido"),
         }
-        if variant not in assets:
-            return
-        asset, label = assets[variant]
+        asset, label = assets[(bool(mirrored_artwork), bool(reversed_audio))]
         source = resource_path(asset)
         timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
         target = unique_path(

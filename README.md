@@ -3,8 +3,8 @@
 ## Downloads nas versões oficiais
 
 - **Android / Google TV / Android TV / Googlebook — APK 1.5.23:** [abrir versão e baixar APK](https://github.com/768ull/Bittergiggle3/releases/tag/v1.5.23)
-- **Googlebook Linux — 2.0.9:** [abrir versão e baixar DEB/TAR.GZ para x86_64 e ARM64](https://github.com/768ull/Bittergiggle3/releases/tag/googlebook-linux-v2.0.9)
-- **Windows e Linux desktop — 2.0.9:** [abrir versão desktop](https://github.com/768ull/Bittergiggle3/releases/tag/desktop-v2.0.9)
+- **Googlebook Linux — 2.1.0:** [abrir versão e baixar DEB/TAR.GZ para x86_64 e ARM64](https://github.com/768ull/Bittergiggle3/releases/tag/googlebook-linux-v2.1.0)
+- **Windows e Linux desktop — 2.1.0:** [abrir versão desktop](https://github.com/768ull/Bittergiggle3/releases/tag/desktop-v2.1.0)
 
 Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e menu de links do criador.
 
@@ -91,12 +91,12 @@ O mesmo repositório também contém a edição desktop, independente do aplicat
 - **Linux desktop tradicional (x86_64):** AppImage, DEB, RPM e TAR.GZ portátil.
 - **Googlebook Linux:** DEB e TAR.GZ portáteis para x86_64/amd64 e ARM64/aarch64, publicados em uma versão própria.
 
-A versão desktop 2.0.9 usa uma interface nativa, navegador Chromium interno, gerenciador de downloads, visualizador de mídia e controles de música original/invertida. Também oferece salvar arte normal/invertida e baixar os três vídeos: imagem normal + áudio original, imagem espelhada horizontalmente + áudio invertido e imagem normal + áudio invertido. Os downloads de áudio incluem metadados e capa incorporada. Consulte [DESKTOP_README.md](DESKTOP_README.md).
+A versão desktop 2.1.0 usa uma interface nativa, navegador Chromium interno, gerenciador de downloads, visualizador de mídia e controles de música original/invertida. Também oferece salvar arte normal/espelhada e baixar quatro vídeos offline, cobrindo todas as combinações de imagem normal/espelhada e áudio original/invertido. O menu **PERSONALIZAR VÍDEO** permite escolher a imagem e o áudio separadamente. Os downloads de áudio incluem metadados e capa incorporada. Consulte [DESKTOP_README.md](DESKTOP_README.md).
 
 ### Compilação desktop
 
-A ação independente **Build Bittergiggle Desktop 2.0.9 for Windows and Linux** está em [Actions](https://github.com/768ull/Bittergiggle3/actions/workflows/build-desktop.yml). Ela pode ser iniciada manualmente em **Actions → Build Bittergiggle Desktop 2.0.9 for Windows and Linux → Run workflow**.
+A ação independente **Build Bittergiggle Desktop 2.1.0 for Windows and Linux** está em [Actions](https://github.com/768ull/Bittergiggle3/actions/workflows/build-desktop.yml). Ela pode ser iniciada manualmente em **Actions → Build Bittergiggle Desktop 2.0.9 for Windows and Linux → Run workflow**.
 
 ### Pacotes Linux para Googlebook
 
-A edição Linux preparada para o Terminal do Googlebook tem uma ação própria: [Build Bittergiggle Linux for Googlebook](https://github.com/768ull/Bittergiggle3/actions/workflows/build-googlebook-linux.yml). Ela compila o aplicativo nativamente para **x86_64/amd64** e **ARM64/aarch64**, produzindo um pacote Debian `.deb` e um arquivo portátil `.tar.gz` para cada arquitetura. Depois de uma compilação bem-sucedida na branch `googlebook-support`, os quatro arquivos são publicados automaticamente na [versão Googlebook Linux 2.0.9](https://github.com/768ull/Bittergiggle3/releases/tag/googlebook-linux-v2.0.9). Consulte [GOOGLEBOOK-LINUX.md](GOOGLEBOOK-LINUX.md) para identificar a arquitetura, instalar e iniciar o aplicativo na VM Debian.
+A edição Linux preparada para o Terminal do Googlebook tem uma ação própria: [Build Bittergiggle Linux for Googlebook](https://github.com/768ull/Bittergiggle3/actions/workflows/build-googlebook-linux.yml). Ela compila o aplicativo nativamente para **x86_64/amd64** e **ARM64/aarch64**, produzindo um pacote Debian `.deb` e um arquivo portátil `.tar.gz` para cada arquitetura. Depois de uma compilação bem-sucedida na branch `googlebook-support`, os quatro arquivos são publicados automaticamente na [versão Googlebook Linux 2.1.0](https://github.com/768ull/Bittergiggle3/releases/tag/googlebook-linux-v2.1.0). Consulte [GOOGLEBOOK-LINUX.md](GOOGLEBOOK-LINUX.md) para identificar a arquitetura, instalar e iniciar o aplicativo na VM Debian.

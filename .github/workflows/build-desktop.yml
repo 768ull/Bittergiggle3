@@ -1,12 +1,12 @@
-name: Build Bittergiggle Desktop 2.0.9 for Windows and Linux
+name: Build Bittergiggle Desktop 2.1.0 for Windows and Linux
 
 concurrency:
-  group: bittergiggle-desktop-2.0.9-${{ github.ref }}
+  group: bittergiggle-desktop-2.1.0-${{ github.ref }}
   cancel-in-progress: false
 
 on:
   push:
-    branches: [main]
+    branches: [main, googlebook-support]
     paths:
       - "desktop/**"
       - "scripts/prepare_desktop_assets.py"
@@ -33,12 +33,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="desktop-v2.0.9"
+          tag="desktop-v2.1.0"
           notes="$RUNNER_TEMP/bittergiggle-desktop-release.md"
           cat > "$notes" <<'EOF'
-          ## Bittergiggle Desktop 2.0.9 — Windows and Linux
+          ## Bittergiggle Desktop 2.1.0 — Windows and Linux
 
-          A complete desktop edition based on the original Windows/Linux project, expanded to match the desktop equivalents of Bittergiggle Android 1.5.19.
+          A complete desktop edition based on the original Windows/Linux project, updated to match the new offline video and customization features in Bittergiggle Android 1.5.23.
 
           - Native desktop application with the original 960x544 artwork and verified PS Vita media.
           - Original and genuinely time-reversed looping soundtracks, pause/resume and saved playback speed from 0.5x to 2.0x.
@@ -46,7 +46,8 @@ jobs:
           - Download the original or time-reversed soundtrack as MP3 with embedded ID3 cover art; the reversed file uses a horizontally mirrored version of the Light Electronic album artwork.
           - Save the original or horizontally mirrored main artwork from the photo menu.
           - Settings can keep the artwork normal while the reversed soundtrack is selected, or invert it together with ⏪.
-          - Download three offline MP4 combinations: normal artwork/original audio, mirrored artwork/reversed audio, and normal artwork/reversed audio.
+          - Download four offline MP4 combinations: normal artwork/original audio, normal artwork/reversed audio, mirrored artwork/reversed audio, and mirrored artwork/original audio.
+          - PERSONALIZAR VÍDEO provides independent image and audio selectors; all four choices are bundled as pre-rendered MP4 files, so downloads need neither FFmpeg nor internet access.
           - Audio metadata includes Cipher, Kevin MacLeod, Light Electronic and the Creative Commons Attribution 4.0 credit.
           - Creator links and an integrated Chromium-based browser with address/search, back, forward, home, reload and zoom.
           - A 📘 Tutorial button directly below 🌐 Navegador on the main screen explains navigation, downloads and the automatic Downloads/BG Download folder.
@@ -61,9 +62,9 @@ jobs:
           Windows installers are not Authenticode-signed. Linux packages are not GPG-signed. SHA256SUMS.txt and a combined installer ZIP are generated after both platform jobs pass.
           EOF
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --draft --title "Bittergiggle Desktop for Windows and Linux 2.0.9" --notes-file "$notes"
+            gh release edit "$tag" --draft --title "Bittergiggle Desktop for Windows and Linux 2.1.0" --notes-file "$notes"
           else
-            gh release create "$tag" --draft --title "Bittergiggle Desktop for Windows and Linux 2.0.9" --notes-file "$notes" --target "$GITHUB_SHA"
+            gh release create "$tag" --draft --title "Bittergiggle Desktop for Windows and Linux 2.1.0" --notes-file "$notes" --target "$GITHUB_SHA"
           fi
 
   windows:
@@ -124,7 +125,7 @@ jobs:
             "dist-packages/windows/Bittergiggle-for-the-Windows-x64.msi",
             "dist-packages/windows/Bittergiggle-for-the-Windows-Portable-x64.zip"
           )
-          gh release upload desktop-v2.0.9 @releaseAssets --clobber
+          gh release upload desktop-v2.1.0 @releaseAssets --clobber
           if ($LASTEXITCODE -ne 0) { throw "Could not upload Windows packages" }
 
   linux:
@@ -181,7 +182,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release upload desktop-v2.0.9 dist-packages/linux/* --clobber
+          gh release upload desktop-v2.1.0 dist-packages/linux/* --clobber
 
   publish:
     name: Validate all seven packages and publish release
@@ -195,7 +196,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="desktop-v2.0.9"
+          tag="desktop-v2.1.0"
           mkdir -p release-assets
           gh release download "$tag" --dir release-assets
           cd release-assets
@@ -205,8 +206,8 @@ jobs:
             "Bittergiggle-for-the-Windows-x64.msi"
             "Bittergiggle-for-the-Windows-Portable-x64.zip"
             "Bittergiggle-for-the-Linux-x86_64.AppImage"
-            "bittergiggle_2.0.9_amd64.deb"
-            "bittergiggle-2.0.9-1.x86_64.rpm"
+            "bittergiggle_2.1.0_amd64.deb"
+            "bittergiggle-2.1.0-1.x86_64.rpm"
             "Bittergiggle-for-the-Linux-Portable-x86_64.tar.gz"
           )
           for asset in "${expected[@]}"; do
@@ -214,7 +215,7 @@ jobs:
             echo "Verified $asset: $(stat -c '%s bytes' "$asset")"
           done
           cat > LEIA-ME.txt <<'EOF'
-          BITTERGIGGLE DESKTOP 2.0.9 — WINDOWS / LINUX
+          BITTERGIGGLE DESKTOP 2.1.0 — WINDOWS / LINUX
 
           WINDOWS
           - EXE: Bittergiggle-for-the-Windows-Setup.exe
@@ -223,8 +224,8 @@ jobs:
 
           LINUX x86_64
           - AppImage: Bittergiggle-for-the-Linux-x86_64.AppImage
-          - DEB: bittergiggle_2.0.9_amd64.deb
-          - RPM: bittergiggle-2.0.9-1.x86_64.rpm
+          - DEB: bittergiggle_2.1.0_amd64.deb
+          - RPM: bittergiggle-2.1.0-1.x86_64.rpm
           - Portable: Bittergiggle-for-the-Linux-Portable-x86_64.tar.gz
 
           The internal browser is Chromium-based and opens inside Bittergiggle. Audio files are saved in Downloads/Bittergiggle; browser downloads use Downloads/BG Download.

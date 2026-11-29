@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <Product Id="*" Name="Bittergiggle for the Windows" Language="1033"
-           Version="2.0.9" Manufacturer="Bittergiggle"
+           Version="2.1.0" Manufacturer="Bittergiggle"
            UpgradeCode="D3B45136-F132-4D37-9FC6-FB831F9F5F6A">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64" />
     <MajorUpgrade DowngradeErrorMessage="A newer version of Bittergiggle for the Windows is already installed." />

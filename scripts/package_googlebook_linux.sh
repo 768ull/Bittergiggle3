@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(pwd)"
 BUNDLE="$ROOT/dist/Bittergiggle"
-VERSION="2.0.9"
+VERSION="2.1.0"
 PACKAGES="$ROOT/dist-packages/googlebook-linux"
 mkdir -p "$PACKAGES"
 test -x "$BUNDLE/Bittergiggle"
