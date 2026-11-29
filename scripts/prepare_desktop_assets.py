@@ -10,7 +10,7 @@ import zipfile
 from pathlib import Path
 
 import imageio_ffmpeg
-from PIL import Image
+from PIL import Image, ImageOps
 
 from prepare_cipher_cover import prepare_cipher_cover
 
@@ -214,7 +214,7 @@ def main() -> None:
     create_download_video(artwork_path, reverse_path, video_original_art_reversed_audio, "creating original-artwork/reversed-audio video")
 
     manifest = {
-        "version": "2.0.4",
+        "version": "2.0.8",
         "artwork": {
             "file": "Bittergiggle.png", "source": "resources/bittergiggle.png",
             "dimensions": "960x544", "sha256": digest(extracted["resources/bittergiggle.png"]),
