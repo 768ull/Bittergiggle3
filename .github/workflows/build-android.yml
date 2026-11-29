@@ -407,11 +407,12 @@ jobs:
           - Pressionar uma imagem por alguns instantes abre uma tela própria do Bittergiggle, com prévia e botões grandes SALVAR IMAGEM/CANCELAR.
           - O botão SALVAR IMAGEM inicia o download da imagem na pasta Downloads/BG Download, sem depender da janela padrão do Android.
           - Botão ⬇ dentro do navegador mostra o progresso e a lista dos downloads recentes da sessão.
-          - Botão de imagem salva somente a arte estática original, sem barras pretas ou controles da interface, em Pictures/Bittergiggle.
+          - O botão 📷 abre um menu para salvar a arte estática original ou invertida, sem barras pretas ou controles da interface, em Pictures/Bittergiggle.
           - O botão de download salva a trilha original ou invertida como MP3 com metadados ID3 e capa do álbum Light Electronic incorporada; o normal usa a capa original e o invertido usa a capa em negativo.
           - O botão ⬇ oferece áudio original/invertido e três vídeos MP4 offline: imagem normal + áudio original, imagem invertida + áudio invertido e imagem normal + áudio invertido.
           - O botão 📷 oferece salvar a arte original ou a versão com as cores invertidas.
           - O botão ⏪ também inverte a imagem por padrão; ⚙️ Configurações permite desligar essa sincronização, mantendo o áudio invertido normalmente.
+          - O botão ⚙️ Configurações fica na tela inicial, logo abaixo do botão 📘 Tutorial, e guarda a preferência de inversão da arte.
           - Os vídeos são gerados e validados pelo FFmpeg durante a compilação; o download no aparelho não precisa de internet nem de FFmpeg.
           - Os arquivos exportados identificam Cipher, Kevin MacLeod e Light Electronic e mantêm os créditos da licença Creative Commons Attribution 4.0 nos metadados.
           - Arte e música permanecem empacotadas dentro do APK.
