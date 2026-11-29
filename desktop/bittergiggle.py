@@ -17,7 +17,7 @@ if hasattr(os, "geteuid") and os.geteuid() == 0:
     os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
 
 from PySide6.QtCore import QEasingCurve, QEvent, QPropertyAnimation, Qt, QTimer, QUrl, QSettings, QStandardPaths
-from PySide6.QtGui import QAction, QDesktopServices, QIcon, QImage, QKeySequence, QPixmap, QShortcut
+from PySide6.QtGui import QAction, QDesktopServices, QIcon, QImage, QKeyEvent, QKeySequence, QPixmap, QShortcut
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtMultimediaWidgets import QVideoWidget
 from PySide6.QtWebEngineCore import QWebEngineContextMenuRequest, QWebEngineDownloadRequest, QWebEnginePage, QWebEngineProfile, QWebEngineSettings
@@ -383,18 +383,6 @@ class MainWindow(QMainWindow):
         escape_shortcut.activated.connect(self.handle_escape_shortcut)
         self.shortcuts.append(escape_shortcut)
 
-        space_shortcut = QShortcut(QKeySequence(Qt.Key.Key_Space), self)
-        space_shortcut.activated.connect(self.handle_space_shortcut)
-        self.shortcuts.append(space_shortcut)
-        reverse_shortcut = QShortcut(QKeySequence("R"), self)
-        reverse_shortcut.activated.connect(self.handle_reverse_shortcut)
-        self.shortcuts.append(reverse_shortcut)
-        address_shortcut = QShortcut(QKeySequence("Ctrl+L"), self)
-        address_shortcut.activated.connect(self.focus_address_bar)
-        self.shortcuts.append(address_shortcut)
-        downloads_shortcut = QShortcut(QKeySequence("Ctrl+D"), self)
-        downloads_shortcut.activated.connect(self.show_downloads)
-        self.shortcuts.append(downloads_shortcut)
 
         self.speed_button.setText(f"⏱ {self.playback_speed:g}×")
         self.update_audio_buttons()
@@ -863,18 +851,46 @@ class MainWindow(QMainWindow):
             and (focus is self.web_view or self.web_view.isAncestorOf(focus))
         )
 
-    def handle_space_shortcut(self) -> None:
-        if not self._keyboard_shortcut_should_yield():
-            self.toggle_pause()
-
-    def handle_reverse_shortcut(self) -> None:
-        if not self._keyboard_shortcut_should_yield():
-            self.toggle_audio_direction()
-
     def focus_address_bar(self) -> None:
         self.stack.setCurrentWidget(self.browser_page)
         self.address_bar.setFocus()
         self.address_bar.selectAll()
+
+    def eventFilter(self, watched, event) -> bool:  # noqa: N802 - Qt override
+        if isinstance(event, QKeyEvent) and event.type() == QEvent.Type.KeyPress:
+            if event.isAutoRepeat():
+                return super().eventFilter(watched, event)
+
+            focus = QApplication.focusWidget()
+            editing_text = isinstance(focus, QLineEdit)
+            browser_focused = bool(
+                focus is not None and self.web_view is not None
+                and (focus is self.web_view or self.web_view.isAncestorOf(focus))
+            )
+            control_pressed = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
+
+            if control_pressed and event.key() == Qt.Key.Key_L:
+                self.focus_address_bar()
+                event.accept()
+                return True
+            if control_pressed and event.key() == Qt.Key.Key_D:
+                self.show_downloads()
+                event.accept()
+                return True
+
+            if not editing_text and not browser_focused:
+                if event.key() == Qt.Key.Key_Space and not isinstance(focus, (QPushButton, QSlider)):
+                    self.toggle_pause()
+                    event.accept()
+                    return True
+                if (event.key() == Qt.Key.Key_R
+                        and not event.modifiers()
+                        and not isinstance(focus, (QPushButton, QSlider))):
+                    self.toggle_audio_direction()
+                    event.accept()
+                    return True
+
+        return super().eventFilter(watched, event)
 
     def handle_escape_shortcut(self) -> None:
         if self.stack.currentWidget() == self.browser_page:
@@ -944,6 +960,7 @@ def main() -> int:
     app.setApplicationVersion(APP_VERSION)
     app.setWindowIcon(QIcon(str(resource_path("Bittergiggle-icon.png"))))
     window = MainWindow()
+    app.installEventFilter(window)
     window.show()
     return app.exec()
 
