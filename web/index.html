@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bittergiggle Web 1.0.0</title>
+<meta name="description" content="Edição para navegador do Bittergiggle, baseada no Bittergiggle Android 1.5.19.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main id="screen" aria-label="Bittergiggle">
+  <img id="artwork" src="assets/bittergiggle_background.png"
+       alt="Arte principal do Bittergiggle" draggable="false">
+
+  <div id="exitFade"></div>
+
+  <nav id="controls" aria-label="Controles do Bittergiggle">
+    <button id="exitButton" class="ctrl" type="button" title="Sair" aria-label="Sair">✕</button>
+    <button id="speedButton" class="ctrl" type="button" title="Velocidade do áudio" aria-label="Velocidade do áudio">⏱️</button>
+    <button id="photoButton" class="ctrl" type="button" title="Salvar arte" aria-label="Salvar arte">📷</button>
+    <button id="downloadButton" class="ctrl" type="button" title="Downloads" aria-label="Downloads">⬇️</button>
+    <button id="playPauseButton" class="ctrl" type="button" title="Pausar ou retomar" aria-label="Pausar ou retomar">⏸️</button>
+    <button id="reverseButton" class="ctrl" type="button" title="Trilha invertida" aria-label="Trilha invertida">⏪</button>
+    <button id="linksButton" class="ctrl" type="button" title="Links do criador" aria-label="Links do criador">🔗</button>
+    <button id="browserButton" class="ctrl" type="button" title="Navegador" aria-label="Navegador">🌐</button>
+    <button id="tutorialButton" class="ctrl" type="button" title="Tutorial do navegador" aria-label="Tutorial do navegador">📘</button>
+    <button id="settingsButton" class="ctrl" type="button" title="Configurações" aria-label="Configurações">⚙️</button>
+  </nav>
+
+  <!-- ⏱️ Velocidade -->
+  <section id="speedMenu" class="overlay hidden" role="dialog" aria-label="Velocidade do áudio">
+    <div class="panel">
+      <header class="panel-header"><h2>⏱️ Velocidade do áudio</h2><button class="close" type="button" data-close="speedMenu">✕</button></header>
+      <div id="speedOptions"></div>
+    </div>
+  </section>
+
+  <!-- 📷 Salvar arte -->
+  <section id="photoMenu" class="overlay hidden" role="dialog" aria-label="Salvar arte">
+    <div class="panel">
+      <header class="panel-header"><h2>📷 Salvar imagem</h2><button class="close" type="button" data-close="photoMenu">✕</button></header>
+      <button class="row" type="button" data-save-art="original"><strong>Arte original</strong><span>Sem barras pretas ou controles.</span></button>
+      <button class="row" type="button" data-save-art="negative"><strong>Arte com as cores invertidas</strong><span>Versão em negativo da arte principal.</span></button>
+      <button class="row" type="button" data-save-art="mirrored"><strong>Arte espelhada horizontalmente</strong><span>Versão espelhada usada com a trilha invertida.</span></button>
+    </div>
+  </section>
+
+  <!-- ⬇️ Downloads -->
+  <section id="downloadMenu" class="overlay hidden" role="dialog" aria-label="Downloads">
+    <div class="panel">
+      <header class="panel-header"><h2>⬇️ Downloads</h2><button class="close" type="button" data-close="downloadMenu">✕</button></header>
+      <button class="row" type="button" data-download="bittergiggle_download_original.mp3"><strong>MP3 da trilha original</strong><span>Com capa Light Electronic e metadados ID3.</span></button>
+      <button class="row" type="button" data-download="bittergiggle_download_reverse.mp3"><strong>MP3 da trilha invertida</strong><span>Com capa em negativo e metadados ID3.</span></button>
+      <button class="row" type="button" data-download="bittergiggle_video_original.mp4"><strong>Vídeo: arte normal + áudio original</strong><span>MP4 offline.</span></button>
+      <button class="row" type="button" data-download="bittergiggle_video_reversed.mp4"><strong>Vídeo: arte espelhada + áudio invertido</strong><span>MP4 offline.</span></button>
+      <button class="row" type="button" data-download="bittergiggle_video_original_art_reversed_audio.mp4"><strong>Vídeo: arte normal + áudio invertido</strong><span>MP4 offline.</span></button>
+      <h3>Downloads desta sessão</h3>
+      <ul id="sessionDownloads" class="session-list"></ul>
+    </div>
+  </section>
+
+  <!-- 🔗 Links do criador -->
+  <section id="linksMenu" class="overlay hidden" role="dialog" aria-label="Links do criador">
+    <div class="panel">
+      <header class="panel-header"><h2>🔗 Links do criador</h2><button class="close" type="button" data-close="linksMenu">✕</button></header>
+      <div id="creatorLinks"></div>
+    </div>
+  </section>
+
+  <!-- ⚙️ Configurações -->
+  <section id="settingsOverlay" class="overlay hidden" role="dialog" aria-label="Configurações">
+    <div class="panel">
+      <header class="panel-header"><h2>⚙️ Configurações</h2><button class="close" type="button" data-close="settingsOverlay">✕</button></header>
+      <button class="row" type="button" id="settingsArtworkToggle"></button>
+      <p class="note">A preferência de inverter a imagem fica salva no navegador. A pausa manual (⏸️) fica apenas na memória da sessão.</p>
+    </div>
+  </section>
+
+  <!-- 📘 Tutorial -->
+  <section id="tutorialOverlay" class="overlay hidden" role="dialog" aria-label="Tutorial do navegador">
+    <div class="panel">
+      <header class="panel-header"><h2>📘 Tutorial do navegador</h2><button class="close" type="button" data-close="tutorialOverlay">✕</button></header>
+      <div class="tutorial">
+        <p>🌐 O navegador interno abre páginas dentro do Bittergiggle Web.</p>
+        <p>🔎 Digite um endereço HTTP/HTTPS na barra; texto sem aparência de domínio é pesquisado pelo Google.</p>
+        <p>⬅️➡️ Use voltar e avançar; 🏠 volta à página inicial do Google; 🔄 atualiza a página.</p>
+        <p>↗️ Alguns sites, como o próprio Google, proíbem ser exibidos dentro de outra página. Quando isso acontecer, use o botão ↗️ para abrir o endereço em uma nova aba.</p>
+        <p>⬇️ Downloads de arquivos nas páginas são salvos na pasta de downloads do seu navegador.</p>
+        <p>🎵 A trilha sonora continua tocando enquanto você navega; a perda de foco da aba não a pausa.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 🌐 Navegador -->
+  <section id="browserOverlay" class="overlay hidden" role="dialog" aria-label="Navegador">
+    <div class="browser">
+      <header class="browser-header">
+        <span class="browser-title">🌐 Navegador</span>
+        <button class="close" type="button" data-close="browserOverlay">✕</button>
+      </header>
+      <form id="browserForm" class="browser-address-row">
+        <input id="browserAddress" type="text" inputmode="url" placeholder="Pesquisar ou digitar endereço" autocomplete="off" spellcheck="false">
+        <button type="submit">Ir</button>
+      </form>
+      <div class="browser-toolbar">
+        <button type="button" id="browserBack" title="Voltar">⬅️</button>
+        <button type="button" id="browserForward" title="Avançar">➡️</button>
+        <button type="button" id="browserHome" title="Página inicial (Google)">🏠</button>
+        <button type="button" id="browserReload" title="Atualizar">🔄</button>
+        <button type="button" id="browserOpenTab" title="Abrir em nova aba">↗️</button>
+      </div>
+      <iframe id="browserFrame" title="Página do navegador interno" referrerpolicy="no-referrer"></iframe>
+    </div>
+  </section>
+
+  <!-- Prévia de imagem (toque longo) -->
+  <section id="imagePreviewOverlay" class="overlay hidden" role="dialog" aria-label="Prévia da imagem">
+    <div class="panel preview-panel">
+      <img id="imagePreviewImg" alt="Prévia da arte do Bittergiggle">
+      <button class="big" type="button" id="saveImageFromPreview">SALVAR IMAGEM</button>
+      <button class="big secondary" type="button" data-close="imagePreviewOverlay">CANCELAR</button>
+    </div>
+  </section>
+
+  <!-- Tela de saída -->
+  <section id="exitScreen" class="overlay hidden" role="dialog" aria-label="Bittergiggle encerrado">
+    <div class="panel exit-panel">
+      <p>Bittergiggle foi encerrado.</p>
+      <button class="big" type="button" id="reenterButton">▶ Entrar novamente</button>
+    </div>
+  </section>
+</main>
+
+<audio id="audioOriginal" src="assets/bittergiggle_theme.mp3" loop preload="auto"></audio>
+<audio id="audioReverse" src="assets/bittergiggle_theme_reverse.mp3" loop preload="auto"></audio>
+<script src="app.js"></script>
+</body>
+</html>

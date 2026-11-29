@@ -1,0 +1,116 @@
+name: Build and deploy Bittergiggle Web 1.0.0
+
+# Publishes the browser edition to GitHub Pages. This workflow only adds the
+# web edition; it does not modify the Android or desktop outputs.
+concurrency:
+  group: bittergiggle-web-pages
+  cancel-in-progress: true
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "scripts/extract_media.py"
+      - "scripts/prepare_cipher_cover.py"
+      - ".github/workflows/build-web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    name: Extract media and build the static site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install media tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg python3-pil
+
+      - name: Extract artwork and soundtrack with the same pipeline as Android
+        run: python3 scripts/extract_media.py
+
+      - name: Copy media into the web edition
+        run: |
+          set -euo pipefail
+          mkdir -p web/assets
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image, ImageOps
+
+          drawable = Path("app/src/main/res/drawable-nodpi")
+          out = Path("web/assets")
+          out.mkdir(parents=True, exist_ok=True)
+
+          sources = [p for p in drawable.glob("bittergiggle_background.*")
+                     if p.stem == "bittergiggle_background"]
+          if not sources:
+              raise SystemExit("No bittergiggle_background.* artwork was generated")
+          source = sources[0]
+
+          with Image.open(source) as handle:
+              artwork = ImageOps.exif_transpose(handle).convert("RGBA")
+
+          artwork.save(out / "bittergiggle_background.png", "PNG", optimize=True)
+          ImageOps.mirror(artwork).save(
+              out / "bittergiggle_background_mirrored.png", "PNG", optimize=True)
+
+          flattened = Image.new("RGB", artwork.size, (255, 255, 255))
+          flattened.paste(artwork, mask=artwork.split()[-1])
+          ImageOps.invert(flattened).save(
+              out / "bittergiggle_background_negative.png", "PNG", optimize=True)
+          PY
+          test -s app/src/main/res/raw/bittergiggle_theme.mp3
+          cp app/src/main/res/raw/bittergiggle_theme.mp3 web/assets/
+          test -s app/src/main/res/raw/bittergiggle_theme_reverse.mp3
+          cp app/src/main/res/raw/bittergiggle_theme_reverse.mp3 web/assets/
+          test -s app/src/main/res/raw/bittergiggle_download_original.mp3
+          cp app/src/main/res/raw/bittergiggle_download_original.mp3 web/assets/
+          test -s app/src/main/res/raw/bittergiggle_download_reverse.mp3
+          cp app/src/main/res/raw/bittergiggle_download_reverse.mp3 web/assets/
+          for video in \
+            app/src/main/res/raw/bittergiggle_video_original.mp4 \
+            app/src/main/res/raw/bittergiggle_video_reversed.mp4 \
+            app/src/main/res/raw/bittergiggle_video_original_art_reversed_audio.mp4; do
+            test -s "$video" || { echo "::error::Missing generated video: $video"; exit 1; }
+            cp "$video" web/assets/
+          done
+          for asset in \
+            web/assets/bittergiggle_background.png \
+            web/assets/bittergiggle_background_mirrored.png \
+            web/assets/bittergiggle_background_negative.png \
+            web/assets/bittergiggle_theme.mp3 \
+            web/assets/bittergiggle_theme_reverse.mp3; do
+            test -s "$asset" || { echo "::error::Missing web asset: $asset"; exit 1; }
+            echo "Verified web asset: $asset ($(stat -c '%s' "$asset") bytes)"
+          done
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: web
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: [build]
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
