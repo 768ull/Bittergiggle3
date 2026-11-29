@@ -1,18 +1,21 @@
 /* Bittergiggle PWA — cache do shell e da mídia principal. */
 'use strict';
 
-const CACHE_NAME = 'bittergiggle-pwa-v2';
+const CACHE_NAME = 'bittergiggle-pwa-v3';
 const CORE_FILES = [
   './',
   './index.html',
-  './styles.css?v=20261129-layout-restored-3',
-  './app.js?v=20261129-first-tap-audio',
+  './styles.css?v=20261129-android-parity-1',
+  './app.js?v=20261129-android-parity-1',
   './manifest.webmanifest',
   './icons/pwa-192.png',
   './icons/pwa-512.png',
   './assets/bittergiggle_background.png',
   './assets/bittergiggle_background_mirrored.png',
   './assets/bittergiggle_background_negative.png',
+  './assets/bittergiggle_alt_arms_open.webp',
+  './assets/bittergiggle_alt_close_up.webp',
+  './assets/bittergiggle_alt_close_up_black.webp',
   './assets/bittergiggle_theme.mp3',
   './assets/bittergiggle_theme_reverse.mp3'
 ];
