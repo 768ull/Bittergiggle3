@@ -73,22 +73,52 @@ jobs:
           path: ~/.android/debug.keystore
           key: bittergiggle-pwa-signing-key-v1
 
-      - name: Build PWA APK
+      - name: Build, align and sign PWA APK with V1, V2, V3 and separate V4
         run: |
           set -euo pipefail
-          gradle -p pwa-android --no-daemon --max-workers=1 clean :app:assembleDebug
-          apk="pwa-android/app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$apk"
+          gradle -p pwa-android --no-daemon --max-workers=1 clean :app:assembleRelease
+          unsigned="pwa-android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$unsigned"
+
+          key="$HOME/.android/debug.keystore"
+          test -s "$key" || { echo "::error::The dedicated PWA signing key was not restored or generated."; exit 1; }
+
+          apk="Bittergiggle-PWA-1.0.2.apk"
+          cp "$unsigned" "$apk"
+
+          # Release signing already writes V1, V2 and V3 into the APK.
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/pwa-signatures-before-v4.txt"
+          grep -Fq "Verified using v1 scheme (JAR signing): true" "$RUNNER_TEMP/pwa-signatures-before-v4.txt"
+          grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" "$RUNNER_TEMP/pwa-signatures-before-v4.txt"
+          grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" "$RUNNER_TEMP/pwa-signatures-before-v4.txt"
+
+          # V4 is intentionally generated as a separate .idsig sidecar.
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
+            --v4-signing-enabled only \
+            --ks "$key" \
+            --ks-pass pass:android \
+            --ks-key-alias androiddebugkey \
+            --key-pass pass:android \
+            "$apk"
+
+          test -s "$apk.idsig"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/pwa-badging.txt"
-          grep -Fq "package: name='com.bittergiggle.pwa' versionCode='2' versionName='1.0.1'" "$RUNNER_TEMP/pwa-badging.txt"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$apk"
-          cp "$apk" Bittergiggle-PWA-1.0.1.apk
+          grep -Fq "package: name='com.bittergiggle.pwa' versionCode='3' versionName='1.0.2'" "$RUNNER_TEMP/pwa-badging.txt"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/pwa-signatures-final.txt"
+          grep -Fq "Verified using v1 scheme (JAR signing): true" "$RUNNER_TEMP/pwa-signatures-final.txt"
+          grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" "$RUNNER_TEMP/pwa-signatures-final.txt"
+          grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" "$RUNNER_TEMP/pwa-signatures-final.txt"
+          cp "$apk.idsig" "Bittergiggle-PWA-1.0.2.apk.idsig"
+          echo "APK V1/V2/V3 signatures verified; separate V4 .idsig generated."
+          ls -lh "Bittergiggle-PWA-1.0.2.apk" "Bittergiggle-PWA-1.0.2.apk.idsig"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Bittergiggle-PWA-1.0.1-APK
-          path: Bittergiggle-PWA-1.0.1.apk
+          name: Bittergiggle-PWA-1.0.2-APK
+          path: |
+            Bittergiggle-PWA-1.0.2.apk
+            Bittergiggle-PWA-1.0.2.apk.idsig
           if-no-files-found: error
 
       - name: Publish public APK release
@@ -97,10 +127,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          tag="pwa-v1.0.1"
+          tag="pwa-v1.0.2"
           notes="$RUNNER_TEMP/pwa-release.md"
           cat > "$notes" <<'EOF'
-          ## Bittergiggle PWA 1.0.1
+          ## Bittergiggle PWA 1.0.2
 
           Aplicativo Android mínimo que abre o Bittergiggle Web em tela cheia. A interface e as funções são fornecidas pelo PWA hospedado em GitHub Pages; este pacote não incorpora o aplicativo Android nativo original.
 
@@ -109,8 +139,8 @@ jobs:
           - Usa uma chave de assinatura PWA dedicada, separada da assinatura do aplicativo Android nativo e preservada para atualizações.
           EOF
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --title "Bittergiggle PWA 1.0.1" --notes-file "$notes"
+            gh release edit "$tag" --title "Bittergiggle PWA 1.0.2" --notes-file "$notes"
           else
-            gh release create "$tag" --title "Bittergiggle PWA 1.0.1" --notes-file "$notes" --target "$GITHUB_SHA"
+            gh release create "$tag" --title "Bittergiggle PWA 1.0.2" --notes-file "$notes" --target "$GITHUB_SHA"
           fi
-          gh release upload "$tag" "Bittergiggle-PWA-1.0.1.apk" --clobber
+          gh release upload "$tag" "Bittergiggle-PWA-1.0.2.apk" "Bittergiggle-PWA-1.0.2.apk.idsig" --clobber
