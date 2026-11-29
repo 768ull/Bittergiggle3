@@ -81,7 +81,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Bittergiggle-PWA-1.0.0-APK
+          name: Bittergiggle-PWA-1.0.1-APK
           path: Bittergiggle-PWA-1.0.1.apk
           if-no-files-found: error
 
