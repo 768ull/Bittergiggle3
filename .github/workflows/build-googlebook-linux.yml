@@ -2,7 +2,7 @@ name: Build Bittergiggle Linux for Googlebook
 
 on:
   push:
-    branches: [main]
+    branches: [main, googlebook-support]
     paths:
       - "desktop/**"
       - "scripts/prepare_desktop_assets.py"
@@ -109,3 +109,93 @@ jobs:
           path: dist-packages/googlebook-linux/*
           if-no-files-found: error
           retention-days: 30
+
+  publish:
+    name: Publish Googlebook Linux packages to Versions
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/googlebook-support' }}
+    needs: [build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download x86_64 packages
+        uses: actions/download-artifact@v7
+        with:
+          name: Bittergiggle-Googlebook-Linux-x86_64-2.0.9
+          path: release-assets/x86_64
+
+      - name: Download ARM64 packages
+        uses: actions/download-artifact@v7
+        with:
+          name: Bittergiggle-Googlebook-Linux-aarch64-2.0.9
+          path: release-assets/arm64
+
+      - name: Verify packages and prepare checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          assets=(
+            "release-assets/x86_64/bittergiggle_2.0.9_amd64.deb"
+            "release-assets/x86_64/Bittergiggle-Googlebook-Linux-x86_64-2.0.9.tar.gz"
+            "release-assets/arm64/bittergiggle_2.0.9_arm64.deb"
+            "release-assets/arm64/Bittergiggle-Googlebook-Linux-aarch64-2.0.9.tar.gz"
+          )
+          for asset in "${assets[@]}"; do
+            test -s "$asset" || { echo "::error::Missing Googlebook package: $asset"; exit 1; }
+            echo "Verified $asset ($(stat -c '%s bytes' "$asset"))"
+          done
+          cat > release-assets/LEIA-ME-GOOGLEBOOK.txt <<'EOF'
+          BITTERGIGGLE GOOGLEBOOK LINUX 2.0.9
+
+          Intel / x86_64:
+          - Debian: bittergiggle_2.0.9_amd64.deb
+          - Portable: Bittergiggle-Googlebook-Linux-x86_64-2.0.9.tar.gz
+
+          ARM64 / aarch64:
+          - Debian: bittergiggle_2.0.9_arm64.deb
+          - Portable: Bittergiggle-Googlebook-Linux-aarch64-2.0.9.tar.gz
+
+          Identify the Linux VM architecture with: dpkg --print-architecture
+          Install a Debian package with: sudo apt install ./PACKAGE.deb
+          Launch with: bittergiggle
+
+          The ARM64 package requires glibc 2.39 or newer.
+          The x86_64 package requires glibc 2.35 or newer.
+          EOF
+          sha256sum "${assets[@]}" release-assets/LEIA-ME-GOOGLEBOOK.txt > release-assets/SHA256SUMS.txt
+
+      - name: Publish the Googlebook Linux release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="googlebook-linux-v2.0.9"
+          notes="$RUNNER_TEMP/googlebook-linux-release.md"
+          cat > "$notes" <<'EOF'
+          ## Bittergiggle Linux for Googlebook — 2.0.9
+
+          Pacotes para a VM Debian do Googlebook, compilados e testados separadamente para Intel x86_64 e ARM64.
+
+          - x86_64 / amd64: pacote Debian .deb e arquivo portátil .tar.gz.
+          - ARM64 / aarch64: pacote Debian .deb e arquivo portátil .tar.gz.
+          - Suporte a teclado, mouse, touchpad e tela sensível ao toque.
+          - Navegador interno, gerenciador de downloads, visualizador de mídia e áudio original/invertido.
+
+          Confira LEIA-ME-GOOGLEBOOK.txt e SHA256SUMS.txt nos arquivos desta versão.
+          EOF
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle Linux for Googlebook 2.0.9" --notes-file "$notes"
+          else
+            gh release create "$tag" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "Bittergiggle Linux for Googlebook 2.0.9" --notes-file "$notes"
+          fi
+          gh release upload "$tag" \
+            release-assets/x86_64/bittergiggle_2.0.9_amd64.deb \
+            release-assets/x86_64/Bittergiggle-Googlebook-Linux-x86_64-2.0.9.tar.gz \
+            release-assets/arm64/bittergiggle_2.0.9_arm64.deb \
+            release-assets/arm64/Bittergiggle-Googlebook-Linux-aarch64-2.0.9.tar.gz \
+            release-assets/LEIA-ME-GOOGLEBOOK.txt \
+            release-assets/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false
+          echo "Published $tag with all x86_64 and ARM64 packages."
