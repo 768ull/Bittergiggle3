@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate full-frame Android launcher icons from the original PS Vita icon."""
+"""Generate native Android launcher bitmaps from the exact original PWA icon."""
 from pathlib import Path
 from PIL import Image
 
@@ -10,26 +10,29 @@ RES = ROOT / "app/src/main/res"
 if not SOURCE.is_file():
     raise SystemExit(f"Missing original PS Vita icon: {SOURCE}")
 
-original = Image.open(SOURCE).convert("RGBA")
+with Image.open(SOURCE) as handle:
+    original = handle.convert("RGBA")
+
 if original.size != (128, 128):
     raise SystemExit(f"Expected 128x128 Vita icon, found {original.size}")
 
-
-def full_frame(size: int) -> Image.Image:
-    # No artificial inset: render the complete console icon edge-to-edge.
-    return original.resize((size, size), Image.Resampling.LANCZOS)
-
-
+# The web/PWA icon is the full square source artwork. Use that exact same
+# artwork for native legacy/round launcher bitmaps. Do not generate an
+# edge-to-edge adaptive foreground: Android's adaptive mask was cropping it.
 for density, size in {
-    "mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192
+    "mdpi": 48,
+    "hdpi": 72,
+    "xhdpi": 96,
+    "xxhdpi": 144,
+    "xxxhdpi": 192,
 }.items():
     folder = RES / f"mipmap-{density}"
     folder.mkdir(parents=True, exist_ok=True)
-    icon = full_frame(size)
+    icon = original.resize((size, size), Image.Resampling.LANCZOS)
     icon.save(folder / "ic_launcher.png", format="PNG", optimize=True)
     icon.save(folder / "ic_launcher_round.png", format="PNG", optimize=True)
 
-folder = RES / "mipmap-xxxhdpi"
-full_frame(432).save(folder / "ic_launcher_foreground.png", format="PNG", optimize=True)
-
-print("Generated Android launcher icons from the full 128x128 PS Vita icon with no added inset.")
+print(
+    "Generated native Android launcher icons from the exact full-square "
+    "128x128 PWA source; no adaptive foreground crop is used."
+)
