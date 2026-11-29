@@ -104,6 +104,7 @@ public final class MainActivity extends Activity {
     private static final String PREFERENCE_ARTWORK_VARIANT = "home_artwork_variant";
     private static final int ACTION_SAVE_ARTWORK = 1;
     private static final int ACTION_SAVE_ARTWORK_REVERSED = 2;
+    private static final int ACTION_SAVE_ARTWORK_WITH_FRAME = 11;
     private static final int REQUEST_WRITE_STORAGE = 640;
     private static final int ACTION_DOWNLOAD_AUDIO_ORIGINAL = 4;
     private static final int ACTION_DOWNLOAD_AUDIO_REVERSED = 5;
@@ -1495,6 +1496,20 @@ public final class MainActivity extends Activity {
             requestMediaAction(ACTION_SAVE_ARTWORK_REVERSED);
         });
 
+        Button framed = createMediaButton(
+                "🟥  IMAGEM ATUAL + MOLDURA VERMELHA",
+                "Salvar a imagem selecionada com a moldura vermelha de alinhamento"
+        );
+        framed.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        LinearLayout.LayoutParams framedParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
+        framedParams.topMargin = dp(8);
+        panel.addView(framed, framedParams);
+        framed.setOnClickListener(view -> {
+            dismissArtworkDownloadMenu();
+            requestMediaAction(ACTION_SAVE_ARTWORK_WITH_FRAME);
+        });
+
         Button cancel = createMediaButton("CANCELAR", "Fechar sem salvar a imagem");
         cancel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         LinearLayout.LayoutParams cancelParams = new LinearLayout.LayoutParams(
@@ -1648,7 +1663,8 @@ public final class MainActivity extends Activity {
         String destination;
         if (action == ACTION_DOWNLOAD_WEB_FILE) {
             destination = "Downloads/BG Download";
-        } else if (action == ACTION_SAVE_ARTWORK || action == ACTION_SAVE_ARTWORK_REVERSED) {
+        } else if (action == ACTION_SAVE_ARTWORK || action == ACTION_SAVE_ARTWORK_REVERSED
+                || action == ACTION_SAVE_ARTWORK_WITH_FRAME) {
             destination = "Pictures/Bittergiggle";
         } else {
             destination = "Downloads/Bittergiggle";
@@ -1752,6 +1768,8 @@ public final class MainActivity extends Activity {
             saveStaticArtwork(false);
         } else if (action == ACTION_SAVE_ARTWORK_REVERSED) {
             saveStaticArtwork(true);
+        } else if (action == ACTION_SAVE_ARTWORK_WITH_FRAME) {
+            saveStaticArtworkWithAlignmentFrame();
         } else if (action == ACTION_DOWNLOAD_AUDIO_ORIGINAL) {
             downloadBackgroundMusic(false);
         } else if (action == ACTION_DOWNLOAD_AUDIO_REVERSED) {
@@ -1769,19 +1787,65 @@ public final class MainActivity extends Activity {
     }
 
     private void saveStaticArtwork(boolean inverted) {
-        // Export only the artwork, never the screen or its controls.
-        Bitmap sourceBitmap = BitmapFactory.decodeResource(
-                getResources(), R.drawable.bittergiggle_background
-        );
-        if (sourceBitmap == null) {
+        saveStaticArtwork(inverted, false, false);
+    }
 
+    private void saveStaticArtworkWithAlignmentFrame() {
+        // Export the artwork currently selected on the home screen, including its
+        // current left/right orientation, and draw the same red alignment border.
+        boolean inverted = reverseAudioEnabled && invertArtworkWithAudio;
+        saveStaticArtwork(inverted, true, true);
+    }
+
+    private void saveStaticArtwork(
+            boolean inverted, boolean withAlignmentFrame, boolean currentArtwork
+    ) {
+        // Export only the artwork, never the screen or its controls.
+        int artworkResource = currentArtwork
+                ? getArtworkResource(artworkVariant)
+                : R.drawable.bittergiggle_background;
+        Bitmap sourceBitmap = BitmapFactory.decodeResource(getResources(), artworkResource);
+        if (sourceBitmap == null) {
+            android.util.Log.e("Bittergiggle", "Não foi possível carregar a arte para exportação.");
             return;
         }
-        Bitmap bitmap = inverted ? createMirroredArtwork(sourceBitmap) : sourceBitmap;
-        String imageLabel = inverted ? "Invertida" : "Original";
-        String filename = "Bittergiggle-Imagem-" + imageLabel + "-" + createMediaTimestamp() + ".png";
+
+        Bitmap exportBitmap = null;
         Uri insertedUri = null;
+        String imageLabel = withAlignmentFrame
+                ? "Com-Moldura-Vermelha" + (inverted ? "-Invertida" : "")
+                : (inverted ? "Invertida" : "Original");
+        String filename = "Bittergiggle-Imagem-" + imageLabel + "-"
+                + createMediaTimestamp() + ".png";
         try {
+            Bitmap imageBitmap = inverted ? createMirroredArtwork(sourceBitmap) : sourceBitmap;
+            exportBitmap = imageBitmap;
+
+            if (withAlignmentFrame) {
+                Bitmap framedBitmap = imageBitmap.copy(Bitmap.Config.ARGB_8888, true);
+                if (framedBitmap == null) {
+                    throw new IOException("Não foi possível preparar a imagem com moldura.");
+                }
+                if (imageBitmap != sourceBitmap && !imageBitmap.isRecycled()) {
+                    imageBitmap.recycle();
+                }
+                exportBitmap = framedBitmap;
+
+                Paint alignmentPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                alignmentPaint.setColor(Color.RED);
+                alignmentPaint.setStyle(Paint.Style.STROKE);
+                alignmentPaint.setStrokeWidth(Math.max(4f, framedBitmap.getWidth() * 0.005f));
+                float halfStroke = alignmentPaint.getStrokeWidth() / 2f;
+                Canvas artworkCanvas = new Canvas(framedBitmap);
+                artworkCanvas.drawRect(
+                        halfStroke,
+                        halfStroke,
+                        framedBitmap.getWidth() - halfStroke,
+                        framedBitmap.getHeight() - halfStroke,
+                        alignmentPaint
+                );
+            }
+
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 ContentValues values = new ContentValues();
                 values.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
@@ -1795,10 +1859,12 @@ public final class MainActivity extends Activity {
                         MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                         values
                 );
-                if (insertedUri == null) throw new IOException("Não foi possível criar o arquivo da imagem.");
+                if (insertedUri == null) {
+                    throw new IOException("Não foi possível criar o arquivo da imagem.");
+                }
 
                 try (OutputStream output = getContentResolver().openOutputStream(insertedUri)) {
-                    if (output == null || !bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                    if (output == null || !exportBitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
                         throw new IOException("Falha ao gravar a imagem.");
                     }
                 }
@@ -1815,7 +1881,7 @@ public final class MainActivity extends Activity {
                 }
                 File imageFile = new File(directory, filename);
                 try (FileOutputStream output = new FileOutputStream(imageFile)) {
-                    if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                    if (!exportBitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
                         throw new IOException("Falha ao gravar a imagem.");
                     }
                 }
@@ -1826,18 +1892,19 @@ public final class MainActivity extends Activity {
                         null
                 );
             }
-
         } catch (Exception exception) {
             if (insertedUri != null) getContentResolver().delete(insertedUri, null, null);
             android.util.Log.e("Bittergiggle", "Falha ao salvar a imagem estática.", exception);
-
         } finally {
-            bitmap.recycle();
-            if (bitmap != sourceBitmap && !sourceBitmap.isRecycled()) sourceBitmap.recycle();
+            if (exportBitmap != null && exportBitmap != sourceBitmap
+                    && !exportBitmap.isRecycled()) {
+                exportBitmap.recycle();
+            }
+            if (!sourceBitmap.isRecycled()) sourceBitmap.recycle();
         }
     }
 
-    private void showAudioDownloadMenu() {
+        private void showAudioDownloadMenu() {
         if (isClosing || rootLayout == null || audioDownloadMenuOverlay != null) return;
 
         FrameLayout overlay = new FrameLayout(this);
@@ -2846,7 +2913,8 @@ public final class MainActivity extends Activity {
                         + "⏱️ Abrir as velocidades disponíveis e escolher a velocidade da reprodução.\n"
                         + "📊 Abrir o progresso em tempo real: tempo decorrido, duração, tempo que falta para repetir e barra que reinicia quando a trilha entra em loop. O painel acompanha o player original ou invertido e considera a velocidade escolhida.";
             case 2:
-                return "📷 Na tela inicial, toque no botão de câmera para abrir SALVAR IMAGEM. Escolha a imagem original ou a versão invertida. Segurar a foto principal não abre o menu de salvar.\n"
+                return "📷 Na tela inicial, toque no botão de câmera para abrir SALVAR IMAGEM. As duas primeiras opções salvam a arte original ou invertida sem moldura. A nova opção 🟥 IMAGEM ATUAL + MOLDURA VERMELHA salva a arte que está selecionada na tela, com a borda vermelha de alinhamento incluída no próprio PNG. Se o áudio invertido também estiver espelhando a arte, a imagem exportada respeita essa orientação.\\n"
+                        + "Os arquivos são salvos em Pictures/Bittergiggle. Segurar a foto principal não abre o menu de salvar; use sempre o botão 📷.\\n"
                         + "Para trocar a arte que aparece na tela inicial, abra 🧰 Ferramentas e escolha 🖼️ Trocar imagem. Há quatro opções: arte original com os dois rostos divididos, braços abertos, close-up com fundo original e close-up com fundo preto. A escolha fica salva para a próxima abertura do aplicativo.";
             case 3:
                 return "⬇️ Na tela inicial, o botão de download abre as opções de mídia incluídas no aplicativo. Há áudio original, áudio invertido e quatro combinações de vídeo: imagem normal/áudio original, imagem espelhada/áudio invertido, imagem normal/áudio invertido e imagem espelhada/áudio original.\n"
@@ -3104,6 +3172,10 @@ public final class MainActivity extends Activity {
                 drawPreview(canvas, i, x + 5, 43, x + 101, 124);
                 text(canvas, labels[i], x + 7, 143, 8.5f, Color.WHITE, true);
             }
+            stroke(Color.RED, 2.8f);
+            canvas.drawRect(17, 41, 111, 126, paint);
+            text(canvas, "📷 OPÇÃO EXTRA: SALVAR COM MOLDURA VERMELHA",
+                    18, 178, 9f, Color.rgb(255, 92, 92), true);
             arrow(canvas, 465, 27, 430, 42, "1");
         }
 
