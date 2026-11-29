@@ -53,7 +53,7 @@ jobs:
       - name: Fetch the latest Android artwork and media-generation pipeline
         run: |
           set -euo pipefail
-          git fetch --no-tags origin googlebook-support
+          git fetch --no-tags origin refs/heads/googlebook-support:refs/remotes/origin/googlebook-support
           git show origin/googlebook-support:scripts/extract_media.py > scripts/extract_media.py
           git show origin/googlebook-support:scripts/prepare_cipher_cover.py > scripts/prepare_cipher_cover.py
 
