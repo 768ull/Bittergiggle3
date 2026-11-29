@@ -78,8 +78,15 @@ jobs:
           ImageOps.invert(flattened).save(
               out / "bittergiggle_background_negative.png", "PNG", optimize=True)
           PY
-          test -s app/src/main/res/raw/bittergiggle_theme.mp3
-          cp app/src/main/res/raw/bittergiggle_theme.mp3 web/assets/
+          # extract_media.py keeps the source audio extension when Android
+          # supports it (for example .ogg), so the theme file is located by
+          # pattern and always transcoded to MP3 for the browser.
+          theme_source="$(find app/src/main/res/raw -maxdepth 1 -type f \
+            -name 'bittergiggle_theme.*' ! -name 'bittergiggle_theme_reverse.*' | head -n 1)"
+          test -n "$theme_source" || { echo "::error::No bittergiggle_theme.* soundtrack was generated"; exit 1; }
+          ffmpeg -hide_banner -loglevel error -y -i "$theme_source" -vn \
+            -ac 2 -ar 44100 -codec:a libmp3lame -b:a 192k \
+            web/assets/bittergiggle_theme.mp3
           test -s app/src/main/res/raw/bittergiggle_theme_reverse.mp3
           cp app/src/main/res/raw/bittergiggle_theme_reverse.mp3 web/assets/
           test -s app/src/main/res/raw/bittergiggle_download_original.mp3
