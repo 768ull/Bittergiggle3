@@ -5,7 +5,6 @@ import android.app.DownloadManager;
 import android.content.Context;
 import android.content.pm.ActivityInfo;
 import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -22,7 +21,8 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.URLUtil;
-import android.widget.FrameLayout;
+import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -54,8 +54,8 @@ public final class PwaActivity extends Activity {
             + "})();";
 
     private WebView webView;
-    private FrameLayout rootLayout;
-    private TextView orientationButton;
+    private LinearLayout rootLayout;
+    private Button orientationButton;
     private boolean manualLandscape;
 
     @Override
@@ -73,7 +73,10 @@ public final class PwaActivity extends Activity {
         getWindow().getDecorView().setBackgroundColor(Color.BLACK);
         applyImmersiveMode();
 
-        rootLayout = new FrameLayout(this);
+        // O controle de orientação fica numa barra nativa do aplicativo,
+        // fora do WebView. Não é uma bolha sobreposta ao conteúdo da página.
+        rootLayout = new LinearLayout(this);
+        rootLayout.setOrientation(LinearLayout.VERTICAL);
         rootLayout.setBackgroundColor(Color.BLACK);
 
         webView = new WebView(this);
@@ -136,11 +139,9 @@ public final class PwaActivity extends Activity {
             }
         });
 
-        rootLayout.addView(webView, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT));
-
         addManualOrientationButton();
+        rootLayout.addView(webView, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(rootLayout);
 
         if (savedInstanceState == null) {
@@ -151,33 +152,28 @@ public final class PwaActivity extends Activity {
     }
 
     private void addManualOrientationButton() {
-        orientationButton = new TextView(this);
+        LinearLayout toolbar = new LinearLayout(this);
+        toolbar.setOrientation(LinearLayout.HORIZONTAL);
+        toolbar.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+        toolbar.setPadding(dp(8), dp(4), dp(12), dp(4));
+        toolbar.setBackgroundColor(Color.rgb(18, 18, 18));
+
+        orientationButton = new Button(this);
         updateOrientationButtonLabel();
+        orientationButton.setAllCaps(false);
         orientationButton.setTextColor(Color.WHITE);
-        orientationButton.setTextSize(13f);
-        orientationButton.setGravity(Gravity.CENTER);
-        orientationButton.setPadding(dp(15), dp(10), dp(15), dp(10));
+        orientationButton.setTextSize(15f);
+        orientationButton.setMinWidth(dp(176));
+        orientationButton.setMinHeight(dp(48));
+        orientationButton.setPadding(dp(16), dp(8), dp(16), dp(8));
         orientationButton.setContentDescription(
                 "Virar a tela manualmente para paisagem");
-        orientationButton.setClickable(true);
-        orientationButton.setFocusable(true);
-        orientationButton.setElevation(dp(8));
-
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(Color.argb(220, 20, 20, 20));
-        background.setCornerRadius(dp(24));
-        background.setStroke(dp(1), Color.argb(150, 255, 255, 255));
-        orientationButton.setBackground(background);
-
         orientationButton.setOnClickListener(view -> toggleManualOrientation());
 
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(48),
-                Gravity.TOP | Gravity.START);
-        params.topMargin = dp(14);
-        params.setMarginStart(dp(14));
-        rootLayout.addView(orientationButton, params);
-        orientationButton.bringToFront();
+        toolbar.addView(orientationButton, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
+        rootLayout.addView(toolbar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
     }
 
     private void toggleManualOrientation() {
@@ -190,7 +186,9 @@ public final class PwaActivity extends Activity {
 
     private void updateOrientationButtonLabel() {
         if (orientationButton == null) return;
-        orientationButton.setText(manualLandscape ? "↻ RETRATO" : "↻ PAISAGEM");
+        orientationButton.setText(manualLandscape
+                ? "Virar para retrato"
+                : "Virar para paisagem");
         orientationButton.setContentDescription(manualLandscape
                 ? "Virar a tela manualmente para retrato"
                 : "Virar a tela manualmente para paisagem");
