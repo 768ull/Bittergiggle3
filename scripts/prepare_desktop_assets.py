@@ -101,6 +101,11 @@ def main() -> None:
     download_original_path = ASSETS / "Bittergiggle-Cipher.mp3"
     download_reversed_path = ASSETS / "Bittergiggle-Cipher-Reversed.mp3"
     artwork_path.write_bytes(extracted["resources/bittergiggle.png"])
+    inverted_artwork_path = ASSETS / "Bittergiggle-Inverted.png"
+    with Image.open(artwork_path) as original_artwork:
+        ImageOps.invert(original_artwork.convert("RGB")).save(
+            inverted_artwork_path, format="PNG", optimize=True
+        )
     original_path.write_bytes(extracted["resources/music.ogg"])
     icon.resize((512, 512), Image.Resampling.LANCZOS).save(
         ASSETS / "Bittergiggle-icon.png", format="PNG", optimize=True
@@ -177,6 +182,37 @@ def main() -> None:
     create_tagged_download(original_path, cover_asset, download_original_path, reverse=False)
     create_tagged_download(original_path, inverted_cover_asset, download_reversed_path, reverse=True)
 
+    def create_download_video(image: Path, audio: Path, destination: Path, description: str) -> None:
+        run_ffmpeg(
+            ffmpeg,
+            [
+                "-y", "-loop", "1", "-framerate", "1", "-i", str(image),
+                "-i", str(audio), "-map", "0:v:0", "-map", "1:a:0", "-shortest",
+                "-vf", "scale=960:544:force_original_aspect_ratio=decrease,"
+                       "pad=960:544:(ow-iw)/2:(oh-ih)/2,format=yuv420p",
+                "-r", "24", "-c:v", "libx264", "-preset", "veryfast",
+                "-tune", "stillimage", "-crf", "27", "-c:a", "aac",
+                "-b:a", "128k", "-movflags", "+faststart", str(destination),
+            ],
+            description,
+        )
+        if not destination.is_file() or destination.stat().st_size < 4096:
+            raise SystemExit(f"FFmpeg did not create a complete MP4: {destination}")
+        with destination.open("rb") as stream:
+            if stream.read(8)[4:8] != b"ftyp":
+                raise SystemExit(f"Generated file is not an MP4 container: {destination}")
+        run_ffmpeg(
+            ffmpeg, ["-i", str(destination), "-f", "null", "-"],
+            f"validating {description}",
+        )
+
+    video_original = ASSETS / "Bittergiggle-Video-Original.mp4"
+    video_reversed = ASSETS / "Bittergiggle-Video-Inverted.mp4"
+    video_original_art_reversed_audio = ASSETS / "Bittergiggle-Video-Original-Art-Reversed-Audio.mp4"
+    create_download_video(artwork_path, original_path, video_original, "creating original-artwork/original-audio video")
+    create_download_video(inverted_artwork_path, reverse_path, video_reversed, "creating inverted-artwork/reversed-audio video")
+    create_download_video(artwork_path, reverse_path, video_original_art_reversed_audio, "creating original-artwork/reversed-audio video")
+
     manifest = {
         "version": "2.0.4",
         "artwork": {
@@ -192,6 +228,23 @@ def main() -> None:
             "file": "Bittergiggle-Reversed.ogg", "derived_from": "Bittergiggle.ogg",
             "method": "FFmpeg decoded audio frames reversed in time; re-encoded as OGG/Vorbis",
             "sha256": digest(reverse_path.read_bytes()),
+        },
+        "artwork_inverted": {
+            "file": inverted_artwork_path.name,
+            "method": "RGB color negative of the original artwork",
+            "sha256": digest(inverted_artwork_path.read_bytes()),
+        },
+        "video_downloads": {
+            "original_art_original_audio": {
+                "file": video_original.name, "sha256": digest(video_original.read_bytes())
+            },
+            "inverted_art_reversed_audio": {
+                "file": video_reversed.name, "sha256": digest(video_reversed.read_bytes())
+            },
+            "original_art_reversed_audio": {
+                "file": video_original_art_reversed_audio.name,
+                "sha256": digest(video_original_art_reversed_audio.read_bytes())
+            },
         },
         "audio_downloads": {
             "original": {
@@ -223,8 +276,8 @@ def main() -> None:
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
     )
     print(
-        "PASS: desktop assets prepared; original art/audio preserved byte-for-byte "
-        "and reversed OGG generated and decoded successfully.",
+        "PASS: desktop assets prepared; original art/audio preserved byte-for-byte, "
+        "inverted artwork generated, and reversed OGG plus all three MP4 variants decoded successfully.",
         flush=True,
     )
 
