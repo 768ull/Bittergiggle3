@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Generate native Android launcher bitmaps from the exact original PWA icon."""
+"""Generate dedicated non-adaptive Bittergiggle launcher bitmaps.
+
+These resource names intentionally differ from ic_launcher so Android cannot
+resolve an older mipmap-anydpi-v26 adaptive icon ahead of the square PWA art.
+"""
 from pathlib import Path
 from PIL import Image
 
@@ -16,9 +20,6 @@ with Image.open(SOURCE) as handle:
 if original.size != (128, 128):
     raise SystemExit(f"Expected 128x128 Vita icon, found {original.size}")
 
-# The PWA uses this full-square source artwork directly. Use that same
-# square bitmap for Android's standard and round launcher resources.
-# Do not generate an adaptive foreground: Android's adaptive mask cropped it.
 for density, size in {
     "mdpi": 48,
     "hdpi": 72,
@@ -29,10 +30,10 @@ for density, size in {
     folder = RES / f"mipmap-{density}"
     folder.mkdir(parents=True, exist_ok=True)
     icon = original.resize((size, size), Image.Resampling.LANCZOS)
-    icon.save(folder / "ic_launcher.png", format="PNG", optimize=True)
-    icon.save(folder / "ic_launcher_round.png", format="PNG", optimize=True)
+    icon.save(folder / "bittergiggle_launcher.png", format="PNG", optimize=True)
+    icon.save(folder / "bittergiggle_launcher_round.png", format="PNG", optimize=True)
 
 print(
-    "Generated standard and round native icons from the exact full-square "
-    "PWA source; no adaptive foreground is generated."
+    "Generated dedicated non-adaptive launcher PNGs from the exact original "
+    "128x128 PWA artwork at every Android density."
 )
