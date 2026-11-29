@@ -135,8 +135,13 @@ jobs:
           Aplicativo Android mínimo que abre o Bittergiggle Web em tela cheia. A interface e as funções são fornecidas pelo PWA hospedado em GitHub Pages; este pacote não incorpora o aplicativo Android nativo original.
 
           - Pacote Android independente: com.bittergiggle.pwa
+          - Abre em tela cheia, sem barras de status ou navegação do Android.
+          - Começa em retrato; o botão "Virar tela" alterna manualmente entre retrato e paisagem, sem rotação automática pelo sensor.
+          - O áudio para quando o app vai para segundo plano e retoma ao voltar, caso estivesse tocando.
+          - Usa AndroidX WebKit 1.15.0.
+          - Assinaturas V1, V2 e V3 incorporadas ao APK; assinatura V4 em arquivo separado .apk.idsig.
+          - Mantém a chave de assinatura própria do PWA, compatível com a versão 1.0.1 e separada do app Android nativo.
           - Requer internet na primeira abertura; o PWA instala o service worker e prepara o cache para uso posterior.
-          - Usa uma chave de assinatura PWA dedicada, separada da assinatura do aplicativo Android nativo e preservada para atualizações.
           EOF
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --title "Bittergiggle PWA 1.0.2" --notes-file "$notes"
