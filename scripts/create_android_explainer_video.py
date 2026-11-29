@@ -106,6 +106,23 @@ def main():
         clip=OUT/f"chapter-{i:02d}.mp4"
         run(["ffmpeg","-y","-hide_banner","-loglevel","error","-loop","1","-framerate","60","-i",str(card),"-i",str(mp3),"-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,format=yuv420p","-r","60","-c:v","libx264","-preset","veryfast","-crf","22","-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart",str(clip)])
         video_files.append(clip)
+    # A dedicated A/B listening scene: the bundled source track, then the true
+    # reversed-sample track, both audible under a short spoken explanation.
+    compare_voice=OUT/"narration-audio-comparison.mp3"
+    compare_text="Agora, uma comparação direta. Primeiro, ouça a trilha original por alguns segundos. Em seguida, sem mudar a faixa de origem, ouça a versão cujas amostras foram invertidas. A segunda reprodução não é apenas uma mudança de velocidade: a sequência temporal do áudio foi revertida na etapa de preparação dos recursos."
+    run([sys.executable,"-m","edge_tts","--voice",VOICE,"--rate=-3%","--text",compare_text,"--write-media",str(compare_voice)])
+    compare_audio=OUT/"audio-comparison.mp3"
+    run(["ffmpeg","-y","-hide_banner","-loglevel","error","-i",str(normal),"-i",str(reverse),"-i",str(compare_voice),
+         "-filter_complex","[0:a]atrim=0:14,asetpts=PTS-STARTPTS,volume=0.30[a];[1:a]atrim=0:14,asetpts=PTS-STARTPTS,volume=0.30[b];[a][b]concat=n=2:v=0:a=1[m];[2:a]adelay=0|0,volume=1.0[v];[m][v]amix=inputs=2:duration=longest:normalize=0[out]",
+         "-map","[out]","-c:a","libmp3lame","-b:a","192k",str(compare_audio)])
+    compare_card=OUT/"chapter-audio-comparison.jpg"
+    make_card(5,"COMPARAÇÃO DE ÁUDIO","Primeiro a trilha original; depois a versão realmente invertida.",background,compare_card)
+    compare_clip=OUT/"audio-comparison.mp4"
+    run(["ffmpeg","-y","-hide_banner","-loglevel","error","-loop","1","-framerate","60","-i",str(compare_card),"-i",str(compare_audio),
+         "-vf","scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,format=yuv420p",
+         "-r","60","-c:v","libx264","-preset","veryfast","-crf","22","-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart",str(compare_clip)])
+    audio_files.insert(5,compare_audio)
+    video_files.insert(5,compare_clip)
     # Real emulator recording, including scripted taps through the live app UI.
     demo=OUT/"android-emulator-demo.mp4"
     if args.emulator:
@@ -135,6 +152,10 @@ def main():
         demo_voice=OUT/"narration-live-demo.mp3"
         demo_text="Agora estamos vendo o aplicativo real aberto no emulador Android. A gravação mostra os controles laterais e a arte central. O primeiro teste pausa a música e depois ativa a faixa invertida. Em seguida abrimos e fechamos o menu de links, mostramos o navegador interno, entramos no tutorial, visitamos as configurações e consultamos o progresso da trilha. Depois abrimos as opções de downloads e as opções de imagem. Por fim, demonstramos o controle de velocidade. Os toques são executados no próprio Android emulado; portanto, esta parte não é uma animação simulada da interface."
         run([sys.executable,"-m","edge_tts","--voice",VOICE,"--rate=-3%","--text",demo_text,"--write-media",str(demo_voice)])
+        demo_duration=float(run(["ffprobe","-v","error","-show_entries","format=duration","-of","default=nw=1:nk=1",str(demo_voice)]).strip())
+        trimmed=OUT/"android-emulator-demo-trimmed.mp4"
+        run(["ffmpeg","-y","-hide_banner","-loglevel","error","-i",str(normalized),"-t",f"{demo_duration:.3f}","-an","-c:v","copy",str(trimmed)])
+        video_files[2]=trimmed
         audio_files.insert(2,demo_voice)
     # Assemble chapter audio in the same order as the visual segments.
     audio_list=OUT/"audio-list.txt"

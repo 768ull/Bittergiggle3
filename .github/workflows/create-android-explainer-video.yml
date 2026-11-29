@@ -1,6 +1,11 @@
 name: Create Bittergiggle Android Explainer Video
 
 on:
+  push:
+    branches: [googlebook-support]
+    paths:
+      - 'scripts/create_android_explainer_video.py'
+      - '.github/workflows/create-android-explainer-video.yml'
   workflow_dispatch:
     inputs:
       include_emulator_demo:
