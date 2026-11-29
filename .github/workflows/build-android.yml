@@ -1,15 +1,15 @@
-name: Build Bittergiggle Android 1.5.14
+name: Build Bittergiggle Android 1.5.15
 
 # Serialize Android releases so one run cannot publish stale APK files over another.
 concurrency:
-  group: bittergiggle-android-1.5.14-${{ github.ref }}
+  group: bittergiggle-android-1.5.15-${{ github.ref }}
   cancel-in-progress: false
 
 on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Publish the validated 1.5.14 APK as a GitHub Release"
+        description: "Publish the validated 1.5.15 APK as a GitHub Release"
         required: true
         type: boolean
         default: true
@@ -181,7 +181,7 @@ jobs:
           test -s "$apk" && test -s "$idsig"
           test "$(stat -c '%s' "$apk")" -ge 2000000
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.bittergiggle.android' versionCode='30' versionName='1.5.14'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android' versionCode='31' versionName='1.5.15'" "$RUNNER_TEMP/badging.txt"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_background" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_theme" "$RUNNER_TEMP/resources.txt"
@@ -191,8 +191,11 @@ jobs:
           run_gradle_with_retry "$RUNNER_TEMP/android-dependencies.txt" --no-daemon --max-workers=2 :app:dependencies --configuration debugRuntimeClasspath
           grep -Fq "androidx.webkit:webkit:1.15.0" "$RUNNER_TEMP/android-dependencies.txt"
           grep -Fq 'setOnLongClickListener' app/src/main/java/com/bittergiggle/android/MainActivity.java
-          grep -Fq 'new File(new File(downloadsRoot, "BG Downloads"), filename)' app/src/main/java/com/bittergiggle/android/MainActivity.java
-          grep -Fq 'request.setDestinationUri(Uri.fromFile(targetFile));' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'request.setDestinationInExternalPublicDir(' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq '"BG Download/" + filename' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'private void showCreatorTutorial()' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'private void showLegacyStoragePermissionExplanation(int action)' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'tutorialButton.setOnClickListener(view -> showCreatorTutorial());' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'request.addRequestHeader("Referer", referer);' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'request.setMimeType(pendingDownloadMimeType);' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'filename.trim().startsWith(".")' app/src/main/java/com/bittergiggle/android/MainActivity.java
@@ -282,7 +285,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: Bittergiggle-Android-1.5.14
+          name: Bittergiggle-Android-1.5.15
           path: |
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android.apk
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android.apk.idsig
@@ -349,19 +352,19 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Publish Release v1.5.14
+      - name: Publish Release v1.5.15
         if: ${{ inputs.publish_release }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="v1.5.14"
+          tag="v1.5.15"
           files=("$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android.apk.idsig")
           notes="$RUNNER_TEMP/release-notes.md"
           cat > "$notes" <<'EOF'
-          ## Bittergiggle for the Android — 1.5.14
+          ## Bittergiggle for the Android — 1.5.15
 
-          - O botão 🌐 abre o navegador interno do Bittergiggle, com barra de endereço/pesquisa, voltar, avançar, início, atualizar e downloads; as páginas permanecem dentro do aplicativo, usando Android System WebView baseado em Chromium.
+          - O botão 🌐 abre o navegador interno do Bittergiggle, com barra de endereço/pesquisa, voltar, avançar, início, atualizar e downloads; o botão 📘 Tutorial, abaixo da página, explica os recursos e as pastas de salvamento.
           - Apenas uma direção da música fica ativa por vez: a faixa não selecionada permanece pausada e sem volume.
           - O botão ⏪ sempre inicia a faixa da nova direção, mesmo quando a música anterior estava pausada manualmente.
           - Removidas as mensagens/toasts ao alternar o botão ⏪; o próprio botão indica visualmente a direção selecionada.
@@ -370,7 +373,7 @@ jobs:
           - A trilha sonora continua tocando ao navegar pelas páginas e abrir recursos da Web, sem pausa automática por perda de foco ou abertura do visualizador de arquivos.
           - Novo botão ⏸️/▶️ para pausar e retomar a música manualmente; o estado da pausa não é salvo e a música volta a tocar quando o aplicativo é aberto novamente.
           - Removido o botão extra de música/busca de mídia: toda a área de arquivos continua no botão ⬇ Downloads.
-          - Segurar um vídeo com endereço direto inicia o download para Downloads/BG Downloads.
+          - Os downloads do navegador são salvos em Downloads/BG Download, criada automaticamente no primeiro download, sem seletor de pastas.
           - Segurar links diretos de jogos e arquivos conhecidos também inicia o download pelo mesmo gerenciador.
           - A lista de downloads mantém a abertura em tela cheia para imagens, vídeos e áudios, além do botão COMPARTILHAR para documentos e outros formatos.
 
@@ -378,9 +381,9 @@ jobs:
 
           - Menu com links oficiais de Fuchsia The Jellyfish: página do projeto Bittergiggle, devlogs, perfil e redes sociais.
           - As páginas abrem dentro do aplicativo em um navegador WebView com AndroidX WebKit 1.15.0.
-          - Downloads de arquivos iniciados em páginas HTTPS são salvos em Downloads/BG Downloads.
+          - Downloads de arquivos iniciados em páginas HTTPS são salvos em Downloads/BG Download.
           - Pressionar uma imagem por alguns instantes abre uma tela própria do Bittergiggle, com prévia e botões grandes SALVAR IMAGEM/CANCELAR.
-          - O botão SALVAR IMAGEM inicia o download da imagem na pasta Downloads/BG Downloads, sem depender da janela padrão do Android.
+          - O botão SALVAR IMAGEM inicia o download da imagem na pasta Downloads/BG Download, sem depender da janela padrão do Android.
           - Botão ⬇ dentro do navegador mostra o progresso e a lista dos downloads recentes da sessão.
           - Botão de imagem salva somente a arte estática original, sem barras pretas ou controles da interface, em Pictures/Bittergiggle.
           - O botão de download salva a trilha original ou invertida como MP3 com metadados ID3 e capa do álbum Light Electronic incorporada; o normal usa a capa original e o invertido usa a capa em negativo.
@@ -391,9 +394,9 @@ jobs:
           EOF
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.14" --notes-file "$notes"
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.15" --notes-file "$notes"
           else
-            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.14" --notes-file "$notes"
+            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for the Android 1.5.15" --notes-file "$notes"
           fi
 
       - name: Remove temporary private source and signing files
