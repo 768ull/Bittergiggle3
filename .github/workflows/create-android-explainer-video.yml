@@ -1,0 +1,116 @@
+name: Create Bittergiggle Android Explainer Video
+
+on:
+  workflow_dispatch:
+    inputs:
+      include_emulator_demo:
+        description: "Boot Android emulator, open the latest native APK and record live feature tests"
+        required: true
+        type: boolean
+        default: true
+      publish_release:
+        description: "Attach the MP4 and source package to the Android 1.5.34 release"
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bittergiggle-android-explainer-video
+  cancel-in-progress: false
+
+jobs:
+  render:
+    name: Record Android app and render narrated 1080p60 MP4
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout native Android project
+        uses: actions/checkout@v7
+
+      - name: Install media and Android tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg p7zip-full python3-pil fonts-dejavu-core
+          python -m pip install --disable-pip-version-check Pillow edge-tts
+
+      - name: Extract the original console artwork and soundtrack
+        run: |
+          python3 scripts/extract_media.py
+          python3 scripts/extract_console_launcher_icon.py
+          python3 scripts/create_launcher_icons.py
+          test -s app/src/main/res/drawable-nodpi/bittergiggle_background_inverted.png
+          test -s app/src/main/res/raw/bittergiggle_theme_reverse.mp3
+
+      - name: Download the latest native Android 1.5.34 APK
+        run: |
+          mkdir -p video-input
+          curl --fail --location --retry 5             https://github.com/768ull/Bittergiggle3/releases/download/v1.5.34/Bittergiggle-Googlebook-Android.apk             --output video-input/Bittergiggle-Googlebook-Android.apk
+          test "$(stat -c '%s' video-input/Bittergiggle-Googlebook-Android.apk)" -gt 2000000
+
+      - name: Set up Android SDK and emulator
+        if: inputs.include_emulator_demo
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android emulator image
+        if: inputs.include_emulator_demo
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager --install "platforms;android-36" "system-images;android-36;google_apis;x86_64" "emulator" "platform-tools"
+          echo "no" | avdmanager create avd --force --name BittergiggleVideo --package "system-images;android-36;google_apis;x86_64" --device "pixel_2"
+
+      - name: Boot emulator, run app and record real interactions
+        if: inputs.include_emulator_demo
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096
+          disable-animations: true
+          script: |
+            adb shell wm size 1920x1080
+            adb shell wm density 240
+            adb install -r video-input/Bittergiggle-Googlebook-Android.apk
+            python3 scripts/create_android_explainer_video.py --emulator --apk video-input/Bittergiggle-Googlebook-Android.apk
+
+      - name: Render narrated video without emulator (fallback)
+        if: inputs.include_emulator_demo == false
+        run: python3 scripts/create_android_explainer_video.py
+
+      - name: Validate Full HD 60 fps MP4
+        run: |
+          set -euo pipefail
+          VIDEO="video-output/Bittergiggle-Android-Guia-Completo-PT-BR-1080p60.mp4"
+          test -s "$VIDEO"
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate -of csv=p=0 "$VIDEO" | grep -F "1920,1080,60/1"
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 "$VIDEO" | grep -Fx "aac"
+          ffmpeg -hide_banner -loglevel error -i "$VIDEO" -f null -
+          mkdir -p video-output/delivery
+          cp "$VIDEO" video-output/delivery/
+          cp video-output/video-metadata.json video-output/delivery/
+
+      - name: Package video source and media references
+        run: |
+          zip -qr video-output/Bittergiggle-Android-Video-Project.zip             scripts/create_android_explainer_video.py             .github/workflows/create-android-explainer-video.yml             app/src/main/java/com/bittergiggle/android/MainActivity.java             app/src/main/res/drawable-nodpi             app/src/main/res/raw             video-output/video-metadata.json
+
+      - name: Upload MP4 and project files
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bittergiggle-Android-Explainer-Video-1080p60
+          path: |
+            video-output/Bittergiggle-Android-Guia-Completo-PT-BR-1080p60.mp4
+            video-output/Bittergiggle-Android-Video-Project.zip
+            video-output/video-metadata.json
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish MP4 to Android release
+        if: inputs.publish_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload v1.5.34             video-output/Bittergiggle-Android-Guia-Completo-PT-BR-1080p60.mp4             video-output/Bittergiggle-Android-Video-Project.zip             --clobber
