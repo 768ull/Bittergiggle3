@@ -56,18 +56,18 @@ jobs:
           test "$(stat -c '%s' video-input/Bittergiggle-Googlebook-Android.apk)" -gt 2000000
 
       - name: Set up Android SDK and emulator
-        if: inputs.include_emulator_demo
+        if: github.event_name == 'push' || inputs.include_emulator_demo
         uses: android-actions/setup-android@v4
 
       - name: Install Android emulator image
-        if: inputs.include_emulator_demo
+        if: github.event_name == 'push' || inputs.include_emulator_demo
         run: |
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
           sdkmanager --install "platforms;android-36" "system-images;android-36;google_apis;x86_64" "emulator" "platform-tools"
           echo "no" | avdmanager create avd --force --name BittergiggleVideo --package "system-images;android-36;google_apis;x86_64" --device "pixel_2"
 
       - name: Boot emulator, run app and record real interactions
-        if: inputs.include_emulator_demo
+        if: github.event_name == 'push' || inputs.include_emulator_demo
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 36
@@ -83,7 +83,7 @@ jobs:
             python3 scripts/create_android_explainer_video.py --emulator --apk video-input/Bittergiggle-Googlebook-Android.apk
 
       - name: Render narrated video without emulator (fallback)
-        if: inputs.include_emulator_demo == false
+        if: github.event_name == 'push' || inputs.include_emulator_demo == false
         run: python3 scripts/create_android_explainer_video.py
 
       - name: Validate Full HD 60 fps MP4
@@ -114,7 +114,7 @@ jobs:
           retention-days: 90
 
       - name: Publish MP4 to Android release
-        if: inputs.publish_release
+        if: github.event_name == 'push' || inputs.publish_release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
