@@ -1,8 +1,8 @@
-name: Build Bittergiggle Android and Googlebook 1.5.22
+name: Build Bittergiggle Android and Googlebook 1.5.23
 
 # Serialize Android releases so one run cannot publish stale APK files over another.
 concurrency:
-  group: bittergiggle-android-googlebook-1.5.22-${{ github.ref }}
+  group: bittergiggle-android-googlebook-1.5.23-${{ github.ref }}
   cancel-in-progress: false
 
 on:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Publish the validated 1.5.22 APK as a GitHub Release"
+        description: "Publish the validated 1.5.23 APK as a GitHub Release"
         required: true
         type: boolean
         default: true
@@ -97,7 +97,8 @@ jobs:
           for video in \
             app/src/main/res/raw/bittergiggle_video_original.mp4 \
             app/src/main/res/raw/bittergiggle_video_reversed.mp4 \
-            app/src/main/res/raw/bittergiggle_video_original_art_reversed_audio.mp4; do
+            app/src/main/res/raw/bittergiggle_video_original_art_reversed_audio.mp4 \
+            app/src/main/res/raw/bittergiggle_video_inverted_art_original_audio.mp4; do
             test -s "$video" || { echo "::error::Missing generated video: $video"; exit 1; }
             ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height -of csv=p=0 "$video" | grep -Fq "h264,960,544"
             ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 "$video" | grep -Fq "aac"
@@ -189,7 +190,7 @@ jobs:
           test -s "$apk" && test -s "$idsig"
           test "$(stat -c '%s' "$apk")" -ge 2000000
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.bittergiggle.android' versionCode='38' versionName='1.5.22'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android' versionCode='39' versionName='1.5.23'" "$RUNNER_TEMP/badging.txt"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_background" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_background_inverted" "$RUNNER_TEMP/resources.txt"
@@ -340,7 +341,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: Bittergiggle-Android-Googlebook-1.5.22
+          name: Bittergiggle-Android-Googlebook-1.5.23
           path: |
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Googlebook-Android.apk
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig
@@ -407,17 +408,17 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Publish Release v1.5.22
+      - name: Publish Release v1.5.23
         if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/googlebook-support') || inputs.publish_release }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="v1.5.22"
+          tag="v1.5.23"
           files=("$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig")
           notes="$RUNNER_TEMP/release-notes.md"
           cat > "$notes" <<'EOF'
-          ## Bittergiggle for Android, Google TV, Android TV and Googlebook — 1.5.22
+          ## Bittergiggle for Android, Google TV, Android TV and Googlebook — 1.5.23
 
           - Compatibilidade com Google TV e Android TV no mesmo APK, com entrada no launcher Leanback, controles maiores, rótulos legíveis e foco destacado.
           - Navegação pelos botões e menus com D-pad, OK/Enter e Voltar, sem depender de tela sensível ao toque.
@@ -445,7 +446,8 @@ jobs:
           - Botão ⬇ dentro do navegador mostra o progresso e a lista dos downloads recentes da sessão.
           - O botão 📷 abre um menu para salvar a arte estática original ou espelhada horizontalmente, sem barras pretas ou controles da interface, em Pictures/Bittergiggle.
           - O botão de download salva a trilha original ou invertida como MP3 com metadados ID3 e capa do álbum Light Electronic incorporada; o normal usa a capa original e o invertido usa a capa espelhada horizontalmente.
-          - O botão ⬇ oferece áudio original/invertido e três vídeos MP4 offline: imagem normal + áudio original, imagem espelhada + áudio invertido e imagem normal + áudio invertido.
+          - O botão ⬇ oferece áudio original/invertido e quatro vídeos MP4 offline: imagem normal + áudio original; imagem normal + áudio invertido; imagem espelhada + áudio original; imagem espelhada + áudio invertido.
+          - A opção PERSONALIZAR VÍDEO permite escolher separadamente a imagem normal/espelhada e o áudio original/invertido; o aplicativo usa a combinação selecionada sem precisar de internet nem FFmpeg no aparelho.
           - O botão 📷 oferece salvar a arte original ou a versão espelhada horizontalmente, mantendo as cores originais.
           - O botão ⏪ também espelha a imagem horizontalmente por padrão; ⚙️ Configurações permite desligar essa sincronização, mantendo o áudio invertido normalmente.
           - O botão ⚙️ Configurações fica na tela inicial, logo abaixo do botão 📘 Tutorial, e guarda a preferência de inversão da arte.
@@ -457,9 +459,9 @@ jobs:
           EOF
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.22" --notes-file "$notes"
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.23" --notes-file "$notes"
           else
-            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.22" --notes-file "$notes"
+            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.23" --notes-file "$notes"
           fi
 
       - name: Remove temporary private source and signing files
