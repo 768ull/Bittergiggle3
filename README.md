@@ -1,4 +1,4 @@
-# Bittergiggle for Android — 1.5.19
+# Bittergiggle for Android — 1.5.20
 
 Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e menu de links do criador.
 
@@ -30,13 +30,28 @@ Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e m
 - Controle de velocidade do áudio entre 0,5× e 2×, com a preferência salva no aparelho.
 - A preferência de inverter a imagem junto com o áudio também fica salva no aparelho.
 
+## Googlebook
+
+O APK Android 1.5.20 também é a versão compatível com Googlebook: o sistema executa apps Android nativamente, então não existe um formato APK separado. Esta compilação adapta a janela para redimensionamento, mantém a experiência horizontal nos telefones, libera rotação e janelas grandes, aumenta as áreas clicáveis e acrescenta suporte explícito a teclado, mouse, trackpad e toque.
+
+Controles de computador:
+- **Espaço:** pausar/retomar a música.
+- **R:** alternar áudio original/invertido.
+- **Ctrl+L:** selecionar a barra de endereço do navegador interno.
+- **Ctrl+D:** abrir o painel de downloads.
+- **Esc:** voltar ou fechar o painel atual.
+- **Tab / Enter:** navegar e ativar os botões.
+- Clique com o botão direito ou mantenha a arte pressionada para abrir as opções de imagem.
+
+O mesmo APK continua sendo o pacote Android para telefones e tablets. Não há uma segunda chave de assinatura nem uma variante duplicada para Googlebook.
+
 ## Compatibilidade
 
 O aplicativo mantém `minSdk 23`. A versão AndroidX WebKit 1.15.0 foi escolhida porque suporta API 23; a linha 1.16.0 e posteriores exige API 24.
 
 ## Compilação
 
-A compilação está preparada no GitHub Actions em **Actions → Build Bittergiggle Android 1.5.19**. A execução é manual.
+A compilação está preparada no GitHub Actions em **Actions → Build Bittergiggle Android 1.5.20**. A execução é manual.
 
 O workflow gera somente o APK de instalação direta. Não gera AAB e não exige credenciais da Google Play. Antes da primeira execução, configure os secrets descritos em [ACTIONS-SECRETS-SETUP.md](ACTIONS-SECRETS-SETUP.md).
 
@@ -50,7 +65,7 @@ O arquivo P12 e a senha devem permanecer fora do repositório público e ser gua
 
 ## Versão
 
-Android 1.5.19 — package name `com.bittergiggle.android`, versionCode 34.
+Android 1.5.20 — package name `com.bittergiggle.android`, versionCode 36.
 
 O workflow prioriza o espelho Google Cloud Storage do Maven Central para evitar HTTP 429, mantém Maven Central como alternativa e repete erros temporários sem forçar a atualização de todo o cache. Ele valida o APK e suas assinaturas V1/V2/V3, gera o sidecar V4 `.idsig` e checksums, e pode publicar a Release após as validações.
 
