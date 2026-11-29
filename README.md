@@ -5,8 +5,10 @@ Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e m
 ## Recursos
 
 - A imagem estática e a música são extraídas durante a compilação e ficam dentro do APK. O aplicativo não precisa baixá-las da internet para exibi-las ou reproduzi-las.
-- O botão de câmera salva somente a imagem estática original, sem as bordas pretas e sem os botões da interface, em `Pictures/Bittergiggle`.
-- O botão de download oferece a trilha sonora original e a invertida como MP3 com metadados ID3 e capa incorporada: a original usa a capa de *Light Electronic* e a invertida usa a versão em negativo.
+- O botão 📷 abre um menu para salvar a arte original ou a versão com as cores invertidas, sem barras pretas ou controles, em `Pictures/Bittergiggle`.
+- O botão ⏪ inverte o áudio e, por padrão, também a imagem principal. Em ⚙️ Configurações, você pode desligar a inversão da imagem sem alterar o áudio.
+- O botão ⬇ oferece as músicas original/invertida e três vídeos MP4 offline: imagem normal + áudio original; imagem invertida + áudio invertido; imagem normal + áudio invertido. Os vídeos já vêm dentro do APK, então baixá-los não exige internet.
+- Os downloads de áudio continuam disponíveis como MP3 com metadados ID3 e capa incorporada: a original usa a capa de *Light Electronic* e a invertida usa a versão em negativo.
 - Downloads de arquivos nas páginas são salvos em `Downloads/BG Download`, criada automaticamente no primeiro download. O aplicativo não pede permissão ao abrir; em Android 10 ou mais recente, o Gerenciador de Downloads grava nessa pasta sem acesso geral ao armazenamento. Em Android 6 a 9, a permissão só é explicada e solicitada quando a pessoa tenta salvar um arquivo. O cancelamento interrompe o download ativo; `EXCLUIR` remove o arquivo parcial ou concluído e também tira o item do histórico interno do Bittergiggle.
 - Ao pressionar uma imagem por alguns instantes, abre uma tela própria do Bittergiggle com prévia e botões grandes `SALVAR IMAGEM` e `CANCELAR`; o salvamento não depende da janela padrão do Android.
 - O botão `⬇` na barra do navegador mostra o andamento dos downloads e permite consultar os arquivos iniciados na sessão; downloads ativos têm `CANCELAR DOWNLOAD` e os itens concluídos, cancelados ou com falha têm `EXCLUIR`.
@@ -26,6 +28,7 @@ Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e m
 - Ao sair do aplicativo ou enviá-lo para segundo plano, tanto a faixa normal quanto a invertida são pausadas; ao voltar, a reprodução recomeça automaticamente, a menos que o usuário tenha pausado manualmente.
 - O botão `⏪` não exibe mensagens ou notificações ao alternar: o indicador visual do botão mostra a direção selecionada.
 - Controle de velocidade do áudio entre 0,5× e 2×, com a preferência salva no aparelho.
+- A preferência de inverter a imagem junto com o áudio também fica salva no aparelho.
 
 ## Compatibilidade
 
