@@ -316,7 +316,7 @@ public final class MainActivity extends Activity {
         screen.addView(speedButton, speedButtonParams);
 
         // These controls stay in the unused right-side black bar, outside the artwork.
-        photoButton = createMediaButton("📷", "Salvar somente a imagem estática");
+        photoButton = createMediaButton("📷", "Escolher imagem original ou invertida para salvar");
         FrameLayout.LayoutParams photoButtonParams = new FrameLayout.LayoutParams(
                 dp(40),
                 dp(40),
