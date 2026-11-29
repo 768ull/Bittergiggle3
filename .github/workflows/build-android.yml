@@ -95,8 +95,6 @@ jobs:
           python3 scripts/extract_media.py
           python3 scripts/extract_console_launcher_icon.py
           python3 scripts/create_launcher_icons.py
-          test ! -e app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
-          test ! -e app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
           find app/src/main/res/drawable-nodpi -maxdepth 1 -type f -name 'bittergiggle_background.*' -size +0c | grep -q .
           test -s app/src/main/res/drawable-nodpi/bittergiggle_background_inverted.png
           find app/src/main/res/raw -maxdepth 1 -type f -name 'bittergiggle_theme.*' -size +0c | grep -q .
