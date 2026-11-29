@@ -38,7 +38,7 @@ jobs:
           cat > "$notes" <<'EOF'
           ## Bittergiggle Desktop 2.0.8 — Windows and Linux
 
-          A complete desktop edition based on the original Windows/Linux project, expanded to match the desktop equivalents of Bittergiggle Android 1.5.16.
+          A complete desktop edition based on the original Windows/Linux project, expanded to match the desktop equivalents of Bittergiggle Android 1.5.18.
 
           - Native desktop application with the original 960x544 artwork and verified PS Vita media.
           - Original and genuinely time-reversed looping soundtracks, pause/resume and saved playback speed from 0.5x to 2.0x.
