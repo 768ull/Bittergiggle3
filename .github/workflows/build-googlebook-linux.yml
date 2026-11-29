@@ -37,7 +37,7 @@ jobs:
           - architecture: x86_64
             runner: ubuntu-22.04
           - architecture: aarch64
-            runner: ubuntu-24.04-arm
+            runner: ubuntu-22.04-arm
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -62,11 +62,7 @@ jobs:
       - name: Install Qt WebEngine runtime libraries for the selected architecture
         run: |
           sudo apt-get install -y libopus0
-          if [[ "${{ matrix.architecture }}" == "aarch64" ]]; then
-            sudo apt-get install -y libminizip1t64 libevent-2.1-7t64
-          else
-            sudo apt-get install -y libminizip1 libevent-2.1-7
-          fi
+          sudo apt-get install -y libminizip1 libevent-2.1-7
 
       - name: Install desktop build requirements
         run: |
