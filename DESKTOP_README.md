@@ -1,6 +1,6 @@
-# Bittergiggle for Windows and Linux — Desktop 2.0.5
+# Bittergiggle for Windows and Linux — Desktop 2.0.6
 
-Desktop 2.0.5 is the Windows and Linux edition maintained in the third Bittergiggle repository. It uses the original PS Vita artwork and OGG source track, and brings desktop equivalents of the features in Bittergiggle Android 1.5.14. The app is a native desktop GUI using PySide6/Qt; its integrated browser uses Qt WebEngine (Chromium engine) and remains inside the app.
+Desktop 2.0.6 is the Windows and Linux edition maintained in the third Bittergiggle repository. It uses the original PS Vita artwork and OGG source track, and brings desktop equivalents of the features in Bittergiggle Android 1.5.15. The app is a native desktop GUI using PySide6/Qt; its integrated browser uses Qt WebEngine (Chromium engine) and remains inside the app.
 
 ## Shared features
 
@@ -11,8 +11,8 @@ Desktop 2.0.5 is the Windows and Linux edition maintained in the third Bittergig
 - Download menu with separate original audio and reversed audio choices. Both downloads are MP3 files with ID3 metadata and embedded Light Electronic album artwork; the reversed track uses a color-negative cover. Files are saved in Downloads/Bittergiggle.
 - Save the original artwork to Pictures/Bittergiggle using a native save dialog; no controls, borders or black bars are included in the image.
 - Official creator links for the original devlogs, game downloads, profile and social accounts.
-- Internal browser with address/search bar, Google search, back, forward, home, reload and zoom. Pages stay inside Bittergiggle; it does not launch Chrome or an external browser for normal navigation.
-- Browser downloads saved to Downloads/BG Downloads, with a session download list, progress, pause, resume, cancel and delete controls.
+- Internal browser with address/search bar, Google search, back, forward, home, reload and zoom. A 📘 Tutorial button below the web page explains the browser, download controls and save location. Pages stay inside Bittergiggle; it does not launch Chrome or an external browser for normal navigation.
+- Browser downloads saved to Downloads/BG Download, created automatically when the first browser download starts, with a session download list, progress, pause, resume, cancel and delete controls.
 - Right-click an image or media item to save it; right-click a direct file link to download it. Protected streams, DRM, HLS/DASH manifests and temporary blob URLs are not converted into downloadable files.
 - Downloaded images open in the app's image viewer; audio/video files open in the built-in media viewer. Other file types can be opened by the operating system. The download manager can copy a file path for sharing with other desktop apps.
 - Press X or Escape on the main artwork screen, or use the window's native close control, to run the synchronized 1.4-second artwork/audio fade. Escape inside the browser returns to the artwork screen.
@@ -29,8 +29,8 @@ Supported Windows host: Windows 10 version 1809 or newer, x64. Qt 6.8 (including
 ## Linux packages
 
 - Bittergiggle-for-the-Linux-x86_64.AppImage — portable AppImage; mark executable and run.
-- bittergiggle_2.0.5_amd64.deb — Debian/Ubuntu.
-- bittergiggle-2.0.5-1.x86_64.rpm — Fedora/RHEL/openSUSE family.
+- bittergiggle_2.0.6_amd64.deb — Debian/Ubuntu.
+- bittergiggle-2.0.6-1.x86_64.rpm — Fedora/RHEL/openSUSE family.
 - Bittergiggle-for-the-Linux-Portable-x86_64.tar.gz — portable PyInstaller folder.
 
 The published Linux packages target x86_64 and are built on Ubuntu 22.04. They require glibc 2.35 or newer and the host's supported X11/Wayland, graphics and audio libraries. ARM64/aarch64 Linux packages are not produced in this release. Linux packages are not GPG-signed.
