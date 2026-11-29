@@ -477,7 +477,7 @@ html, body {
 
 
 /* Layout responsivo para celulares em modo paisagem.
-   Mantém os dez controles visíveis numa faixa inferior rolável. */
+   Mantém os doze controles visíveis numa faixa inferior rolável. */
 @media screen and (min-aspect-ratio: 1 / 1) and (max-height: 800px) {
   #controls {
     top: auto;
