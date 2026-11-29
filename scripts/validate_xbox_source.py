@@ -29,13 +29,17 @@ if 'Publisher="CN=Bittergiggle Xbox DevMode"' not in manifest:
     raise SystemExit("Manifest publisher must match the CI signing certificate.")
 if 'Platform Condition=" \'$(Platform)\' == \'\' ">x64</Platform>' not in project:
     raise SystemExit("Xbox package must default to x64.")
+if "<PlatformTarget>x64</PlatformTarget>" not in project:
+    raise SystemExit("UWP CoreRuntime must receive PlatformTarget=x64.")
+if any(token in xaml for token in ("XYFocusKeyboardNavigation", "ColumnSpacing", " Spacing=")):
+    raise SystemExit("XAML uses a member newer than the declared Xbox minimum API contract.")
 if "WebView2" in code or "PySide6" in code:
     raise SystemExit("Xbox app must use the UWP WebView and UWP APIs, not the desktop stack.")
 for unsupported in ("IsWebGLSupported", "operation.Cancel()", "args.Handled"):
     if unsupported in code:
         raise SystemExit(f"Unsupported UWP API usage found: {unsupported}")
-if "XYFocusKeyboardNavigation=\"Enabled\"" not in xaml:
-    raise SystemExit("Controller directional focus navigation is not enabled.")
+# Xbox UWP supplies directional focus navigation for focusable controls.
+# Keep the initial focus explicit and B/Back handling wired in code below.
 # These are not valid UWP members on the specified controls. Catch them
 # before invoking the Windows XAML compiler, which otherwise fails late.
 root_xaml = ET.parse(MAIN_XAML).getroot()

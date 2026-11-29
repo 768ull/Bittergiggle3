@@ -22,8 +22,7 @@
         </Style>
     </Page.Resources>
 
-    <Grid x:Name="RootGrid" Background="#080B09" Padding="34"
-          XYFocusKeyboardNavigation="Enabled">
+    <Grid x:Name="RootGrid" Background="#080B09" Padding="34">
 
         <Grid x:Name="HomePanel">
             <Grid.RowDefinitions>
@@ -50,7 +49,7 @@
 
             <ScrollViewer Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled">
-                <StackPanel x:Name="MainButtons" Spacing="5">
+                <StackPanel x:Name="MainButtons">
                     <Button x:Name="PauseButton" Style="{StaticResource XboxActionButton}"
                             Content="⏸  PAUSAR MÚSICA" Click="PauseButton_Click" />
                     <Button Style="{StaticResource XboxActionButton}"
@@ -84,7 +83,7 @@
                 <RowDefinition Height="70" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <Grid Grid.Row="0" ColumnSpacing="8">
+            <Grid Grid.Row="0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="70" />
                     <ColumnDefinition Width="70" />
@@ -94,19 +93,19 @@
                     <ColumnDefinition Width="120" />
                     <ColumnDefinition Width="100" />
                 </Grid.ColumnDefinitions>
-                <Button Grid.Column="0" Style="{StaticResource XboxToolbarButton}" Content="‹"
+                <Button Grid.Column="0" Margin="0,0,8,0" Style="{StaticResource XboxToolbarButton}" Content="‹"
                         Click="BrowserBack_Click" AutomationProperties.Name="Voltar" />
-                <Button Grid.Column="1" Style="{StaticResource XboxToolbarButton}" Content="›"
+                <Button Grid.Column="1" Margin="0,0,8,0" Style="{StaticResource XboxToolbarButton}" Content="›"
                         Click="BrowserForward_Click" AutomationProperties.Name="Avançar" />
-                <Button Grid.Column="2" Style="{StaticResource XboxToolbarButton}" Content="⌂"
+                <Button Grid.Column="2" Margin="0,0,8,0" Style="{StaticResource XboxToolbarButton}" Content="⌂"
                         Click="BrowserHome_Click" AutomationProperties.Name="Início" />
-                <TextBox x:Name="AddressBox" Grid.Column="3" MinHeight="52" FontSize="18"
+                <TextBox x:Name="AddressBox" Grid.Column="3" Margin="0,0,8,0" MinHeight="52" FontSize="18"
                          PlaceholderText="Pesquisar ou digitar endereço"
                          VerticalContentAlignment="Center" IsSpellCheckEnabled="False"
                          KeyDown="AddressBox_KeyDown" />
-                <Button Grid.Column="4" Style="{StaticResource XboxToolbarButton}" Content="IR"
+                <Button Grid.Column="4" Margin="0,0,8,0" Style="{StaticResource XboxToolbarButton}" Content="IR"
                         Click="BrowserGo_Click" />
-                <Button Grid.Column="5" Style="{StaticResource XboxToolbarButton}" Content="⬇ DOWNLOADS"
+                <Button Grid.Column="5" Margin="0,0,8,0" Style="{StaticResource XboxToolbarButton}" Content="⬇ DOWNLOADS"
                         Click="DownloadsButton_Click" />
                 <Button Grid.Column="6" Style="{StaticResource XboxToolbarButton}" Content="FECHAR"
                         Click="BrowserClose_Click" />
@@ -122,8 +121,8 @@
                 <RowDefinition Height="62" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="18">
-                <Button Style="{StaticResource XboxToolbarButton}" Content="‹  VOLTAR"
+            <StackPanel Grid.Row="0" Orientation="Horizontal">
+                <Button Margin="0,0,18,0" Style="{StaticResource XboxToolbarButton}" Content="‹  VOLTAR"
                         Click="ViewerBack_Click" />
                 <TextBlock x:Name="ViewerTitle" FontSize="20" Foreground="White"
                            VerticalAlignment="Center" />

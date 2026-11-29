@@ -25,6 +25,7 @@ $buildArguments = @(
     "/restore",
     "/p:Configuration=Release",
     "/p:Platform=x64",
+    "/p:PlatformTarget=x64",
     "/p:GenerateAppxPackageOnBuild=true",
     "/p:AppxPackageSigningEnabled=true",
     "/p:PackageCertificateThumbprint=$($certificate.Thumbprint)",
