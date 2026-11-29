@@ -210,6 +210,10 @@ jobs:
           grep -Fq 'tutorialButtonParams.topMargin = dp(114);' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'screen.addView(tutorialButton, tutorialButtonParams);' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'tutorialButton.setOnClickListener(view -> showCreatorTutorial());' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'settingsButtonParams.topMargin = dp(166);' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'screen.addView(settingsButton, settingsButtonParams);' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'settingsButton.setOnClickListener(view -> showSettingsMenu());' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'photoButton.setOnClickListener(view -> showArtworkDownloadMenu());' app/src/main/java/com/bittergiggle/android/MainActivity.java
           ! sed -n '/private void showCreatorWebView/,/private void showCreatorTutorial/p' app/src/main/java/com/bittergiggle/android/MainActivity.java | grep -Fq 'tutorialButton'
           grep -Fq 'request.addRequestHeader("Referer", referer);' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'request.setMimeType(pendingDownloadMimeType);' app/src/main/java/com/bittergiggle/android/MainActivity.java
