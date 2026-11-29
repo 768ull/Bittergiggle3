@@ -29,6 +29,11 @@ on:
         required: true
         type: boolean
         default: false
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/build-video.yml"
 
 permissions:
   contents: write
@@ -131,8 +136,8 @@ jobs:
             --repo-root . \
             --apk app/build/outputs/apk/debug/app-debug.apk \
             --out dist/bittergiggle_tour_1080p60.mp4 \
-            --voice "${{ inputs.narrator_voice }}" \
-            --music-bed-volume "${{ inputs.music_bed_volume }}" \
+            --voice "${{ inputs.narrator_voice || 'pt-BR-ThalitaNeural' }}" \
+            --music-bed-volume "${{ inputs.music_bed_volume || '0.10' }}" \
             ${{ inputs.skip_emulator == true && '--skip-emulator' || '' }}
 
       - name: Validate the final MP4
@@ -154,7 +159,7 @@ jobs:
           compression-level: 0
 
       - name: Publish the MP4 as a GitHub Release
-        if: ${{ inputs.publish_release }}
+        if: ${{ inputs.publish_release == true }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
