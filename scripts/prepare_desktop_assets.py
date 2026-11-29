@@ -209,12 +209,14 @@ def main() -> None:
     video_original = ASSETS / "Bittergiggle-Video-Original.mp4"
     video_reversed = ASSETS / "Bittergiggle-Video-Inverted.mp4"
     video_original_art_reversed_audio = ASSETS / "Bittergiggle-Video-Original-Art-Reversed-Audio.mp4"
-    create_download_video(artwork_path, original_path, video_original, "creating original-artwork/original-audio video")
-    create_download_video(inverted_artwork_path, reverse_path, video_reversed, "creating inverted-artwork/reversed-audio video")
-    create_download_video(artwork_path, reverse_path, video_original_art_reversed_audio, "creating original-artwork/reversed-audio video")
+    video_inverted_art_original_audio = ASSETS / "Bittergiggle-Video-Inverted-Art-Original-Audio.mp4"
+    create_download_video(artwork_path, original_path, video_original, "creating normal-artwork/original-audio video")
+    create_download_video(inverted_artwork_path, reverse_path, video_reversed, "creating mirrored-artwork/reversed-audio video")
+    create_download_video(artwork_path, reverse_path, video_original_art_reversed_audio, "creating normal-artwork/reversed-audio video")
+    create_download_video(inverted_artwork_path, original_path, video_inverted_art_original_audio, "creating mirrored-artwork/original-audio video")
 
     manifest = {
-        "version": "2.0.9",
+        "version": "2.1.0",
         "artwork": {
             "file": "Bittergiggle.png", "source": "resources/bittergiggle.png",
             "dimensions": "960x544", "sha256": digest(extracted["resources/bittergiggle.png"]),
@@ -244,6 +246,10 @@ def main() -> None:
             "original_art_reversed_audio": {
                 "file": video_original_art_reversed_audio.name,
                 "sha256": digest(video_original_art_reversed_audio.read_bytes())
+            },
+            "inverted_art_original_audio": {
+                "file": video_inverted_art_original_audio.name,
+                "sha256": digest(video_inverted_art_original_audio.read_bytes())
             },
         },
         "audio_downloads": {
@@ -277,7 +283,7 @@ def main() -> None:
     )
     print(
         "PASS: desktop assets prepared; original art/audio preserved byte-for-byte, "
-        "horizontally mirrored artwork generated, and reversed OGG plus all three MP4 variants decoded successfully.",
+        "horizontally mirrored artwork generated, and reversed OGG plus all four MP4 variants decoded successfully.",
         flush=True,
     )
 

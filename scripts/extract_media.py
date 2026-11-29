@@ -731,9 +731,14 @@ def main() -> None:
         raw / "bittergiggle_video_original_art_reversed_audio.mp4",
         "the original-artwork/reversed-audio MP4"
     )
+    create_download_video(
+        inverted_artwork_target, music_target,
+        raw / "bittergiggle_video_inverted_art_original_audio.mp4",
+        "the horizontally mirrored-artwork/original-audio MP4"
+    )
 
-    # The download button exports MP3 with embedded cover art and three offline MP4 variants.
-    # download button. Both the artwork and soundtrack remain compiled into the APK.
+    # The download button exports MP3 with embedded cover art and four offline MP4 variants.
+    # Both artwork directions and audio directions are bundled in the APK.
     audio_extension = "mp3"
     audio_mime_type = "audio/mpeg"
     values_dir = ROOT / "app" / "src" / "main" / "res" / "values"
@@ -755,7 +760,7 @@ def main() -> None:
     note(f"Soundtrack duration: {best_audio['duration']:.2f} seconds")
     note(f"Packaged playback music: {music_target.name} ({music_target.stat().st_size:,} bytes)")
     note(f"Tagged MP3 downloads: {download_original.name}, {download_reversed.name}")
-    note("Packaged videos: bittergiggle_video_original.mp4, bittergiggle_video_reversed.mp4, bittergiggle_video_original_art_reversed_audio.mp4")
+    note("Packaged videos: bittergiggle_video_original.mp4, bittergiggle_video_reversed.mp4, bittergiggle_video_original_art_reversed_audio.mp4, bittergiggle_video_inverted_art_original_audio.mp4")
     note(f"Packaged artwork: {image_target.relative_to(ROOT).as_posix()} (source preserved when natively supported)")
     note(f"Other valid images: {len(valid_images) - 1}; other audio files: {len(valid_audio) - 1}")
 

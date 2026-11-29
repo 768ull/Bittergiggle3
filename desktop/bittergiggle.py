@@ -17,19 +17,19 @@ if hasattr(os, "geteuid") and os.geteuid() == 0:
     os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
 
 from PySide6.QtCore import QEasingCurve, QEvent, QPropertyAnimation, Qt, QTimer, QUrl, QSettings, QStandardPaths
-from PySide6.QtGui import QAction, QDesktopServices, QIcon, QImage, QKeySequence, QPixmap, QShortcut
+from PySide6.QtGui import QAction, QDesktopServices, QIcon, QImage, QKeyEvent, QKeySequence, QPixmap, QShortcut
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtMultimediaWidgets import QVideoWidget
 from PySide6.QtWebEngineCore import QWebEngineContextMenuRequest, QWebEngineDownloadRequest, QWebEnginePage, QWebEngineProfile, QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (
-    QApplication, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
+    QApplication, QComboBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
     QMainWindow, QMenu, QMessageBox, QProgressBar, QPushButton, QScrollArea,
     QSlider, QStackedWidget, QTableWidget, QTableWidgetItem, QVBoxLayout,
     QWidget, QHeaderView, QAbstractItemView,
 )
 
-APP_VERSION = "2.0.9"
+APP_VERSION = "2.1.0"
 ARTWORK_SIZE = (960, 544)
 SHUTDOWN_SECONDS = 1.4
 PLAYBACK_SPEEDS = (0.50, 0.75, 1.00, 1.25, 1.50, 1.75, 2.00)
@@ -108,6 +108,7 @@ def self_test() -> None:
         resource_path("Bittergiggle-Video-Original.mp4"),
         resource_path("Bittergiggle-Video-Inverted.mp4"),
         resource_path("Bittergiggle-Video-Original-Art-Reversed-Audio.mp4"),
+        resource_path("Bittergiggle-Video-Inverted-Art-Original-Audio.mp4"),
     )
     for path in (artwork, inverted_artwork, original, reversed_audio, icon, original_download, reversed_download, *videos):
         if not path.is_file() or path.stat().st_size == 0:
@@ -131,8 +132,8 @@ def self_test() -> None:
             if stream.read(8)[4:8] != b"ftyp":
                 raise SystemExit(f"FAIL: contêiner MP4 inválido: {video}")
     print(
-        "PASS: artes normal/invertida 960x544, ícone, OGG, MP3 com capas "
-        "e três vídeos MP4 validados."
+        "PASS: artes normal/espelhada 960x544, ícone, OGG, MP3 com capas "
+        "e quatro vídeos MP4 validados."
     )
 
 
@@ -383,10 +384,11 @@ class MainWindow(QMainWindow):
         escape_shortcut.activated.connect(self.handle_escape_shortcut)
         self.shortcuts.append(escape_shortcut)
 
+
         self.speed_button.setText(f"⏱ {self.playback_speed:g}×")
         self.update_audio_buttons()
         self.apply_playback_speed()
-        self.setStyleSheet(self.styleSheet() + "\nQMainWindow{background:#000} QLabel{color:white} QPushButton{background:#263329;color:#f5f7f4;border:1px solid #536653;border-radius:8px;padding:8px;font-size:13px} QPushButton:hover{background:#3b4d3d} QPushButton:checked{background:#526b54;border:2px solid #a6c5a5} QPushButton:disabled{color:#778078;background:#1a201b}")
+        self.setStyleSheet(self.styleSheet() + "\nQMainWindow{background:#000} QLabel{color:white} QPushButton{background:#263329;color:#f5f7f4;border:1px solid #536653;border-radius:8px;padding:10px 12px;min-height:44px;font-size:14px} QPushButton:hover{background:#3b4d3d} QPushButton:checked{background:#526b54;border:2px solid #a6c5a5} QPushButton:disabled{color:#778078;background:#1a201b}")
 
     @staticmethod
     def make_player(audio_path: Path):
@@ -463,7 +465,7 @@ class MainWindow(QMainWindow):
     def make_button(self, label: str, name: str, callback) -> QPushButton:
         button = QPushButton(label)
         button.setObjectName(name)
-        button.setMinimumHeight(42)
+        button.setMinimumHeight(48)
         button.clicked.connect(callback)
         return button
 
@@ -482,17 +484,18 @@ class MainWindow(QMainWindow):
         ):
             button = QPushButton(label)
             button.setToolTip(title)
-            button.setFixedSize(42, 38)
+            button.setFixedSize(48, 48)
             button.clicked.connect(callback)
             toolbar.addWidget(button)
         self.address_bar = QLineEdit()
         self.address_bar.setPlaceholderText("Pesquisar ou digitar endereço")
         self.address_bar.setClearButtonEnabled(True)
+        self.address_bar.setMinimumHeight(48)
         self.address_bar.returnPressed.connect(self.navigate_address)
         self.address_bar.setStyleSheet("QLineEdit{background:#19231b;color:white;border:1px solid #526653;border-radius:8px;padding:8px;font-size:14px}")
         toolbar.addWidget(self.address_bar, 1)
         go = QPushButton("IR")
-        go.setFixedSize(48, 38)
+        go.setFixedSize(56, 48)
         go.clicked.connect(self.navigate_address)
         toolbar.addWidget(go)
         downloads = QPushButton("⬇ Downloads")
@@ -548,9 +551,10 @@ class MainWindow(QMainWindow):
             "⏱ altera a velocidade. Somente a faixa selecionada deve tocar.\n"
             "⚙ Em Configurações, escolha se a imagem também deve ficar invertida.\n\n"
             "📷 IMAGEM, VÍDEO E LINKS\n"
-            "📷 oferece a imagem original ou invertida. O botão de download oferece os áudios "
-            "e três vídeos: arte normal/áudio original, arte invertida/áudio invertido e arte "
-            "normal/áudio invertido. 🔗 abre os links oficiais do criador. "
+            "📷 oferece a imagem original ou espelhada. O botão de download oferece os áudios, "
+            "quatro vídeos offline e PERSONALIZAR VÍDEO. Na personalização, escolha "
+            "independentemente imagem normal/espelhada e áudio original/reproduzido de trás "
+            "para frente. 🔗 abre os links oficiais do criador. "
             "✕ fecha o navegador e volta para a arte."
         )
 
@@ -644,13 +648,19 @@ class MainWindow(QMainWindow):
     def show_audio_download_menu(self) -> None:
         menu = QMenu(self)
         menu.addAction("⬇ Áudio original", lambda: self.save_audio(False))
-        menu.addAction("⏪ Áudio invertido", lambda: self.save_audio(True))
+        menu.addAction("⏪ Áudio invertido (de trás para frente)", lambda: self.save_audio(True))
         menu.addSeparator()
-        menu.addAction("🎬 Vídeo: imagem normal + áudio original", lambda: self.save_video("original"))
-        menu.addAction("🎬 Vídeo: imagem invertida + áudio invertido", lambda: self.save_video("inverted"))
-        menu.addAction("🎬 Vídeo: imagem normal + áudio invertido", lambda: self.save_video("original_art_reversed_audio"))
+        menu.addAction("🎬 Vídeo: imagem normal + áudio original", lambda: self.save_video(False, False))
+        menu.addAction("🎬 Vídeo: imagem normal + áudio invertido", lambda: self.save_video(False, True))
+        menu.addAction("🎬 Vídeo: imagem espelhada + áudio invertido", lambda: self.save_video(True, True))
+        menu.addAction("🎬 Vídeo: imagem espelhada + áudio original", lambda: self.save_video(True, False))
         menu.addSeparator()
-        menu.addAction("Abrir pasta Downloads/Bittergiggle", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(download_dir("Bittergiggle")))))
+        menu.addAction("⚙ PERSONALIZAR VÍDEO...", self.show_video_customization_dialog)
+        menu.addSeparator()
+        menu.addAction(
+            "Abrir pasta Downloads/Bittergiggle",
+            lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(download_dir("Bittergiggle")))),
+        )
         menu.exec(self.sender().mapToGlobal(self.sender().rect().bottomLeft()))
 
     def save_audio(self, reversed_audio: bool) -> None:
@@ -669,18 +679,60 @@ class MainWindow(QMainWindow):
         except OSError as exc:
             QMessageBox.critical(self, "Falha no download", f"Não foi possível salvar o áudio.\n{exc}")
 
-    def save_video(self, variant: str) -> None:
+    def show_video_customization_dialog(self) -> None:
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Personalizar vídeo")
+        dialog.setMinimumWidth(390)
+        dialog.setStyleSheet(
+            "QDialog{background:#111713;color:white}"
+            "QLabel{color:white;font-size:13px}"
+            "QComboBox{background:#19231b;color:white;border:1px solid #526653;"
+            "border-radius:7px;padding:8px;min-height:30px}"
+            "QPushButton{background:#314234;color:white;border:1px solid #566b59;"
+            "border-radius:7px;padding:8px 14px;min-height:34px}"
+            "QPushButton:hover{background:#405744}"
+        )
+        layout = QVBoxLayout(dialog)
+        layout.setContentsMargins(18, 18, 18, 18)
+        layout.setSpacing(10)
+        layout.addWidget(QLabel("Escolha separadamente a imagem e o áudio do vídeo:"))
+
+        layout.addWidget(QLabel("POSIÇÃO DA IMAGEM"))
+        image_choice = QComboBox(dialog)
+        image_choice.addItem("Imagem normal", False)
+        image_choice.addItem("Imagem espelhada horizontalmente", True)
+        image_choice.setCurrentIndex(1 if self.reverse_enabled and self.artwork_inverts_with_audio else 0)
+        layout.addWidget(image_choice)
+
+        layout.addWidget(QLabel("DIREÇÃO DO ÁUDIO"))
+        audio_choice = QComboBox(dialog)
+        audio_choice.addItem("Áudio original", False)
+        audio_choice.addItem("Áudio invertido (de trás para frente)", True)
+        audio_choice.setCurrentIndex(1 if self.reverse_enabled else 0)
+        layout.addWidget(audio_choice)
+
+        buttons = QHBoxLayout()
+        buttons.addStretch(1)
+        cancel_button = QPushButton("CANCELAR", dialog)
+        cancel_button.clicked.connect(dialog.reject)
+        download_button = QPushButton("BAIXAR VÍDEO", dialog)
+        download_button.setDefault(True)
+        download_button.clicked.connect(dialog.accept)
+        buttons.addWidget(cancel_button)
+        buttons.addWidget(download_button)
+        layout.addLayout(buttons)
+
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.save_video(bool(image_choice.currentData()), bool(audio_choice.currentData()))
+
+    def save_video(self, mirrored_artwork: bool, reversed_audio: bool) -> None:
         assets = {
-            "original": ("Bittergiggle-Video-Original.mp4", "Imagem-Normal-Audio-Original"),
-            "inverted": ("Bittergiggle-Video-Inverted.mp4", "Imagem-Invertida-Audio-Invertido"),
-            "original_art_reversed_audio": (
-                "Bittergiggle-Video-Original-Art-Reversed-Audio.mp4",
-                "Imagem-Normal-Audio-Invertido",
-            ),
+            (False, False): ("Bittergiggle-Video-Original.mp4", "Imagem-Normal-Audio-Original"),
+            (False, True): ("Bittergiggle-Video-Original-Art-Reversed-Audio.mp4", "Imagem-Normal-Audio-Invertido"),
+            (True, False): ("Bittergiggle-Video-Inverted-Art-Original-Audio.mp4", "Imagem-Espelhada-Audio-Original"),
+            (True, True): ("Bittergiggle-Video-Inverted.mp4", "Imagem-Espelhada-Audio-Invertido"),
         }
-        if variant not in assets:
-            return
-        asset, label = assets[variant]
+        asset, label = assets[(bool(mirrored_artwork), bool(reversed_audio))]
         source = resource_path(asset)
         timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
         target = unique_path(
@@ -840,6 +892,56 @@ class MainWindow(QMainWindow):
         except OSError as exc:
             QMessageBox.critical(self, "Falha ao excluir", str(exc))
 
+    def _keyboard_shortcut_should_yield(self) -> bool:
+        focus = QApplication.focusWidget()
+        if isinstance(focus, (QLineEdit, QPushButton, QSlider)):
+            return True
+        return bool(
+            focus is not None and self.web_view is not None
+            and (focus is self.web_view or self.web_view.isAncestorOf(focus))
+        )
+
+    def focus_address_bar(self) -> None:
+        self.stack.setCurrentWidget(self.browser_page)
+        self.address_bar.setFocus()
+        self.address_bar.selectAll()
+
+    def eventFilter(self, watched, event) -> bool:  # noqa: N802 - Qt override
+        if isinstance(event, QKeyEvent) and event.type() == QEvent.Type.KeyPress:
+            if event.isAutoRepeat():
+                return super().eventFilter(watched, event)
+
+            focus = QApplication.focusWidget()
+            editing_text = isinstance(focus, QLineEdit)
+            browser_focused = bool(
+                focus is not None and self.web_view is not None
+                and (focus is self.web_view or self.web_view.isAncestorOf(focus))
+            )
+            control_pressed = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
+
+            if control_pressed and event.key() == Qt.Key.Key_L:
+                self.focus_address_bar()
+                event.accept()
+                return True
+            if control_pressed and event.key() == Qt.Key.Key_D:
+                self.show_downloads()
+                event.accept()
+                return True
+
+            if not editing_text and not browser_focused:
+                if event.key() == Qt.Key.Key_Space and not isinstance(focus, (QPushButton, QSlider)):
+                    self.toggle_pause()
+                    event.accept()
+                    return True
+                if (event.key() == Qt.Key.Key_R
+                        and not event.modifiers()
+                        and not isinstance(focus, (QPushButton, QSlider))):
+                    self.toggle_audio_direction()
+                    event.accept()
+                    return True
+
+        return super().eventFilter(watched, event)
+
     def handle_escape_shortcut(self) -> None:
         if self.stack.currentWidget() == self.browser_page:
             if self.web_view.history().canGoBack():
@@ -898,12 +1000,17 @@ def main() -> int:
     if args.self_test:
         self_test()
         return 0
+    # Qt translates unhandled touch-screen taps into normal widget clicks.
+    QApplication.setAttribute(
+        Qt.ApplicationAttribute.AA_SynthesizeMouseForUnhandledTouchEvents, True
+    )
     app = QApplication(sys.argv[:1])
     app.setApplicationName("Bittergiggle")
     app.setOrganizationName("Bittergiggle")
     app.setApplicationVersion(APP_VERSION)
     app.setWindowIcon(QIcon(str(resource_path("Bittergiggle-icon.png"))))
     window = MainWindow()
+    app.installEventFilter(window)
     window.show()
     return app.exec()
 

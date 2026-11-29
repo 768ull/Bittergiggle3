@@ -1,6 +1,6 @@
-# Bittergiggle for Windows and Linux — Desktop 2.0.9
+# Bittergiggle for Windows and Linux — Desktop 2.1.0
 
-Desktop 2.0.9 is the Windows and Linux edition maintained in the third Bittergiggle repository. It uses the original PS Vita artwork and OGG source track, and brings desktop equivalents of the features in Bittergiggle Android 1.5.18. The app is a native desktop GUI using PySide6/Qt; its integrated browser uses Qt WebEngine (Chromium engine) and remains inside the app.
+Desktop 2.1.0 is the Windows and Linux edition maintained in the third Bittergiggle repository. It uses the original PS Vita artwork and OGG source track, and brings desktop equivalents of the features in Bittergiggle Android 1.5.23. The app is a native desktop GUI using PySide6/Qt; its integrated browser uses Qt WebEngine (Chromium engine) and remains inside the app.
 
 ## Shared features
 
@@ -12,7 +12,8 @@ Desktop 2.0.9 is the Windows and Linux edition maintained in the third Bittergig
 - Save the original artwork to Pictures/Bittergiggle using a native save dialog; no controls, borders or black bars are included in the image.
 - The photo menu saves the original artwork or its horizontally mirrored version.
 - The ⏪ audio-direction control also inverts the displayed artwork by default. Settings can disable this and keep the main artwork normal while reversed audio plays.
-- Download three ready-to-save MP4 videos: original image + original audio; horizontally mirrored image + reversed audio; original image + reversed audio. The videos are generated during packaging, so downloading them does not need internet or FFmpeg on the device.
+- Download four ready-to-save MP4 videos, all bundled offline: normal image + original audio; normal image + reversed audio; horizontally mirrored image + reversed audio; horizontally mirrored image + original audio.
+- `PERSONALIZAR VÍDEO` opens independent selectors for image orientation (normal / horizontally mirrored) and audio direction (original / played backwards). The chosen combination is copied from the pre-rendered MP4 resources; no FFmpeg or internet connection is needed when downloading. The videos are generated during packaging, so downloading them does not need internet or FFmpeg on the device.
 - Exported MP4 files and audio files are saved in Downloads/Bittergiggle.
 - Official creator links for the original devlogs, game downloads, profile and social accounts.
 - Internal browser with address/search bar, Google search, back, forward, home, reload and zoom. A 📘 Tutorial button directly below 🌐 Navegador on the main screen explains the browser, download controls and save location. Pages stay inside Bittergiggle; it does not launch Chrome or an external browser for normal navigation.
@@ -30,11 +31,26 @@ Desktop 2.0.9 is the Windows and Linux edition maintained in the third Bittergig
 
 Supported Windows host: Windows 10 version 1809 or newer, x64. Qt 6.8 (including the bundled Qt WebEngine) requires Windows 10 1809 or later. The EXE installer now stores its payload without compression (Compression=none, SolidCompression=no), so the setup program does not run a decompressor while writing Qt DLLs to disk. This deliberately makes the EXE larger and serves as a direct test of whether GameHub/Wine is failing during decompression or during the file-copy operation itself. The setup smoke test also compares the SHA-256 of Qt6ShaderTools.dll before and after extraction. The EXE installer checks for a 64-bit Windows environment rather than relying on an x64-compatible architecture flag. The application payload remains x64; on Windows ARM64, use Windows 11 with x64 emulation. GameHub runtime compatibility on Android still depends on its Wine/Box64 and graphics implementation. Windows installers are not Authenticode-signed; SmartScreen may display a warning.
 
+## Googlebook desktop input
+
+The Linux desktop build can run in the Debian VM provided by Googlebook Terminal. The desktop interface supports mouse menus, touch-friendly 44–48 px button targets, and Qt touch-to-click translation for touchscreens.
+
+Keyboard shortcuts:
+
+- `Space`: pause/resume soundtrack.
+- `R`: switch original/reversed soundtrack.
+- `Ctrl+L`: focus the browser address bar.
+- `Ctrl+D`: open downloads.
+- `Esc`: browser back / return to main screen.
+- `X`: close the application.
+
+See [GOOGLEBOOK-LINUX.md](GOOGLEBOOK-LINUX.md) for the Googlebook Debian package and portable archive instructions for x86_64 and ARM64.
+
 ## Linux packages
 
 - Bittergiggle-for-the-Linux-x86_64.AppImage — portable AppImage; mark executable and run.
-- bittergiggle_2.0.9_amd64.deb — Debian/Ubuntu.
-- bittergiggle-2.0.9-1.x86_64.rpm — Fedora/RHEL/openSUSE family.
+- bittergiggle_2.1.0_amd64.deb — Debian/Ubuntu.
+- bittergiggle-2.1.0-1.x86_64.rpm — Fedora/RHEL/openSUSE family.
 - Bittergiggle-for-the-Linux-Portable-x86_64.tar.gz — portable PyInstaller folder.
 
 The published Linux packages target x86_64 and are built on Ubuntu 22.04. They require glibc 2.35 or newer and the host's supported X11/Wayland, graphics and audio libraries. ARM64/aarch64 Linux packages are not produced in this release. Linux packages are not GPG-signed.
@@ -45,7 +61,7 @@ The GitHub Actions workflow builds Windows and Linux packages separately, runs s
 
 ## Video export variants
 
-The desktop asset preparation step produces three validated H.264/AAC MP4 files from the exact 960×544 Bittergiggle artwork and soundtrack. All three are decoded by FFmpeg during the build self-test.
+The desktop asset preparation step produces four validated H.264/AAC MP4 files from the exact 960×544 Bittergiggle artwork and soundtrack. Every combination of normal/mirrored artwork and original/reversed audio is included and decoded by FFmpeg during the build self-test. The `PERSONALIZAR VÍDEO` dialog selects the corresponding bundled file.
 
 ## Audio export metadata
 
