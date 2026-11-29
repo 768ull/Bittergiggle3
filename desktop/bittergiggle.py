@@ -383,10 +383,23 @@ class MainWindow(QMainWindow):
         escape_shortcut.activated.connect(self.handle_escape_shortcut)
         self.shortcuts.append(escape_shortcut)
 
+        space_shortcut = QShortcut(QKeySequence(Qt.Key.Key_Space), self)
+        space_shortcut.activated.connect(self.handle_space_shortcut)
+        self.shortcuts.append(space_shortcut)
+        reverse_shortcut = QShortcut(QKeySequence("R"), self)
+        reverse_shortcut.activated.connect(self.handle_reverse_shortcut)
+        self.shortcuts.append(reverse_shortcut)
+        address_shortcut = QShortcut(QKeySequence("Ctrl+L"), self)
+        address_shortcut.activated.connect(self.focus_address_bar)
+        self.shortcuts.append(address_shortcut)
+        downloads_shortcut = QShortcut(QKeySequence("Ctrl+D"), self)
+        downloads_shortcut.activated.connect(self.show_downloads)
+        self.shortcuts.append(downloads_shortcut)
+
         self.speed_button.setText(f"⏱ {self.playback_speed:g}×")
         self.update_audio_buttons()
         self.apply_playback_speed()
-        self.setStyleSheet(self.styleSheet() + "\nQMainWindow{background:#000} QLabel{color:white} QPushButton{background:#263329;color:#f5f7f4;border:1px solid #536653;border-radius:8px;padding:8px;font-size:13px} QPushButton:hover{background:#3b4d3d} QPushButton:checked{background:#526b54;border:2px solid #a6c5a5} QPushButton:disabled{color:#778078;background:#1a201b}")
+        self.setStyleSheet(self.styleSheet() + "\nQMainWindow{background:#000} QLabel{color:white} QPushButton{background:#263329;color:#f5f7f4;border:1px solid #536653;border-radius:8px;padding:10px 12px;min-height:44px;font-size:14px} QPushButton:hover{background:#3b4d3d} QPushButton:checked{background:#526b54;border:2px solid #a6c5a5} QPushButton:disabled{color:#778078;background:#1a201b}")
 
     @staticmethod
     def make_player(audio_path: Path):
@@ -463,7 +476,7 @@ class MainWindow(QMainWindow):
     def make_button(self, label: str, name: str, callback) -> QPushButton:
         button = QPushButton(label)
         button.setObjectName(name)
-        button.setMinimumHeight(42)
+        button.setMinimumHeight(48)
         button.clicked.connect(callback)
         return button
 
@@ -482,17 +495,18 @@ class MainWindow(QMainWindow):
         ):
             button = QPushButton(label)
             button.setToolTip(title)
-            button.setFixedSize(42, 38)
+            button.setFixedSize(48, 48)
             button.clicked.connect(callback)
             toolbar.addWidget(button)
         self.address_bar = QLineEdit()
         self.address_bar.setPlaceholderText("Pesquisar ou digitar endereço")
         self.address_bar.setClearButtonEnabled(True)
+        self.address_bar.setMinimumHeight(48)
         self.address_bar.returnPressed.connect(self.navigate_address)
         self.address_bar.setStyleSheet("QLineEdit{background:#19231b;color:white;border:1px solid #526653;border-radius:8px;padding:8px;font-size:14px}")
         toolbar.addWidget(self.address_bar, 1)
         go = QPushButton("IR")
-        go.setFixedSize(48, 38)
+        go.setFixedSize(56, 48)
         go.clicked.connect(self.navigate_address)
         toolbar.addWidget(go)
         downloads = QPushButton("⬇ Downloads")
@@ -840,6 +854,28 @@ class MainWindow(QMainWindow):
         except OSError as exc:
             QMessageBox.critical(self, "Falha ao excluir", str(exc))
 
+    def _keyboard_shortcut_should_yield(self) -> bool:
+        focus = QApplication.focusWidget()
+        if isinstance(focus, (QLineEdit, QPushButton, QSlider)):
+            return True
+        return bool(
+            focus is not None and self.web_view is not None
+            and (focus is self.web_view or self.web_view.isAncestorOf(focus))
+        )
+
+    def handle_space_shortcut(self) -> None:
+        if not self._keyboard_shortcut_should_yield():
+            self.toggle_pause()
+
+    def handle_reverse_shortcut(self) -> None:
+        if not self._keyboard_shortcut_should_yield():
+            self.toggle_audio_direction()
+
+    def focus_address_bar(self) -> None:
+        self.stack.setCurrentWidget(self.browser_page)
+        self.address_bar.setFocus()
+        self.address_bar.selectAll()
+
     def handle_escape_shortcut(self) -> None:
         if self.stack.currentWidget() == self.browser_page:
             if self.web_view.history().canGoBack():
@@ -898,6 +934,10 @@ def main() -> int:
     if args.self_test:
         self_test()
         return 0
+    # Qt translates unhandled touch-screen taps into normal widget clicks.
+    QApplication.setAttribute(
+        Qt.ApplicationAttribute.AA_SynthesizeMouseForUnhandledTouchEvents, True
+    )
     app = QApplication(sys.argv[:1])
     app.setApplicationName("Bittergiggle")
     app.setOrganizationName("Bittergiggle")
