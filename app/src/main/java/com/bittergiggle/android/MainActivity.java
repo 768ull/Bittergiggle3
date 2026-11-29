@@ -703,11 +703,7 @@ public final class MainActivity extends Activity {
             startPlayback();
         } else {
             userPausedPlayback = true;
-            try {
-                if (activeMusic.isPlaying()) activeMusic.pause();
-            } catch (IllegalStateException ignored) {
-                // The player may already be stopping.
-            }
+            pauseBundledMusicPlayers();
             updateMusicToggleButton();
         }
     }
@@ -715,25 +711,16 @@ public final class MainActivity extends Activity {
     private void toggleAudioDirection() {
         if (isClosing || player == null || reversePlayer == null) return;
 
-        MediaPlayer currentMusic = getActiveMusicPlayer();
-        boolean shouldKeepPlaying = !userPausedPlayback;
-        try {
-            if (currentMusic != null && currentMusic.isPlaying()) currentMusic.pause();
-
-            reverseAudioEnabled = !reverseAudioEnabled;
-            MediaPlayer nextMusic = getActiveMusicPlayer();
-            applyPlaybackSpeed(nextMusic, playbackSpeed);
-            setPlayerVolume(focusVolume);
-            if (shouldKeepPlaying && nextMusic != null) nextMusic.start();
-
-            updateReverseAudioButton();
-            updateMusicToggleButton();
-        } catch (IllegalStateException exception) {
-            reverseAudioEnabled = !reverseAudioEnabled;
-            android.util.Log.e("Bittergiggle", "Falha ao alternar direção da música.", exception);
-            updateReverseAudioButton();
-            updateMusicToggleButton();
-        }
+        // Stop both players before changing direction. The selected direction
+        // always resumes immediately, even when the previous track was paused.
+        pauseBundledMusicPlayers();
+        reverseAudioEnabled = !reverseAudioEnabled;
+        userPausedPlayback = false;
+        applyPlaybackSpeed(getActiveMusicPlayer(), playbackSpeed);
+        setPlayerVolume(focusVolume);
+        startPlayback();
+        updateReverseAudioButton();
+        updateMusicToggleButton();
     }
 
     private boolean applyPlaybackSpeed(float speed) {
@@ -2911,13 +2898,25 @@ public final class MainActivity extends Activity {
     }
 
     private void setPlayerVolume(float volume) {
-        MediaPlayer activeMusic = getActiveMusicPlayer();
-        if (activeMusic == null) return;
         float safeVolume = Math.max(0f, Math.min(1f, volume));
-        try {
-            activeMusic.setVolume(safeVolume, safeVolume);
-        } catch (IllegalStateException ignored) {
-            // Ignore a late audio-focus callback after the player is released.
+        MediaPlayer activeMusic = getActiveMusicPlayer();
+        MediaPlayer inactiveMusic = reverseAudioEnabled ? player : reversePlayer;
+
+        // The inactive direction must never keep playing or remain audible.
+        if (inactiveMusic != null) {
+            try {
+                if (inactiveMusic.isPlaying()) inactiveMusic.pause();
+                inactiveMusic.setVolume(0f, 0f);
+            } catch (IllegalStateException ignored) {
+                // Ignore a late callback after a player has been released.
+            }
+        }
+        if (activeMusic != null) {
+            try {
+                activeMusic.setVolume(safeVolume, safeVolume);
+            } catch (IllegalStateException ignored) {
+                // Ignore a late callback after a player has been released.
+            }
         }
     }
 
@@ -2979,6 +2978,8 @@ public final class MainActivity extends Activity {
             reversePlayer = createBundledMusicPlayer(R.raw.bittergiggle_theme_reverse);
             applyPlaybackSpeed(player, playbackSpeed);
             applyPlaybackSpeed(reversePlayer, playbackSpeed);
+            // On launch, only the normal soundtrack is selected and audible.
+            setPlayerVolume(focusVolume);
         } catch (IOException | IllegalStateException exception) {
             android.util.Log.e("Bittergiggle",
                     "Falha ao carregar a trilha normal ou invertida.", exception);
@@ -3142,6 +3143,8 @@ public final class MainActivity extends Activity {
 
         // Request focus for normal playback integration, but never let a focus
         // change from a WebView or another app interrupt this soundtrack.
+        // Mute and pause the non-selected direction before starting playback.
+        setPlayerVolume(focusVolume);
         if (audioManager != null) requestAudioFocus();
         try {
             if (!activeMusic.isPlaying()) activeMusic.start();

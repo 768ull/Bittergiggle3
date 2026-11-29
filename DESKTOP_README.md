@@ -1,6 +1,6 @@
-# Bittergiggle for Windows and Linux — Desktop 2.0.4
+# Bittergiggle for Windows and Linux — Desktop 2.0.5
 
-Desktop 2.0.4 is the Windows and Linux edition maintained in the third Bittergiggle repository. It uses the original PS Vita artwork and OGG source track, and brings desktop equivalents of the features in Bittergiggle Android 1.5.13. The app is a native desktop GUI using PySide6/Qt; its integrated browser uses Qt WebEngine (Chromium engine) and remains inside the app.
+Desktop 2.0.5 is the Windows and Linux edition maintained in the third Bittergiggle repository. It uses the original PS Vita artwork and OGG source track, and brings desktop equivalents of the features in Bittergiggle Android 1.5.14. The app is a native desktop GUI using PySide6/Qt; its integrated browser uses Qt WebEngine (Chromium engine) and remains inside the app.
 
 ## Shared features
 
@@ -29,8 +29,8 @@ Supported Windows host: Windows 10 version 1809 or newer, x64. Qt 6.8 (including
 ## Linux packages
 
 - Bittergiggle-for-the-Linux-x86_64.AppImage — portable AppImage; mark executable and run.
-- bittergiggle_2.0.4_amd64.deb — Debian/Ubuntu.
-- bittergiggle-2.0.4-1.x86_64.rpm — Fedora/RHEL/openSUSE family.
+- bittergiggle_2.0.5_amd64.deb — Debian/Ubuntu.
+- bittergiggle-2.0.5-1.x86_64.rpm — Fedora/RHEL/openSUSE family.
 - Bittergiggle-for-the-Linux-Portable-x86_64.tar.gz — portable PyInstaller folder.
 
 The published Linux packages target x86_64 and are built on Ubuntu 22.04. They require glibc 2.35 or newer and the host's supported X11/Wayland, graphics and audio libraries. ARM64/aarch64 Linux packages are not produced in this release. Linux packages are not GPG-signed.

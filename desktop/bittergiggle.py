@@ -343,6 +343,7 @@ class MainWindow(QMainWindow):
         self.reversed_player, self.reversed_output = self.make_player(resource_path("Bittergiggle-Reversed.ogg"))
         self.original_player.mediaStatusChanged.connect(lambda status: self.loop_player(self.original_player, status))
         self.reversed_player.mediaStatusChanged.connect(lambda status: self.loop_player(self.reversed_player, status))
+        self.enforce_single_audio_source()
         self.active_player().play()
 
         self.stack = QStackedWidget(self)
@@ -380,17 +381,25 @@ class MainWindow(QMainWindow):
         player.setSource(QUrl.fromLocalFile(str(audio_path)))
         return player, output
 
-    @staticmethod
-    def loop_player(player: QMediaPlayer, status) -> None:
+    def loop_player(self, player: QMediaPlayer, status) -> None:
         if status == QMediaPlayer.MediaStatus.EndOfMedia:
             player.setPosition(0)
-            player.play()
+            if player is self.active_player() and not self.user_paused and not self.shutting_down:
+                player.play()
 
     def active_player(self) -> QMediaPlayer:
         return self.reversed_player if self.reverse_enabled else self.original_player
 
     def active_output(self) -> QAudioOutput:
         return self.reversed_output if self.reverse_enabled else self.original_output
+
+    def enforce_single_audio_source(self) -> None:
+        """Only the selected soundtrack may be audible or continue playing."""
+        inactive_player = self.original_player if self.reverse_enabled else self.reversed_player
+        inactive_output = self.original_output if self.reverse_enabled else self.reversed_output
+        inactive_player.pause()
+        inactive_output.setVolume(0.0)
+        self.active_output().setVolume(1.0)
 
     def build_main_page(self) -> QWidget:
         page = QWidget()
@@ -548,19 +557,24 @@ class MainWindow(QMainWindow):
     def toggle_pause(self) -> None:
         if self.user_paused:
             self.user_paused = False
+            self.enforce_single_audio_source()
             self.active_player().play()
         else:
             self.user_paused = True
-            self.active_player().pause()
+            self.original_player.pause()
+            self.reversed_player.pause()
         self.update_audio_buttons()
 
     def toggle_audio_direction(self) -> None:
-        was_playing = self.active_player().playbackState() == QMediaPlayer.PlaybackState.PlayingState
-        self.active_player().pause()
+        # Direction changes always resume the newly selected track, even if
+        # the previous direction was manually paused.
+        self.original_player.pause()
+        self.reversed_player.pause()
         self.reverse_enabled = not self.reverse_enabled
+        self.user_paused = False
         self.apply_playback_speed()
-        if was_playing and not self.user_paused:
-            self.active_player().play()
+        self.enforce_single_audio_source()
+        self.active_player().play()
         self.update_audio_buttons()
 
     def show_audio_download_menu(self) -> None:
@@ -765,6 +779,7 @@ class MainWindow(QMainWindow):
                 if self.restore_after_minimize:
                     self.active_player().pause()
             elif self.restore_after_minimize and not self.user_paused:
+                self.enforce_single_audio_source()
                 self.active_player().play()
                 self.restore_after_minimize = False
 
