@@ -62,7 +62,7 @@ O mesmo repositório também contém a edição desktop, independente do aplicat
 - **Windows 10 versão 1809 ou superior (x64):** instalador EXE, pacote MSI e ZIP portátil.
 - **Linux (x86_64):** AppImage, DEB, RPM e TAR.GZ portátil.
 
-A versão desktop 2.0.8 usa uma interface nativa, navegador Chromium interno, gerenciador de downloads, visualizador de mídia e controles de música original/invertida. Os downloads de áudio incluem metadados e capa incorporada. Consulte [DESKTOP_README.md](DESKTOP_README.md).
+A versão desktop 2.0.8 usa uma interface nativa, navegador Chromium interno, gerenciador de downloads, visualizador de mídia e controles de música original/invertida. Também oferece salvar arte normal/invertida e baixar os três vídeos: imagem normal + áudio original, imagem invertida + áudio invertido e imagem normal + áudio invertido. Os downloads de áudio incluem metadados e capa incorporada. Consulte [DESKTOP_README.md](DESKTOP_README.md).
 
 ### Compilação desktop
 
