@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
     QWidget, QHeaderView, QAbstractItemView,
 )
 
-APP_VERSION = "2.0.5"
+APP_VERSION = "2.0.6"
 ARTWORK_SIZE = (960, 544)
 SHUTDOWN_SECONDS = 1.4
 PLAYBACK_SPEEDS = (0.50, 0.75, 1.00, 1.25, 1.50, 1.75, 2.00)
@@ -63,7 +63,7 @@ def app_data_dir() -> Path:
     return path
 
 
-def download_dir(category: str = "BG Downloads") -> Path:
+def download_dir(category: str = "BG Download") -> Path:
     base = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DownloadLocation) or (Path.home() / "Downloads"))
     target = base / category
     target.mkdir(parents=True, exist_ok=True)
@@ -173,7 +173,7 @@ class DownloadsDialog(QDialog):
         self.setWindowTitle("Downloads do Bittergiggle")
         self.resize(820, 440)
         layout = QVBoxLayout(self)
-        heading = QLabel("DOWNLOADS · Downloads/BG Downloads")
+        heading = QLabel("DOWNLOADS · Downloads/BG Download")
         heading.setStyleSheet("font-size:16px;font-weight:700;color:#f0f4ef;padding:6px")
         layout.addWidget(heading)
         self.table = QTableWidget(0, 4)
@@ -507,7 +507,36 @@ class MainWindow(QMainWindow):
         self.web_view.titleChanged.connect(self.update_browser_title)
         self.web_view.page().renderProcessTerminated.connect(self.browser_render_process_terminated)
         layout.addWidget(self.web_view, 1)
+        self.tutorial_button = QPushButton("📘 Tutorial")
+        self.tutorial_button.setMinimumHeight(40)
+        self.tutorial_button.setToolTip("Aprenda a usar o navegador, os downloads e os controles do Bittergiggle")
+        self.tutorial_button.clicked.connect(self.show_tutorial)
+        layout.addWidget(self.tutorial_button)
         return page
+
+    def show_tutorial(self) -> None:
+        QMessageBox.information(
+            self,
+            "Tutorial do Bittergiggle",
+            "🌐 NAVEGADOR\n"
+            "Digite um site ou uma pesquisa na barra de endereço e pressione Enter ou IR. "
+            "Use ‹ e › para voltar e avançar, ⌂ para abrir o Google e ↻ para atualizar. "
+            "As páginas ficam dentro do Bittergiggle.\n\n"
+            "⬇ DOWNLOADS\n"
+            "Use o botão Downloads na barra superior para acompanhar, pausar, continuar, "
+            "cancelar, excluir, abrir ou copiar o caminho dos arquivos. Clique com o botão "
+            "direito em imagens, mídias ou links diretos compatíveis para baixar.\n\n"
+            "📁 PASTA DE DOWNLOADS\n"
+            "Os arquivos baixados pelo navegador ficam em Downloads/BG Download. "
+            "A pasta é criada automaticamente quando o primeiro download é iniciado. "
+            "Não é preciso escolher uma pasta. As músicas ficam em Downloads/Bittergiggle.\n\n"
+            "🎵 MÚSICA\n"
+            "⏸ pausa e ▶ retoma. ⏪ alterna entre a faixa original e a invertida. "
+            "⏱ altera a velocidade. Somente a faixa selecionada deve tocar.\n\n"
+            "📷 IMAGEM E LINKS\n"
+            "📷 salva a arte estática original. 🔗 abre os links oficiais do criador. "
+            "✕ fecha o navegador e volta para a arte."
+        )
 
     def update_artwork(self) -> None:
         if not hasattr(self, "artwork_label") or self.artwork_pixmap.isNull():
@@ -672,7 +701,7 @@ class MainWindow(QMainWindow):
 
     def handle_download_requested(self, request: QWebEngineDownloadRequest) -> None:
         suggested = safe_filename(request.downloadFileName(), "download")
-        folder = download_dir("BG Downloads")
+        folder = download_dir("BG Download")
         target = unique_path(folder, suggested)
         request.setDownloadDirectory(str(folder))
         request.setDownloadFileName(target.name)
