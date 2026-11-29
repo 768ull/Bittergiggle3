@@ -104,6 +104,8 @@ public final class MainActivity extends Activity {
     private static final int ACTION_DOWNLOAD_VIDEO_ORIGINAL = 6;
     private static final int ACTION_DOWNLOAD_VIDEO_REVERSED = 7;
     private static final int ACTION_DOWNLOAD_VIDEO_ORIGINAL_ART_REVERSED_AUDIO = 8;
+    private static final int ACTION_DOWNLOAD_VIDEO_INVERTED_ART_ORIGINAL_AUDIO = 9;
+    private static final int ACTION_OPEN_VIDEO_CUSTOMIZATION = 10;
     private static final int ACTION_DOWNLOAD_WEB_FILE = 3;
     private static final int MAX_TRACKED_CREATOR_DOWNLOADS = 12;
 
@@ -177,6 +179,9 @@ public final class MainActivity extends Activity {
     private Button creatorWebForwardButton;
     private ProgressBar creatorWebProgress;
     private FrameLayout audioDownloadMenuOverlay;
+    private FrameLayout videoCustomizationOverlay;
+    private boolean customVideoArtworkInverted;
+    private boolean customVideoAudioReversed;
     private TextView creatorWebTitle;
     private FrameLayout creatorWebDownloadsButton;
     private TextView creatorWebDownloadsIcon;
@@ -1200,7 +1205,8 @@ public final class MainActivity extends Activity {
             downloadBackgroundMusic(true);
         } else if (action == ACTION_DOWNLOAD_VIDEO_ORIGINAL
                 || action == ACTION_DOWNLOAD_VIDEO_REVERSED
-                || action == ACTION_DOWNLOAD_VIDEO_ORIGINAL_ART_REVERSED_AUDIO) {
+                || action == ACTION_DOWNLOAD_VIDEO_ORIGINAL_ART_REVERSED_AUDIO
+                || action == ACTION_DOWNLOAD_VIDEO_INVERTED_ART_ORIGINAL_AUDIO) {
             downloadBackgroundVideo(action);
         }
     }
@@ -1331,9 +1337,11 @@ public final class MainActivity extends Activity {
         options.setOrientation(LinearLayout.VERTICAL);
         addDownloadChoice(options, "🎵 ÁUDIO ORIGINAL", "Baixar áudio original", ACTION_DOWNLOAD_AUDIO_ORIGINAL);
         addDownloadChoice(options, "⏪ ÁUDIO INVERTIDO", "Baixar áudio invertido", ACTION_DOWNLOAD_AUDIO_REVERSED);
-        addDownloadChoice(options, "🎬 VÍDEO · IMAGEM NORMAL + ÁUDIO ORIGINAL", "Baixar vídeo normal com áudio original", ACTION_DOWNLOAD_VIDEO_ORIGINAL);
-        addDownloadChoice(options, "🎬 VÍDEO · IMAGEM INVERTIDA + ÁUDIO INVERTIDO", "Baixar vídeo com imagem e áudio invertidos", ACTION_DOWNLOAD_VIDEO_REVERSED);
+        addDownloadChoice(options, "🎬 VÍDEO · IMAGEM NORMAL + ÁUDIO ORIGINAL", "Baixar vídeo com imagem normal e áudio original", ACTION_DOWNLOAD_VIDEO_ORIGINAL);
+        addDownloadChoice(options, "🎬 VÍDEO · IMAGEM INVERTIDA + ÁUDIO INVERTIDO", "Baixar vídeo com imagem espelhada e áudio invertido", ACTION_DOWNLOAD_VIDEO_REVERSED);
         addDownloadChoice(options, "🎬 VÍDEO · IMAGEM NORMAL + ÁUDIO INVERTIDO", "Baixar vídeo com imagem normal e áudio invertido", ACTION_DOWNLOAD_VIDEO_ORIGINAL_ART_REVERSED_AUDIO);
+        addDownloadChoice(options, "🎬 VÍDEO · IMAGEM INVERTIDA + ÁUDIO ORIGINAL", "Baixar vídeo com imagem espelhada e áudio original", ACTION_DOWNLOAD_VIDEO_INVERTED_ART_ORIGINAL_AUDIO);
+        addDownloadChoice(options, "🎛️ PERSONALIZAR VÍDEO", "Escolher separadamente a imagem e o áudio", ACTION_OPEN_VIDEO_CUSTOMIZATION);
         scroll.addView(options);
         panel.addView(scroll, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -1372,8 +1380,144 @@ public final class MainActivity extends Activity {
         container.addView(choice, params);
         choice.setOnClickListener(view -> {
             dismissAudioDownloadMenu();
+            if (action == ACTION_OPEN_VIDEO_CUSTOMIZATION) {
+                showVideoCustomizationMenu();
+            } else {
+                requestMediaAction(action);
+            }
+        });
+    }
+
+    private void showVideoCustomizationMenu() {
+        if (isClosing || rootLayout == null || videoCustomizationOverlay != null) return;
+
+        customVideoArtworkInverted = false;
+        customVideoAudioReversed = false;
+
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.argb(210, 0, 0, 0));
+        overlay.setClickable(true);
+        overlay.setFocusable(true);
+        overlay.setOnClickListener(view -> dismissVideoCustomizationMenu());
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(16), dp(14), dp(16), dp(14));
+        GradientDrawable background = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.rgb(35, 49, 39), Color.rgb(12, 19, 14)}
+        );
+        background.setCornerRadius(dp(14));
+        background.setStroke(Math.max(1, dp(1)), Color.argb(170, 220, 235, 222));
+        panel.setBackground(background);
+        panel.setElevation(dp(16));
+        panel.setClickable(true);
+        panel.setOnClickListener(view -> { });
+
+        TextView title = new TextView(this);
+        title.setText("PERSONALIZAR VÍDEO");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        panel.addView(title, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(42)));
+
+        TextView explanation = new TextView(this);
+        explanation.setText("Escolha cada parte separadamente. A imagem pode ficar normal ou espelhada; o áudio pode ficar original ou reproduzido de trás para frente.");
+        explanation.setTextColor(Color.rgb(210, 222, 213));
+        explanation.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        explanation.setPadding(0, dp(2), 0, dp(10));
+        panel.addView(explanation);
+
+        Button imageChoice = createMediaButton(
+                "🖼️ IMAGEM: NORMAL", "Alternar entre imagem normal e espelhada horizontalmente");
+        imageChoice.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        imageChoice.setMaxLines(2);
+        panel.addView(imageChoice, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(54)));
+
+        Button audioChoice = createMediaButton(
+                "🎵 ÁUDIO: ORIGINAL", "Alternar entre áudio original e áudio invertido no tempo");
+        audioChoice.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        audioChoice.setMaxLines(2);
+        LinearLayout.LayoutParams audioParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(54));
+        audioParams.topMargin = dp(8);
+        panel.addView(audioChoice, audioParams);
+
+        Runnable refreshChoices = () -> {
+            imageChoice.setText(customVideoArtworkInverted
+                    ? "🖼️ IMAGEM: ESPELHADA" : "🖼️ IMAGEM: NORMAL");
+            imageChoice.setContentDescription(customVideoArtworkInverted
+                    ? "Imagem espelhada horizontalmente; toque para usar imagem normal"
+                    : "Imagem normal; toque para espelhar horizontalmente");
+            audioChoice.setText(customVideoAudioReversed
+                    ? "🎵 ÁUDIO: INVERTIDO" : "🎵 ÁUDIO: ORIGINAL");
+            audioChoice.setContentDescription(customVideoAudioReversed
+                    ? "Áudio reproduzido de trás para frente; toque para usar áudio original"
+                    : "Áudio original; toque para reproduzir de trás para frente");
+        };
+        imageChoice.setOnClickListener(view -> {
+            customVideoArtworkInverted = !customVideoArtworkInverted;
+            refreshChoices.run();
+        });
+        audioChoice.setOnClickListener(view -> {
+            customVideoAudioReversed = !customVideoAudioReversed;
+            refreshChoices.run();
+        });
+        refreshChoices.run();
+
+        Button save = createMediaButton("⬇️ SALVAR VÍDEO", "Gerar o download com as opções selecionadas");
+        save.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        LinearLayout.LayoutParams saveParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
+        saveParams.topMargin = dp(12);
+        panel.addView(save, saveParams);
+        save.setOnClickListener(view -> {
+            int action;
+            if (customVideoArtworkInverted && customVideoAudioReversed) {
+                action = ACTION_DOWNLOAD_VIDEO_REVERSED;
+            } else if (customVideoArtworkInverted) {
+                action = ACTION_DOWNLOAD_VIDEO_INVERTED_ART_ORIGINAL_AUDIO;
+            } else if (customVideoAudioReversed) {
+                action = ACTION_DOWNLOAD_VIDEO_ORIGINAL_ART_REVERSED_AUDIO;
+            } else {
+                action = ACTION_DOWNLOAD_VIDEO_ORIGINAL;
+            }
+            dismissVideoCustomizationMenu();
             requestMediaAction(action);
         });
+
+        Button cancel = createMediaButton("CANCELAR", "Voltar sem salvar o vídeo");
+        cancel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        LinearLayout.LayoutParams cancelParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(42));
+        cancelParams.topMargin = dp(6);
+        panel.addView(cancel, cancelParams);
+        cancel.setOnClickListener(view -> dismissVideoCustomizationMenu());
+
+        int menuWidth = Math.min(dp(460),
+                Math.max(dp(270), getResources().getDisplayMetrics().widthPixels - dp(28)));
+        int menuHeight = Math.min(dp(390),
+                Math.max(dp(310), getResources().getDisplayMetrics().heightPixels - dp(34)));
+        FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
+                menuWidth, menuHeight, Gravity.CENTER);
+        panelParams.setMargins(dp(12), dp(12), dp(12), dp(12));
+        overlay.addView(panel, panelParams);
+        videoCustomizationOverlay = overlay;
+        rootLayout.addView(overlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        requestTelevisionFocus(imageChoice);
+    }
+
+    private void dismissVideoCustomizationMenu() {
+        if (videoCustomizationOverlay == null) return;
+        if (rootLayout != null && videoCustomizationOverlay.getParent() == rootLayout) {
+            rootLayout.removeView(videoCustomizationOverlay);
+        }
+        videoCustomizationOverlay = null;
+        requestTelevisionFocus(downloadButton);
     }
 
     private void dismissAudioDownloadMenu() {
@@ -1462,6 +1606,9 @@ public final class MainActivity extends Activity {
         } else if (action == ACTION_DOWNLOAD_VIDEO_ORIGINAL_ART_REVERSED_AUDIO) {
             videoResource = R.raw.bittergiggle_video_original_art_reversed_audio;
             label = "Imagem-Normal-Audio-Invertido";
+        } else if (action == ACTION_DOWNLOAD_VIDEO_INVERTED_ART_ORIGINAL_AUDIO) {
+            videoResource = R.raw.bittergiggle_video_inverted_art_original_audio;
+            label = "Imagem-Invertida-Audio-Original";
         } else {
             videoResource = R.raw.bittergiggle_video_original;
             label = "Imagem-Normal-Audio-Original";
@@ -3780,6 +3927,10 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (videoCustomizationOverlay != null) {
+            dismissVideoCustomizationMenu();
+            return;
+        }
         if (audioDownloadMenuOverlay != null) {
             dismissAudioDownloadMenu();
             return;
