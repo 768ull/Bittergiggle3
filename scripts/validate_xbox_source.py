@@ -27,6 +27,8 @@ if 'MinVersion="10.0.14393.0"' not in manifest:
     raise SystemExit("Xbox target must meet the documented minimum API version.")
 if 'Publisher="CN=Bittergiggle Xbox DevMode"' not in manifest:
     raise SystemExit("Manifest publisher must match the CI signing certificate.")
+if "mp:PhoneIdentity" not in manifest or "PhoneProductId=" not in manifest or "PhonePublisherId=" not in manifest:
+    raise SystemExit("Appx manifest must include the PhoneIdentity element required by the packaging target.")
 if 'Platform Condition=" \'$(Platform)\' == \'\' ">x64</Platform>' not in project:
     raise SystemExit("Xbox package must default to x64.")
 if "<PlatformTarget>x64</PlatformTarget>" not in project:
