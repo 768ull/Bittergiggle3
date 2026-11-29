@@ -433,6 +433,7 @@ class MainWindow(QMainWindow):
         sidebar.addWidget(self.reverse_button)
         sidebar.addWidget(self.make_button("🔗 Links do criador", "links", self.show_creator_links))
         sidebar.addWidget(self.make_button("🌐 Navegador", "browser", lambda: self.open_browser("https://www.google.com/")))
+        sidebar.addWidget(self.make_button("📘 Tutorial", "tutorial", self.show_tutorial))
         sidebar.addStretch(1)
         version = QLabel(f"Bittergiggle Desktop\nVersão {APP_VERSION}")
         version.setStyleSheet("color:#8b9b8d;font-size:11px")
@@ -507,11 +508,6 @@ class MainWindow(QMainWindow):
         self.web_view.titleChanged.connect(self.update_browser_title)
         self.web_view.page().renderProcessTerminated.connect(self.browser_render_process_terminated)
         layout.addWidget(self.web_view, 1)
-        self.tutorial_button = QPushButton("📘 Tutorial")
-        self.tutorial_button.setMinimumHeight(40)
-        self.tutorial_button.setToolTip("Aprenda a usar o navegador, os downloads e os controles do Bittergiggle")
-        self.tutorial_button.clicked.connect(self.show_tutorial)
-        layout.addWidget(self.tutorial_button)
         return page
 
     def show_tutorial(self) -> None:
