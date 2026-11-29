@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Bittergiggle Web 1.1.0</title>
+<title>Bittergiggle Web 1.1.1</title>
 <meta name="description" content="Bittergiggle Web com os recursos recentes do aplicativo Android.">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
@@ -12,13 +12,16 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/pwa-192.png">
 <link rel="apple-touch-icon" href="./icons/pwa-192.png">
-<link rel="stylesheet" href="styles.css?v=20261129-android-parity-1">
+<link rel="stylesheet" href="styles.css?v=20261129-resources-toolbar-1">
 </head>
 <body>
 <main id="screen" aria-label="Bittergiggle">
   <img id="artwork" src="assets/bittergiggle_background.png"
        alt="Arte principal do Bittergiggle" draggable="false">
   <div id="alignmentFrame" aria-hidden="true"></div>
+
+  <button id="resourcesToggleButton" class="resources-toggle" type="button"
+          aria-controls="controls" aria-expanded="false" title="Mostrar recursos">🧰 Recursos</button>
 
   <div id="exitFade"></div>
 
@@ -34,7 +37,7 @@
     <button id="tutorialButton" class="ctrl" type="button" title="Tutorial do navegador" aria-label="Tutorial do navegador">📘</button>
     <button id="settingsButton" class="ctrl" type="button" title="Configurações" aria-label="Configurações">⚙️</button>
     <button id="progressButton" class="ctrl" type="button" title="Progresso da música" aria-label="Progresso da música">📊</button>
-    <button id="toolsButton" class="ctrl" type="button" title="Ferramentas" aria-label="Ferramentas">🧰</button>
+    <button id="toolsButton" class="ctrl" type="button" title="Ferramentas" aria-label="Ferramentas">🛠️</button>
   </nav>
 
   <!-- ⏱️ Velocidade -->
@@ -191,7 +194,7 @@
 
 <audio id="audioOriginal" src="assets/bittergiggle_theme.mp3" loop preload="auto"></audio>
 <audio id="audioReverse" src="assets/bittergiggle_theme_reverse.mp3" loop preload="none"></audio>
-<script src="app.js?v=20261129-android-parity-1"></script>
+<script src="app.js?v=20261129-resources-toolbar-1"></script>
 <script>
 /* Evita zoom por pinça e gesto de zoom em navegadores móveis. */
 document.addEventListener('touchmove', (event) => {
