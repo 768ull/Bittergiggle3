@@ -1,7 +1,7 @@
 /* Bittergiggle PWA — cache do shell e da mídia principal. */
 'use strict';
 
-const CACHE_NAME = 'bittergiggle-pwa-v1';
+const CACHE_NAME = 'bittergiggle-pwa-v2';
 const CORE_FILES = [
   './',
   './index.html',
