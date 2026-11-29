@@ -33,6 +33,11 @@ for density, size in {
     icon.save(folder / "bittergiggle_launcher.png", format="PNG", optimize=True)
     icon.save(folder / "bittergiggle_launcher_round.png", format="PNG", optimize=True)
 
+    # Keep legacy bitmap resources populated for older launchers, but the
+    # manifest deliberately points only at the dedicated new resource names.
+    icon.save(folder / "ic_launcher.png", format="PNG", optimize=True)
+    icon.save(folder / "ic_launcher_round.png", format="PNG", optimize=True)
+
 print(
     "Generated dedicated non-adaptive launcher PNGs from the exact original "
     "128x128 PWA artwork at every Android density."
