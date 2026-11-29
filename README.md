@@ -1,4 +1,4 @@
-# Bittergiggle for Android — 1.5.15
+# Bittergiggle for Android — 1.5.16
 
 Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e menu de links do criador.
 
@@ -17,7 +17,7 @@ Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e m
 - Imagens, vídeos e áudios concluídos abrem no visualizador de tela cheia do aplicativo; documentos e outros formatos usam `COMPARTILHAR` ou a seleção de aplicativo compatível.
 - Transmissões protegidas, HLS/DASH e URLs temporárias `blob:` não são baixadas como arquivos diretos.
 - O botão de links abre um menu com as páginas e perfis oficiais de Fuchsia The Jellyfish.
-- O botão separado `🌐`, abaixo do botão `🔗`, abre o navegador interno do Bittergiggle. Ele tem barra de endereço/pesquisa, voltar, avançar, página inicial do Google, atualizar, downloads e um botão `📘 Tutorial` logo abaixo da página, com instruções ilustradas por emojis. As páginas permanecem dentro do aplicativo usando o Android System WebView, baseado no Chromium; não tenta abrir o aplicativo Chrome por fora.
+- O botão separado `🌐`, abaixo do botão `🔗`, abre o navegador interno do Bittergiggle. Ele tem barra de endereço/pesquisa, voltar, avançar, página inicial do Google, atualizar, downloads e um botão `📘` logo abaixo do botão `🌐 Navegador` na tela principal, com instruções ilustradas por emojis. As páginas permanecem dentro do aplicativo usando o Android System WebView, baseado no Chromium; não tenta abrir o aplicativo Chrome por fora.
 - As páginas do navegador interno abrem com Android WebView e AndroidX WebKit 1.15.0. Endereços HTTP/HTTPS podem ser digitados; texto sem aparência de domínio é pesquisado pelo Google. Arquivos iniciados por links de download são enviados ao Gerenciador de Downloads do Android.
 - A trilha sonora continua tocando ao navegar pelos recursos da Web e ao abrir arquivos no visualizador interno; a perda de foco não causa pausa automática.
 - O botão `⏸️` pausa manualmente e muda para `▶️`; ao retomar, volta para `⏸️`. A pausa manual fica apenas na memória da sessão, não entra no salvamento automático, e a música inicia novamente ao abrir o aplicativo.
@@ -33,7 +33,7 @@ O aplicativo mantém `minSdk 23`. A versão AndroidX WebKit 1.15.0 foi escolhida
 
 ## Compilação
 
-A compilação está preparada no GitHub Actions em **Actions → Build Bittergiggle Android 1.5.15**. A execução é manual.
+A compilação está preparada no GitHub Actions em **Actions → Build Bittergiggle Android 1.5.16**. A execução é manual.
 
 O workflow gera somente o APK de instalação direta. Não gera AAB e não exige credenciais da Google Play. Antes da primeira execução, configure os secrets descritos em [ACTIONS-SECRETS-SETUP.md](ACTIONS-SECRETS-SETUP.md).
 
@@ -47,7 +47,7 @@ O arquivo P12 e a senha devem permanecer fora do repositório público e ser gua
 
 ## Versão
 
-Android 1.5.15 — package name `com.bittergiggle.android`, versionCode 30.
+Android 1.5.16 — package name `com.bittergiggle.android`, versionCode 32.
 
 O workflow valida o APK e suas assinaturas V1/V2/V3, gera o sidecar V4 `.idsig` e checksums, e pode publicar a Release após as validações.
 
@@ -59,8 +59,8 @@ O mesmo repositório também contém a edição desktop, independente do aplicat
 - **Windows 10 versão 1809 ou superior (x64):** instalador EXE, pacote MSI e ZIP portátil.
 - **Linux (x86_64):** AppImage, DEB, RPM e TAR.GZ portátil.
 
-A versão desktop 2.0.6 usa uma interface nativa, navegador Chromium interno, gerenciador de downloads, visualizador de mídia e controles de música original/invertida. Os downloads de áudio incluem metadados e capa incorporada. Consulte [DESKTOP_README.md](DESKTOP_README.md).
+A versão desktop 2.0.7 usa uma interface nativa, navegador Chromium interno, gerenciador de downloads, visualizador de mídia e controles de música original/invertida. Os downloads de áudio incluem metadados e capa incorporada. Consulte [DESKTOP_README.md](DESKTOP_README.md).
 
 ### Compilação desktop
 
-A ação independente **Build Bittergiggle Desktop 2.0.6 for Windows and Linux** está em [Actions](https://github.com/768ull/Bittergiggle3/actions/workflows/build-desktop.yml). Ela pode ser iniciada manualmente em **Actions → Build Bittergiggle Desktop 2.0.6 for Windows and Linux → Run workflow**. A ação Android permanece separada em seu próprio workflow.
+A ação independente **Build Bittergiggle Desktop 2.0.7 for Windows and Linux** está em [Actions](https://github.com/768ull/Bittergiggle3/actions/workflows/build-desktop.yml). Ela pode ser iniciada manualmente em **Actions → Build Bittergiggle Desktop 2.0.7 for Windows and Linux → Run workflow**. A ação Android permanece separada em seu próprio workflow.
