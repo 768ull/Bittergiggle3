@@ -1,12 +1,13 @@
 name: Build Bittergiggle PWA APK
 
-# The PWA container loads the website from GitHub Pages. Web-only feature updates
-# are deployed by build-web.yml and do not require rebuilding or re-signing this shell APK.
+# The APK is the Android installer for the hosted Bittergiggle Web App.
+# Every published web/** update also rebuilds this APK so its release tracks the current Web App.
 on:
   push:
     branches: [main]
     paths:
       - "pwa-android/**"
+      - "web/**"
       - "scripts/create_pwa_icons.py"
       - "scripts/extract_console_launcher_icon.py"
       - "bittergiggle (1).vpk"
@@ -85,8 +86,8 @@ jobs:
           test -s "$key" || { echo "::error::The dedicated PWA signing key was not restored."; exit 1; }
           keytool -list -keystore "$key" -storepass android -alias androiddebugkey >/dev/null
 
-          aligned="$RUNNER_TEMP/Bittergiggle-PWA-1.0.5-aligned.apk"
-          apk="Bittergiggle-PWA-1.0.5.apk"
+          aligned="$RUNNER_TEMP/Bittergiggle-Web-App-1.0.6-aligned.apk"
+          apk="Bittergiggle-Web-App-1.0.6.apk"
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -f -v 4 "$unsigned" "$aligned"
 
           # V1, V2 and V3 are embedded in the APK. V4 is emitted as a separate .idsig.
@@ -105,22 +106,22 @@ jobs:
           test -s "$apk"
           test -s "$apk.idsig"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/pwa-badging.txt"
-          grep -Fq "package: name='com.bittergiggle.pwa' versionCode='6' versionName='1.0.5'" "$RUNNER_TEMP/pwa-badging.txt"
+          grep -Fq "package: name='com.bittergiggle.pwa' versionCode='7' versionName='1.0.6'" "$RUNNER_TEMP/pwa-badging.txt"
 
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/pwa-signatures.txt"
           grep -Fq "Verified using v1 scheme (JAR signing): true" "$RUNNER_TEMP/pwa-signatures.txt"
           grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" "$RUNNER_TEMP/pwa-signatures.txt"
           grep -Fq "Verified using v3 scheme (APK Signature Scheme v3): true" "$RUNNER_TEMP/pwa-signatures.txt"
           echo "APK V1/V2/V3 signatures verified; V4 sidecar generated separately."
-          ls -lh "Bittergiggle-PWA-1.0.5.apk" "Bittergiggle-PWA-1.0.5.apk.idsig"
+          ls -lh "Bittergiggle-Web-App-1.0.6.apk" "Bittergiggle-Web-App-1.0.6.apk.idsig"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Bittergiggle-PWA-1.0.5-APK
+          name: Bittergiggle-Web-App-1.0.6-APK
           path: |
-            Bittergiggle-PWA-1.0.5.apk
-            Bittergiggle-PWA-1.0.5.apk.idsig
+            Bittergiggle-Web-App-1.0.6.apk
+            Bittergiggle-Web-App-1.0.6.apk.idsig
           if-no-files-found: error
 
       - name: Publish public APK release
@@ -129,25 +130,27 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          tag="pwa-v1.0.5"
+          tag="pwa-v1.0.6"
           notes="$RUNNER_TEMP/pwa-release.md"
           cat > "$notes" <<'EOF'
-          ## Bittergiggle PWA 1.0.5
+          ## Bittergiggle Web App APK 1.0.6
 
-          Aplicativo Android mínimo que abre o Bittergiggle Web em tela cheia. A interface e as funções são fornecidas pelo PWA hospedado em GitHub Pages; este pacote não incorpora o aplicativo Android nativo original.
+          APK Android instalável do Bittergiggle Web App. O aplicativo abre o Web App publicado no GitHub Pages em uma janela Android de tela cheia, com o controle nativo 🔄 para alternar retrato/paisagem. O APK é a versão instalável da edição Web, não o aplicativo Android nativo separado.
 
-          - Pacote Android independente: com.bittergiggle.pwa
+          - Nome exibido no Android: Bittergiggle Web.
+          - Pacote Android: com.bittergiggle.pwa
           - Abre em tela cheia, sem barras de status ou navegação do Android.
           - Começa em retrato; o botão 🔄 alterna manualmente entre retrato e paisagem, sem rotação automática pelo sensor.
           - O áudio para quando o app vai para segundo plano e retoma ao voltar, caso estivesse tocando.
           - Usa AndroidX WebKit 1.15.0.
           - Assinaturas V1, V2 e V3 incorporadas ao APK; assinatura V4 em arquivo separado .apk.idsig.
           - Mantém a chave de assinatura própria do PWA, compatível com a versão 1.0.1 e separada do app Android nativo.
-          - Requer internet na primeira abertura; o PWA instala o service worker e prepara o cache para uso posterior.
+          - O APK abre https://768ull.github.io/Bittergiggle3/; a página instala o service worker para preparar o cache offline.
+          - Cada atualização da pasta web/ dispara novamente este workflow e gera um APK de versão incremental.
           EOF
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --title "Bittergiggle PWA 1.0.5" --notes-file "$notes"
+            gh release edit "$tag" --title "Bittergiggle Web App APK 1.0.6" --notes-file "$notes"
           else
-            gh release create "$tag" --title "Bittergiggle PWA 1.0.5" --notes-file "$notes" --target "$GITHUB_SHA"
+            gh release create "$tag" --title "Bittergiggle Web App APK 1.0.6" --notes-file "$notes" --target "$GITHUB_SHA"
           fi
-          gh release upload "$tag" "Bittergiggle-PWA-1.0.5.apk" "Bittergiggle-PWA-1.0.5.apk.idsig" --clobber
+          gh release upload "$tag" "Bittergiggle-Web-App-1.0.6.apk" "Bittergiggle-Web-App-1.0.6.apk.idsig" --clobber
