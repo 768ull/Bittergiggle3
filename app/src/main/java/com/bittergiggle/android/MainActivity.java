@@ -837,7 +837,7 @@ public final class MainActivity extends Activity {
      * permanent button slot around the artwork.
      */
     private int normalizeArtworkVariant(int variant) {
-        return Math.max(0, Math.min(2, variant));
+        return Math.max(0, Math.min(3, variant));
     }
 
     private int getArtworkResource(int variant) {
@@ -846,6 +846,8 @@ public final class MainActivity extends Activity {
                 return R.drawable.bittergiggle_alt_arms_open;
             case 2:
                 return R.drawable.bittergiggle_alt_close_up;
+            case 3:
+                return R.drawable.bittergiggle_alt_close_up_black;
             case 0:
             default:
                 return R.drawable.bittergiggle_background;
@@ -857,10 +859,12 @@ public final class MainActivity extends Activity {
             case 1:
                 return "Bittergiggle — braços abertos";
             case 2:
-                return "Bittergiggle — close-up";
+                return "Bittergiggle — close-up (fundo original)";
+            case 3:
+                return "Bittergiggle — close-up (fundo preto)";
             case 0:
             default:
-                return "Imagem original";
+                return "Imagem original — rostos divididos";
         }
     }
 
@@ -903,7 +907,7 @@ public final class MainActivity extends Activity {
         preview.setImageResource(drawableResource);
         preview.setScaleType(ImageView.ScaleType.CENTER_CROP);
         preview.setContentDescription("Prévia: " + title);
-        option.addView(preview, new LinearLayout.LayoutParams(dp(92), dp(58)));
+        option.addView(preview, new LinearLayout.LayoutParams(dp(86), dp(48)));
 
         LinearLayout textColumn = new LinearLayout(this);
         textColumn.setOrientation(LinearLayout.VERTICAL);
@@ -983,23 +987,31 @@ public final class MainActivity extends Activity {
         panel.addView(subtitle);
 
         LinearLayout original = createArtworkVariantOption(
-                0, "Imagem original", R.drawable.bittergiggle_background);
+                0, "Imagem original — rostos divididos", R.drawable.bittergiggle_background);
         panel.addView(original, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(68)));
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(58)));
 
         LinearLayout armsOpen = createArtworkVariantOption(
                 1, "Bittergiggle — braços abertos", R.drawable.bittergiggle_alt_arms_open);
         LinearLayout.LayoutParams armsParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(68));
-        armsParams.topMargin = dp(7);
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(58));
+        armsParams.topMargin = dp(6);
         panel.addView(armsOpen, armsParams);
 
         LinearLayout closeUp = createArtworkVariantOption(
-                2, "Bittergiggle — close-up", R.drawable.bittergiggle_alt_close_up);
+                2, "Bittergiggle — close-up (fundo original)", R.drawable.bittergiggle_alt_close_up);
         LinearLayout.LayoutParams closeUpParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(68));
-        closeUpParams.topMargin = dp(7);
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(58));
+        closeUpParams.topMargin = dp(6);
         panel.addView(closeUp, closeUpParams);
+
+        LinearLayout closeUpBlack = createArtworkVariantOption(
+                3, "Bittergiggle — close-up (fundo preto)",
+                R.drawable.bittergiggle_alt_close_up_black);
+        LinearLayout.LayoutParams closeUpBlackParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(58));
+        closeUpBlackParams.topMargin = dp(6);
+        panel.addView(closeUpBlack, closeUpBlackParams);
 
         int availableWidth = rootLayout.getWidth() > 0
                 ? rootLayout.getWidth() - dp(24) : dp(340);
@@ -1012,7 +1024,8 @@ public final class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
         requestTelevisionFocus(artworkVariant == 0 ? original
-                : (artworkVariant == 1 ? armsOpen : closeUp));
+                : (artworkVariant == 1 ? armsOpen
+                : (artworkVariant == 2 ? closeUp : closeUpBlack)));
     }
 
     private void dismissArtworkSwitchMenu() {
