@@ -1,7 +1,9 @@
 name: Build and deploy Bittergiggle Web 1.0.0
 
-# Publishes the browser edition to GitHub Pages. This workflow only adds the
-# web edition; it does not modify the Android or desktop outputs.
+# Publishes the browser edition. The site ZIP is always attached to the
+# web-v1.0.0 release; the GitHub Pages deployment additionally goes live once
+# Pages is enabled with the "GitHub Actions" source. This workflow only adds
+# the web edition; it does not modify the Android or desktop outputs.
 concurrency:
   group: bittergiggle-web-pages
   cancel-in-progress: true
@@ -17,7 +19,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -38,7 +40,7 @@ jobs:
       - name: Install media tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg
+          sudo apt-get install -y --no-install-recommends ffmpeg zip
           # The setup-python interpreter does not see the apt python3-pil
           # package, so Pillow is installed with pip, as the desktop
           # workflow already does for its requirements.
@@ -110,19 +112,75 @@ jobs:
             echo "Verified web asset: $asset ($(stat -c '%s' "$asset") bytes)"
           done
 
+      - name: Package the site ZIP
+        run: |
+          cd web
+          zip -qr ../Bittergiggle-Web-1.0.0.zip .
+          test -s ../Bittergiggle-Web-1.0.0.zip
+
+      - name: Upload site ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bittergiggle-web-zip
+          path: Bittergiggle-Web-1.0.0.zip
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:
           path: web
 
-  deploy:
-    name: Deploy to GitHub Pages
+  publish_release:
+    name: Publish Bittergiggle-Web-1.0.0.zip as a release asset
     needs: [build]
     runs-on: ubuntu-24.04
+    steps:
+      - name: Download site ZIP
+        uses: actions/download-artifact@v4
+        with:
+          name: bittergiggle-web-zip
+
+      - name: Create or update the web release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="web-v1.0.0"
+          title="Bittergiggle Web 1.0.0"
+          notes="$RUNNER_TEMP/bittergiggle-web-release.md"
+          cat > "$notes" <<'EOF'
+          ## Bittergiggle Web 1.0.0 — edição para navegador
+
+          Site estático baseado no Bittergiggle Android 1.5.19, com a arte e a trilha extraídas na compilação.
+
+          - Arte em tela cheia, trilha em loop, ⏪ invertida de verdade, ⏸️, ⏱️ de 0,5× a 2,0×.
+          - 📷 salvar a arte original, em negativo ou espelhada; toque longo abre a prévia com SALVAR IMAGEM.
+          - ⬇️ downloads dos dois MP3 com capa e dos três MP4 offline.
+          - 🔗 links oficiais do criador e 🌐 navegador interno com 📘 tutorial.
+          - ⚙️ preferências salvas no navegador; ✕ com escurecimento suave de 1,4 s.
+
+          O arquivo Bittergiggle-Web-1.0.0.zip contém o site completo; abra o index.html em qualquer navegador. A publicação no GitHub Pages acontece automaticamente após habilitar Settings → Pages → Source: "GitHub Actions".
+          EOF
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --title "$title" --notes-file "$notes"
+          else
+            gh release create "$tag" --title "$title" --notes-file "$notes" --target "$GITHUB_SHA"
+          fi
+          gh release upload "$tag" "Bittergiggle-Web-1.0.0.zip" --clobber
+
+  deploy:
+    name: Deploy to GitHub Pages (needs Pages enabled)
+    needs: [build]
+    runs-on: ubuntu-24.04
+    continue-on-error: true
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Deploy
         id: deployment
+        continue-on-error: true
         uses: actions/deploy-pages@v4
+      - name: Explain how to enable Pages when the deployment is rejected
+        if: steps.deployment.outcome == 'failure'
+        run: |
+          echo "::warning::GitHub Pages is not enabled yet. Open https://github.com/${{ github.repository }}/settings/pages, set Source to \"GitHub Actions\", then run this workflow again. The site ZIP was still published in the web-v1.0.0 release."
