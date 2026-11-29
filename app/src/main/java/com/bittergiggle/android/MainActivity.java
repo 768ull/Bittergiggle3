@@ -14,10 +14,6 @@ import android.content.pm.PackageManager;
 import android.content.pm.PackageInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.ColorMatrix;
-import android.graphics.ColorMatrixColorFilter;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Environment;
@@ -25,6 +21,7 @@ import android.provider.MediaStore;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.graphics.Matrix;
 import android.graphics.RenderEffect;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -70,7 +67,6 @@ import android.widget.SeekBar;
 import android.widget.VideoView;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -660,11 +656,7 @@ public final class MainActivity extends Activity {
             if (setPlaybackSpeed(PLAYBACK_SPEEDS[index])) {
                 dismissPlaybackSpeedMenu();
             } else {
-                Toast.makeText(
-                        this,
-                        "Não foi possível alterar a velocidade agora.",
-                        Toast.LENGTH_SHORT
-                ).show();
+
             }
         });
         return row;
@@ -802,32 +794,19 @@ public final class MainActivity extends Activity {
     }
 
 
-    private ColorMatrix createArtworkInversionMatrix() {
-        return new ColorMatrix(new float[]{
-                -1f, 0f, 0f, 0f, 255f,
-                0f, -1f, 0f, 0f, 255f,
-                0f, 0f, -1f, 0f, 255f,
-                0f, 0f, 0f, 1f, 0f
-        });
-    }
-
     private void updateArtworkAppearance() {
         if (artwork == null) return;
-        if (reverseAudioEnabled && invertArtworkWithAudio) {
-            artwork.setColorFilter(new ColorMatrixColorFilter(createArtworkInversionMatrix()));
-        } else {
-            artwork.clearColorFilter();
-        }
+        // Mirror left-to-right while reversed audio is active; keep the original colors.
+        artwork.setScaleX(reverseAudioEnabled && invertArtworkWithAudio ? -1f : 1f);
     }
 
-    private Bitmap createInvertedArtwork(Bitmap source) {
-        Bitmap inverted = Bitmap.createBitmap(
-                source.getWidth(), source.getHeight(), Bitmap.Config.ARGB_8888
+    private Bitmap createMirroredArtwork(Bitmap source) {
+        Matrix horizontalFlip = new Matrix();
+        horizontalFlip.setScale(-1f, 1f);
+        horizontalFlip.postTranslate(source.getWidth(), 0f);
+        return Bitmap.createBitmap(
+                source, 0, 0, source.getWidth(), source.getHeight(), horizontalFlip, true
         );
-        Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
-        paint.setColorFilter(new ColorMatrixColorFilter(createArtworkInversionMatrix()));
-        new Canvas(inverted).drawBitmap(source, 0f, 0f, paint);
-        return inverted;
     }
 
     private void showArtworkDownloadMenu() {
@@ -1154,10 +1133,10 @@ public final class MainActivity extends Activity {
                 getResources(), R.drawable.bittergiggle_background
         );
         if (sourceBitmap == null) {
-            Toast.makeText(this, "Não foi possível carregar a imagem.", Toast.LENGTH_SHORT).show();
+
             return;
         }
-        Bitmap bitmap = inverted ? createInvertedArtwork(sourceBitmap) : sourceBitmap;
+        Bitmap bitmap = inverted ? createMirroredArtwork(sourceBitmap) : sourceBitmap;
         String imageLabel = inverted ? "Invertida" : "Original";
         String filename = "Bittergiggle-Imagem-" + imageLabel + "-" + createMediaTimestamp() + ".png";
         Uri insertedUri = null;
@@ -1206,12 +1185,11 @@ public final class MainActivity extends Activity {
                         null
                 );
             }
-            Toast.makeText(this, "Imagem " + imageLabel.toLowerCase(Locale.ROOT)
-                    + " salva em Pictures/Bittergiggle.", Toast.LENGTH_LONG).show();
+
         } catch (Exception exception) {
             if (insertedUri != null) getContentResolver().delete(insertedUri, null, null);
             android.util.Log.e("Bittergiggle", "Falha ao salvar a imagem estática.", exception);
-            Toast.makeText(this, "Não foi possível salvar a imagem.", Toast.LENGTH_SHORT).show();
+
         } finally {
             bitmap.recycle();
             if (bitmap != sourceBitmap && !sourceBitmap.isRecycled()) sourceBitmap.recycle();
@@ -1381,16 +1359,13 @@ public final class MainActivity extends Activity {
                         null
                 );
             }
-            Toast.makeText(this,
-                    "Áudio " + versionLabel.toLowerCase(Locale.ROOT)
-                            + " salvo em Downloads/Bittergiggle.",
-                    Toast.LENGTH_LONG).show();
+
         } catch (Exception exception) {
             if (insertedUri != null) getContentResolver().delete(insertedUri, null, null);
             android.util.Log.e("Bittergiggle",
                     "Falha ao baixar a trilha sonora " + versionLabel.toLowerCase(Locale.ROOT) + ".",
                     exception);
-            Toast.makeText(this, "Não foi possível baixar o áudio.", Toast.LENGTH_SHORT).show();
+
         }
     }
 
@@ -1452,12 +1427,11 @@ public final class MainActivity extends Activity {
                         new String[]{"video/mp4"}, null
                 );
             }
-            Toast.makeText(this,
-                    "Vídeo salvo em Downloads/Bittergiggle.", Toast.LENGTH_LONG).show();
+
         } catch (Exception exception) {
             if (insertedUri != null) getContentResolver().delete(insertedUri, null, null);
             android.util.Log.e("Bittergiggle", "Falha ao salvar o vídeo " + label, exception);
-            Toast.makeText(this, "Não foi possível baixar o vídeo.", Toast.LENGTH_SHORT).show();
+
         }
     }
 
@@ -1492,11 +1466,7 @@ public final class MainActivity extends Activity {
             pendingDownloadDisposition = null;
             pendingDownloadMimeType = null;
             pendingDownloadFilename = null;
-            Toast.makeText(
-                    this,
-                    "Permissão não concedida. Nenhum arquivo foi salvo.",
-                    Toast.LENGTH_LONG
-            ).show();
+
         }
     }
 
@@ -1677,17 +1647,13 @@ public final class MainActivity extends Activity {
 
     private void startCreatorLongPressDownload(String url, String fallbackMimeType) {
         if (url == null || !url.toLowerCase(Locale.ROOT).startsWith("https://")) {
-            Toast.makeText(this,
-                    "Este conteúdo não tem um endereço HTTPS direto para baixar.",
-                    Toast.LENGTH_LONG).show();
+
             return;
         }
         String lowerUrl = url.toLowerCase(Locale.ROOT);
         if (lowerUrl.contains(".m3u8") || lowerUrl.contains(".mpd")
                 || lowerUrl.startsWith("blob:")) {
-            Toast.makeText(this,
-                    "Este conteúdo é uma transmissão, não um arquivo direto para baixar.",
-                    Toast.LENGTH_LONG).show();
+
             return;
         }
         String path = Uri.parse(url).getPath();
@@ -1937,9 +1903,7 @@ public final class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView view, String nextUrl) {
                 String scheme = Uri.parse(nextUrl).getScheme();
                 if (!"https".equalsIgnoreCase(scheme) && !"http".equalsIgnoreCase(scheme)) {
-                    Toast.makeText(MainActivity.this,
-                            "Este tipo de endereço não pode ser aberto no navegador interno.",
-                            Toast.LENGTH_SHORT).show();
+
                     return true;
                 }
                 return false;
@@ -1972,18 +1936,14 @@ public final class MainActivity extends Activity {
             @Override
             public void onReceivedError(WebView view, int code, String description, String failingUrl) {
                 if (failingUrl != null && failingUrl.equals(view.getUrl())) {
-                    Toast.makeText(MainActivity.this,
-                            "Não foi possível carregar a página. Confira sua internet.",
-                            Toast.LENGTH_LONG).show();
+
                 }
             }
 
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 closeCreatorBrowser(false);
-                Toast.makeText(MainActivity.this,
-                        "A página foi fechada porque o componente WebView reiniciou.",
-                        Toast.LENGTH_LONG).show();
+
                 return true;
             }
         });
@@ -2158,9 +2118,7 @@ public final class MainActivity extends Activity {
         if (requested.startsWith("https://") || requested.startsWith("http://")) {
             target = requested;
         } else if (requested.contains("://")) {
-            Toast.makeText(this,
-                    "Digite um endereço HTTP/HTTPS ou um termo para pesquisar.",
-                    Toast.LENGTH_SHORT).show();
+
             return;
         } else if (requested.contains(".") && !requested.matches(".*\\s+.*")) {
             target = "https://" + requested;
@@ -2169,8 +2127,7 @@ public final class MainActivity extends Activity {
                 target = "https://www.google.com/search?q="
                         + URLEncoder.encode(requested, "UTF-8");
             } catch (Exception exception) {
-                Toast.makeText(this, "Não foi possível preparar a pesquisa.",
-                        Toast.LENGTH_SHORT).show();
+
                 return;
             }
         }
@@ -2243,7 +2200,7 @@ public final class MainActivity extends Activity {
             String suggestedFilename
     ) {
         if (url == null || !url.toLowerCase(Locale.ROOT).startsWith("https://")) {
-            Toast.makeText(this, "Download bloqueado: o endereço não usa HTTPS.", Toast.LENGTH_SHORT).show();
+
             return;
         }
         pendingDownloadUrl = url;
@@ -2327,12 +2284,10 @@ public final class MainActivity extends Activity {
             if (hasActiveCreatorDownloads()) {
                 creatorDownloadHandler.postDelayed(creatorDownloadPoller, 300L);
             }
-            Toast.makeText(this,
-                    "Download iniciado em Downloads/BG Download. Acompanhe pelo botão ⬇.",
-                    Toast.LENGTH_LONG).show();
+
         } catch (Exception error) {
             android.util.Log.e("Bittergiggle", "Falha ao iniciar download pelo WebView.", error);
-            Toast.makeText(this, "Não foi possível iniciar o download.", Toast.LENGTH_SHORT).show();
+
         } finally {
             pendingDownloadUrl = null;
             pendingDownloadUserAgent = null;
@@ -2346,8 +2301,7 @@ public final class MainActivity extends Activity {
         if (imageUrl == null || imageUrl.trim().isEmpty()
                 || creatorImageDownloadOverlay != null || rootLayout == null) return;
         if (!imageUrl.toLowerCase(Locale.ROOT).startsWith("https://")) {
-            Toast.makeText(this, "Esta imagem não usa um endereço HTTPS seguro.",
-                    Toast.LENGTH_SHORT).show();
+
             return;
         }
 
@@ -2652,12 +2606,12 @@ public final class MainActivity extends Activity {
 
     private void openCreatorDownload(CreatorDownloadItem item) {
         if (item == null || item.status != DownloadManager.STATUS_SUCCESSFUL) {
-            Toast.makeText(this, "O arquivo ainda não terminou de baixar.", Toast.LENGTH_SHORT).show();
+
             return;
         }
         Uri uri = getCreatorDownloadContentUri(item);
         if (uri == null) {
-            Toast.makeText(this, "Não foi possível localizar o arquivo baixado.", Toast.LENGTH_LONG).show();
+
             return;
         }
         String mime = getCreatorDownloadMimeType(item);
@@ -2674,12 +2628,12 @@ public final class MainActivity extends Activity {
 
     private void shareCreatorDownload(CreatorDownloadItem item) {
         if (item == null || item.status != DownloadManager.STATUS_SUCCESSFUL) {
-            Toast.makeText(this, "O arquivo ainda não terminou de baixar.", Toast.LENGTH_SHORT).show();
+
             return;
         }
         Uri uri = getCreatorDownloadContentUri(item);
         if (uri == null) {
-            Toast.makeText(this, "Não foi possível localizar o arquivo baixado.", Toast.LENGTH_LONG).show();
+
             return;
         }
         String mime = getCreatorDownloadMimeType(item);
@@ -2693,8 +2647,7 @@ public final class MainActivity extends Activity {
             startActivity(Intent.createChooser(send, "Compartilhar arquivo"));
         } catch (Exception error) {
             android.util.Log.e("Bittergiggle", "Não foi possível compartilhar o download.", error);
-            Toast.makeText(this, "Nenhum aplicativo disponível para compartilhar este arquivo.",
-                    Toast.LENGTH_LONG).show();
+
         }
     }
 
@@ -2713,8 +2666,7 @@ public final class MainActivity extends Activity {
                     return;
                 }
             }
-            Toast.makeText(this, "Nenhum aplicativo disponível para abrir este arquivo.",
-                    Toast.LENGTH_LONG).show();
+
         }
     }
 
@@ -2765,8 +2717,7 @@ public final class MainActivity extends Activity {
             video.start();
         });
         video.setOnErrorListener((mediaPlayer, what, extra) -> {
-            Toast.makeText(this, "Este vídeo não pôde ser reproduzido neste aparelho.",
-                    Toast.LENGTH_LONG).show();
+
             return true;
         });
         video.setVideoURI(uri);
@@ -2867,8 +2818,7 @@ public final class MainActivity extends Activity {
             } catch (IllegalStateException ignored) { }
         });
         media.setOnErrorListener((failed, what, extra) -> {
-            Toast.makeText(this, "Este áudio não pôde ser reproduzido neste aparelho.",
-                    Toast.LENGTH_LONG).show();
+
             return true;
         });
         playPause.setOnClickListener(view -> toggleCreatorDownloadedAudio());
@@ -2893,7 +2843,7 @@ public final class MainActivity extends Activity {
             media.prepareAsync();
         } catch (Exception error) {
             android.util.Log.e("Bittergiggle", "Falha ao abrir áudio baixado.", error);
-            Toast.makeText(this, "Não foi possível abrir este áudio.", Toast.LENGTH_LONG).show();
+
         }
         hideSystemBars();
     }
@@ -2966,15 +2916,13 @@ public final class MainActivity extends Activity {
         // Refresh first so a download that just completed is not deleted by a late tap.
         updateCreatorDownloadStatuses();
         if (!item.isActive()) {
-            Toast.makeText(this, "Este download já terminou ou não está mais ativo.",
-                    Toast.LENGTH_SHORT).show();
+
             return;
         }
 
         DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
         if (manager == null) {
-            Toast.makeText(this, "Não foi possível acessar o gerenciador de downloads.",
-                    Toast.LENGTH_LONG).show();
+
             return;
         }
 
@@ -2984,8 +2932,7 @@ public final class MainActivity extends Activity {
                 item.cancelled = true;
                 item.status = DownloadManager.STATUS_FAILED;
                 item.message = "Cancelado";
-                Toast.makeText(this, "Download cancelado: " + item.filename,
-                        Toast.LENGTH_SHORT).show();
+
                 updateCreatorDownloadStatuses();
                 creatorDownloadHandler.removeCallbacks(creatorDownloadPoller);
                 if (hasActiveCreatorDownloads()) {
@@ -2993,20 +2940,18 @@ public final class MainActivity extends Activity {
                 }
             } else {
                 updateCreatorDownloadStatuses();
-                Toast.makeText(this, "O download não pôde ser cancelado; confira o estado dele.",
-                        Toast.LENGTH_LONG).show();
+
             }
         } catch (Exception error) {
             android.util.Log.e("Bittergiggle", "Falha ao cancelar download " + item.id, error);
-            Toast.makeText(this, "Falha ao cancelar o download.", Toast.LENGTH_LONG).show();
+
         }
     }
 
     private void deleteCreatorDownload(CreatorDownloadItem item) {
         if (item == null) return;
         if (item.isActive()) {
-            Toast.makeText(this, "Cancele o download antes de excluir o arquivo.",
-                    Toast.LENGTH_SHORT).show();
+
             return;
         }
 
@@ -3023,8 +2968,7 @@ public final class MainActivity extends Activity {
 
         String safeFilename = new File(item.filename).getName();
         if (safeFilename.isEmpty() || !safeFilename.equals(item.filename)) {
-            Toast.makeText(this, "Nome de arquivo inválido; não foi possível excluir.",
-                    Toast.LENGTH_LONG).show();
+
             return;
         }
         File downloadsRoot = Environment.getExternalStoragePublicDirectory(
@@ -3035,11 +2979,9 @@ public final class MainActivity extends Activity {
         if (removedFromManager > 0 || fileGone) {
             creatorDownloads.remove(item.id);
             updateCreatorDownloadStatuses();
-            Toast.makeText(this, "Arquivo excluído dos Downloads do Bittergiggle.",
-                    Toast.LENGTH_SHORT).show();
+
         } else {
-            Toast.makeText(this, "Não foi possível excluir o arquivo. Tente novamente.",
-                    Toast.LENGTH_LONG).show();
+
         }
     }
 
@@ -3269,8 +3211,7 @@ public final class MainActivity extends Activity {
                     } else {
                         Uri uri = getCreatorDownloadContentUri(item);
                         if (uri != null) openCreatorDownloadWithExternalApp(uri, mime, item.filename);
-                        else Toast.makeText(this, "Não foi possível localizar o arquivo.",
-                                Toast.LENGTH_LONG).show();
+
                     }
                 });
 

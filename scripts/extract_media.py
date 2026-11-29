@@ -613,9 +613,9 @@ def main() -> None:
 
     inverted_artwork_target = drawable / "bittergiggle_background_inverted.png"
     with Image.open(image_target) as original_artwork:
-        inverted_artwork = ImageOps.invert(original_artwork.convert("RGB"))
+        inverted_artwork = ImageOps.mirror(original_artwork.convert("RGBA"))
         inverted_artwork.save(inverted_artwork_target, format="PNG", optimize=True)
-    note(f"Inverted artwork generated: {inverted_artwork_target.name}")
+    note(f"Mirrored artwork generated: {inverted_artwork_target.name}")
 
     source_extension = best_audio["path"].suffix.lower()
     native_android_audio = {".mp3", ".ogg", ".oga", ".wav", ".m4a", ".aac", ".flac", ".opus"}
@@ -724,7 +724,7 @@ def main() -> None:
     )
     create_download_video(
         inverted_artwork_target, reverse_target, raw / "bittergiggle_video_reversed.mp4",
-        "the inverted-artwork/reversed-audio MP4"
+        "the horizontally mirrored-artwork/reversed-audio MP4"
     )
     create_download_video(
         image_target, reverse_target,

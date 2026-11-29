@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
     QWidget, QHeaderView, QAbstractItemView,
 )
 
-APP_VERSION = "2.0.8"
+APP_VERSION = "2.0.9"
 ARTWORK_SIZE = (960, 544)
 SHUTDOWN_SECONDS = 1.4
 PLAYBACK_SPEEDS = (0.50, 0.75, 1.00, 1.25, 1.50, 1.75, 2.00)
@@ -562,9 +562,8 @@ class MainWindow(QMainWindow):
             return
         source = self.artwork_pixmap
         if self.reverse_enabled and self.artwork_inverts_with_audio:
-            inverted = source.toImage()
-            inverted.invertPixels()
-            source = QPixmap.fromImage(inverted)
+            mirrored = source.toImage().mirrored(True, False)
+            source = QPixmap.fromImage(mirrored)
         self.artwork_label.setPixmap(source.scaled(
             target, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
         ))

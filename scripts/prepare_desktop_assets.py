@@ -103,7 +103,7 @@ def main() -> None:
     artwork_path.write_bytes(extracted["resources/bittergiggle.png"])
     inverted_artwork_path = ASSETS / "Bittergiggle-Inverted.png"
     with Image.open(artwork_path) as original_artwork:
-        ImageOps.invert(original_artwork.convert("RGB")).save(
+        ImageOps.mirror(original_artwork.convert("RGBA")).save(
             inverted_artwork_path, format="PNG", optimize=True
         )
     original_path.write_bytes(extracted["resources/music.ogg"])
@@ -214,7 +214,7 @@ def main() -> None:
     create_download_video(artwork_path, reverse_path, video_original_art_reversed_audio, "creating original-artwork/reversed-audio video")
 
     manifest = {
-        "version": "2.0.8",
+        "version": "2.0.9",
         "artwork": {
             "file": "Bittergiggle.png", "source": "resources/bittergiggle.png",
             "dimensions": "960x544", "sha256": digest(extracted["resources/bittergiggle.png"]),
@@ -231,7 +231,7 @@ def main() -> None:
         },
         "artwork_inverted": {
             "file": inverted_artwork_path.name,
-            "method": "RGB color negative of the original artwork",
+            "method": "horizontal mirror of the original artwork",
             "sha256": digest(inverted_artwork_path.read_bytes()),
         },
         "video_downloads": {
@@ -258,7 +258,7 @@ def main() -> None:
             },
             "reversed": {
                 "file": download_reversed_path.name,
-                "format": "MP3 with ID3v2.3/APIC embedded negative album artwork",
+                "format": "MP3 with ID3v2.3/APIC embedded horizontally mirrored album artwork",
                 "cover": inverted_cover_asset.name,
                 "title": "Cipher (Reversed)",
                 "artist": "Kevin MacLeod",
@@ -277,7 +277,7 @@ def main() -> None:
     )
     print(
         "PASS: desktop assets prepared; original art/audio preserved byte-for-byte, "
-        "inverted artwork generated, and reversed OGG plus all three MP4 variants decoded successfully.",
+        "horizontally mirrored artwork generated, and reversed OGG plus all three MP4 variants decoded successfully.",
         flush=True,
     )
 

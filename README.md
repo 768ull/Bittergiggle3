@@ -1,4 +1,4 @@
-# Bittergiggle for Android — 1.5.18
+# Bittergiggle for Android — 1.5.19
 
 Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e menu de links do criador.
 
@@ -7,7 +7,7 @@ Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e m
 - A imagem estática e a música são extraídas durante a compilação e ficam dentro do APK. O aplicativo não precisa baixá-las da internet para exibi-las ou reproduzi-las.
 - O botão 📷 abre um menu para salvar a arte original ou a versão com as cores invertidas, sem barras pretas ou controles, em `Pictures/Bittergiggle`.
 - O botão ⏪ inverte o áudio e, por padrão, também a imagem principal. Em ⚙️ Configurações, você pode desligar a inversão da imagem sem alterar o áudio.
-- O botão ⬇ oferece as músicas original/invertida e três vídeos MP4 offline: imagem normal + áudio original; imagem invertida + áudio invertido; imagem normal + áudio invertido. Os vídeos já vêm dentro do APK, então baixá-los não exige internet.
+- O botão ⬇ oferece as músicas original/invertida e três vídeos MP4 offline: imagem normal + áudio original; imagem espelhada horizontalmente + áudio invertido; imagem normal + áudio invertido. Os vídeos já vêm dentro do APK, então baixá-los não exige internet.
 - Os downloads de áudio continuam disponíveis como MP3 com metadados ID3 e capa incorporada: a original usa a capa de *Light Electronic* e a invertida usa a versão em negativo.
 - Downloads de arquivos nas páginas são salvos em `Downloads/BG Download`, criada automaticamente no primeiro download. O aplicativo não pede permissão ao abrir; em Android 10 ou mais recente, o Gerenciador de Downloads grava nessa pasta sem acesso geral ao armazenamento. Em Android 6 a 9, a permissão só é explicada e solicitada quando a pessoa tenta salvar um arquivo. O cancelamento interrompe o download ativo; `EXCLUIR` remove o arquivo parcial ou concluído e também tira o item do histórico interno do Bittergiggle.
 - Ao pressionar uma imagem por alguns instantes, abre uma tela própria do Bittergiggle com prévia e botões grandes `SALVAR IMAGEM` e `CANCELAR`; o salvamento não depende da janela padrão do Android.
@@ -36,7 +36,7 @@ O aplicativo mantém `minSdk 23`. A versão AndroidX WebKit 1.15.0 foi escolhida
 
 ## Compilação
 
-A compilação está preparada no GitHub Actions em **Actions → Build Bittergiggle Android 1.5.18**. A execução é manual.
+A compilação está preparada no GitHub Actions em **Actions → Build Bittergiggle Android 1.5.19**. A execução é manual.
 
 O workflow gera somente o APK de instalação direta. Não gera AAB e não exige credenciais da Google Play. Antes da primeira execução, configure os secrets descritos em [ACTIONS-SECRETS-SETUP.md](ACTIONS-SECRETS-SETUP.md).
 
@@ -50,7 +50,7 @@ O arquivo P12 e a senha devem permanecer fora do repositório público e ser gua
 
 ## Versão
 
-Android 1.5.18 — package name `com.bittergiggle.android`, versionCode 34.
+Android 1.5.19 — package name `com.bittergiggle.android`, versionCode 34.
 
 O workflow prioriza o espelho Google Cloud Storage do Maven Central para evitar HTTP 429, mantém Maven Central como alternativa e repete erros temporários sem forçar a atualização de todo o cache. Ele valida o APK e suas assinaturas V1/V2/V3, gera o sidecar V4 `.idsig` e checksums, e pode publicar a Release após as validações.
 
@@ -62,8 +62,8 @@ O mesmo repositório também contém a edição desktop, independente do aplicat
 - **Windows 10 versão 1809 ou superior (x64):** instalador EXE, pacote MSI e ZIP portátil.
 - **Linux (x86_64):** AppImage, DEB, RPM e TAR.GZ portátil.
 
-A versão desktop 2.0.8 usa uma interface nativa, navegador Chromium interno, gerenciador de downloads, visualizador de mídia e controles de música original/invertida. Também oferece salvar arte normal/invertida e baixar os três vídeos: imagem normal + áudio original, imagem invertida + áudio invertido e imagem normal + áudio invertido. Os downloads de áudio incluem metadados e capa incorporada. Consulte [DESKTOP_README.md](DESKTOP_README.md).
+A versão desktop 2.0.9 usa uma interface nativa, navegador Chromium interno, gerenciador de downloads, visualizador de mídia e controles de música original/invertida. Também oferece salvar arte normal/invertida e baixar os três vídeos: imagem normal + áudio original, imagem espelhada horizontalmente + áudio invertido e imagem normal + áudio invertido. Os downloads de áudio incluem metadados e capa incorporada. Consulte [DESKTOP_README.md](DESKTOP_README.md).
 
 ### Compilação desktop
 
-A ação independente **Build Bittergiggle Desktop 2.0.8 for Windows and Linux** está em [Actions](https://github.com/768ull/Bittergiggle3/actions/workflows/build-desktop.yml). Ela pode ser iniciada manualmente em **Actions → Build Bittergiggle Desktop 2.0.8 for Windows and Linux → Run workflow**. A ação Android permanece separada em seu próprio workflow.
+A ação independente **Build Bittergiggle Desktop 2.0.9 for Windows and Linux** está em [Actions](https://github.com/768ull/Bittergiggle3/actions/workflows/build-desktop.yml). Ela pode ser iniciada manualmente em **Actions → Build Bittergiggle Desktop 2.0.9 for Windows and Linux → Run workflow**. A ação Android permanece separada em seu próprio workflow.

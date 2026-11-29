@@ -48,10 +48,10 @@ def prepare_cipher_cover() -> tuple[Path, Path]:
         raise SystemExit(f"Album artwork must be square and at least 640px; got {image.size}.")
 
     image.save(ORIGINAL, format="JPEG", quality=96, optimize=True, progressive=True)
-    ImageOps.invert(image).save(INVERTED, format="JPEG", quality=96, optimize=True, progressive=True)
+    ImageOps.mirror(image).save(INVERTED, format="JPEG", quality=96, optimize=True, progressive=True)
     print(
         f"PASS: Light Electronic artwork prepared ({image.width}x{image.height}); "
-        "negative artwork generated for reversed audio.",
+        "horizontally mirrored artwork generated for reversed audio.",
         flush=True,
     )
     return ORIGINAL, INVERTED

@@ -3,7 +3,7 @@
 [Setup]
 AppId={{8F8F26C1-3EF2-4BA1-A01C-F0B700B6D7E3}
 AppName=Bittergiggle for the Windows
-AppVersion=2.0.8
+AppVersion=2.0.9
 AppPublisher=Bittergiggle
 DefaultDirName={localappdata}\Programs\Bittergiggle for the Windows
 DefaultGroupName=Bittergiggle for the Windows
