@@ -86,6 +86,7 @@ jobs:
           python3 scripts/extract_console_launcher_icon.py
           python3 scripts/create_launcher_icons.py
           find app/src/main/res/drawable-nodpi -maxdepth 1 -type f -name 'bittergiggle_background.*' -size +0c | grep -q .
+          test -s app/src/main/res/drawable-nodpi/bittergiggle_background_inverted.png
           find app/src/main/res/raw -maxdepth 1 -type f -name 'bittergiggle_theme.*' -size +0c | grep -q .
           test -s app/src/main/res/values/bittergiggle_media.xml
           test -s app/src/main/res/raw/bittergiggle_theme_reverse.mp3
@@ -189,6 +190,7 @@ jobs:
           grep -Fq "package: name='com.bittergiggle.android' versionCode='34' versionName='1.5.18'" "$RUNNER_TEMP/badging.txt"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_background" "$RUNNER_TEMP/resources.txt"
+          grep -Fq "bittergiggle_background_inverted" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_theme" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_theme_reverse" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_video_original" "$RUNNER_TEMP/resources.txt"
