@@ -69,102 +69,142 @@ html, body {
   z-index: 60;
 }
 
-/* Botão Recursos: permanece acessível enquanto a barra de ícones está recolhida. */
-.resources-toggle {
-  position: fixed;
-  top: max(10px, env(safe-area-inset-top));
-  left: max(10px, env(safe-area-inset-left));
-  z-index: 32;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 38px;
-  padding: 8px 12px;
-  border: 1px solid rgba(255,255,255,.32);
-  border-radius: 999px;
-  background: rgba(24,24,24,.88);
-  color: #fff;
-  box-shadow: 0 2px 12px rgba(0,0,0,.35);
-  font: 650 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif;
-  white-space: nowrap;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: background .2s ease, transform .2s ease;
-}
-.resources-toggle:hover { background: rgba(70,70,70,.92); }
-.resources-toggle:active { transform: scale(.96); }
-
-/* A barra é sempre horizontal. Em retrato ela começa recolhida e abre com animação. */
+/* Barra única de controles. O botão Recursos pertence à própria barra. */
 #controls {
   position: fixed;
   top: auto;
   right: auto;
   left: 50%;
-  bottom: max(8px, env(safe-area-inset-bottom));
+  bottom: var(--controls-bottom, 8px);
+  z-index: 30;
   display: flex;
   flex-direction: row;
   flex-wrap: nowrap;
-  justify-content: center;
   align-items: center;
+  justify-content: flex-start;
   gap: 4px;
   width: max-content;
-  max-width: calc(100vw - 12px);
-  max-height: 48px;
+  max-width: calc(100vw - 16px);
+  max-height: 50px;
+  padding: 6px;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 4px;
-  z-index: 30;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transform: translate(-50%, 14px) scale(.96);
-  transform-origin: center bottom;
-  transition: opacity .22s ease, transform .22s ease, visibility .22s ease;
+  border: 1px solid rgba(255,255,255,.22);
+  border-radius: 12px;
+  background: rgba(8,8,8,.78);
+  box-shadow: 0 2px 12px rgba(0,0,0,.28);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transform: translateX(-50%);
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
 }
-#screen.resources-open #controls {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  transform: translate(-50%, 0) scale(1);
-}
 #controls::-webkit-scrollbar { display: none; }
 
-.ctrl {
+#controls .ctrl {
   flex: 0 0 34px;
   width: 34px;
   min-width: 34px;
   height: 34px;
   min-height: 34px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgba(255,255,255,.28);
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  background: rgba(255, 255, 255, 0.10);
+  background: rgba(255,255,255,.10);
   color: #fff;
   font-size: 15px;
   line-height: 1;
   cursor: pointer;
-  padding: 0;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: scale(1);
+  transition:
+    flex-basis .22s ease,
+    width .22s ease,
+    min-width .22s ease,
+    opacity .18s ease,
+    transform .22s ease,
+    visibility .22s ease,
+    padding .22s ease,
+    border-width .22s ease;
 }
-.ctrl:hover { background: rgba(255, 255, 255, 0.20); }
-.ctrl.active {
-  background: rgba(120, 220, 140, 0.30);
-  border-color: rgba(120, 220, 140, 0.70);
+#controls .ctrl:hover { background: rgba(255,255,255,.20); }
+#controls .ctrl.active {
+  background: rgba(120,220,140,.30);
+  border-color: rgba(120,220,140,.70);
 }
 
-@media screen and (orientation: portrait) {
+/* Recursos é uma opção da barra, não um botão solto na tela. */
+#controls #resourcesToggleButton {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 112px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 9px;
+  background: rgba(255,255,255,.13);
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+/* Fechado: só Recursos permanece visível dentro do dock. */
+#controls .ctrl:not(#resourcesToggleButton) {
+  flex: 0 0 0;
+  width: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border-width: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: scale(.72);
+}
+
+/* Aberto: o mesmo botão vira X e todos os ícones surgem na mesma fileira. */
+#screen.resources-open #controls #resourcesToggleButton {
+  flex: 0 0 34px;
+  width: 34px;
+  min-width: 34px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 15px;
+}
+#screen.resources-open #controls .ctrl:not(#resourcesToggleButton) {
+  flex: 0 0 34px;
+  width: 34px;
+  min-width: 34px;
+  border-width: 1px;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: scale(1);
+}
+
+@media screen and (max-width: 520px) {
   #controls {
-    gap: clamp(1px, .55vw, 3px);
+    gap: 2px;
     max-width: calc(100vw - 12px);
-    padding: 3px;
+    max-height: 44px;
+    padding: 4px;
   }
-  #controls .ctrl {
-    flex: 0 0 clamp(20px, 6vw, 28px);
+  #controls .ctrl:not(#resourcesToggleButton),
+  #screen.resources-open #controls #resourcesToggleButton {
+    flex-basis: clamp(20px, 6vw, 28px);
     width: clamp(20px, 6vw, 28px);
     min-width: clamp(20px, 6vw, 28px);
     height: clamp(20px, 6vw, 28px);
     min-height: clamp(20px, 6vw, 28px);
     font-size: clamp(11px, 3.6vw, 14px);
+  }
+  #controls #resourcesToggleButton {
+    min-width: 104px;
+    height: clamp(26px, 7.2vw, 34px);
+    padding: 0 8px;
+    font-size: 12px;
   }
 }
 
@@ -172,10 +212,11 @@ html, body {
   #controls {
     gap: 4px;
     max-width: calc(100vw - 16px);
-    padding: 4px;
+    padding: 5px;
   }
-  #controls .ctrl {
-    flex: 0 0 34px;
+  #controls .ctrl:not(#resourcesToggleButton),
+  #screen.resources-open #controls #resourcesToggleButton {
+    flex-basis: 34px;
     width: 34px;
     min-width: 34px;
     height: 34px;
@@ -185,7 +226,8 @@ html, body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #controls, .resources-toggle { transition: none; }
+  #controls,
+  #controls .ctrl { transition: none; }
 }
 
 /* Sobreposições */
@@ -558,43 +600,6 @@ html, body {
   font: inherit;
 }
 
-
-/* Layout responsivo para celulares em modo paisagem.
-   Mantém os doze controles visíveis numa faixa inferior rolável. */
-@media screen and (min-aspect-ratio: 1 / 1) and (max-height: 800px) {
-  #controls {
-    top: auto;
-    right: auto;
-    left: 50%;
-    bottom: max(8px, env(safe-area-inset-bottom));
-    transform: translateX(-50%);
-    display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-    align-items: center;
-    gap: 4px;
-    width: max-content;
-    max-width: calc(100vw - 16px);
-    max-height: 46px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    padding: 4px;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-
-  #controls::-webkit-scrollbar { display: none; }
-
-  #controls .ctrl {
-    flex: 0 0 34px;
-    width: 34px;
-    min-width: 34px;
-    height: 34px;
-    min-height: 34px;
-    font-size: 15px;
-  }
-}
 
 /* Em telas baixas, os menus continuam acessíveis por rolagem. */
 @media screen and (max-height: 480px) {

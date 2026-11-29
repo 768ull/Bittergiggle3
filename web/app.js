@@ -1,4 +1,4 @@
-/* Bittergiggle Web 1.1.1 — barra Recursos horizontal e retrátil. */
+/* Bittergiggle Web 1.1.2 — dock único alinhado à arte, sem botão solto. */
 (() => {
   'use strict';
 
@@ -28,6 +28,7 @@
   const reverseButton = $('reverseButton');
   const exitFade = $('exitFade');
   const alignmentFrame = $('alignmentFrame');
+  const controlsDock = $('controls');
   const progressButton = $('progressButton');
   const toolsButton = $('toolsButton');
   const screen = $('screen');
@@ -79,6 +80,10 @@
     alignmentFrame.style.top = rect.top + 'px';
     alignmentFrame.style.width = rect.width + 'px';
     alignmentFrame.style.height = rect.height + 'px';
+
+    // Alinha o dock à borda inferior da arte exibida em retrato e paisagem.
+    const bottomInset = Math.max(8, window.innerHeight - rect.bottom + 8);
+    controlsDock.style.setProperty('--controls-bottom', bottomInset + 'px');
   }
 
   function applyArtworkMirror() {
@@ -215,8 +220,9 @@
   function setResourcesExpanded(expanded) {
     screen.classList.toggle('resources-open', expanded);
     resourcesToggleButton.setAttribute('aria-expanded', String(expanded));
-    resourcesToggleButton.textContent = expanded ? '✕ Fechar recursos' : '🧰 Recursos';
-    resourcesToggleButton.title = expanded ? 'Fechar recursos' : 'Mostrar recursos';
+    resourcesToggleButton.textContent = expanded ? '✕' : '🧰 Recursos';
+    resourcesToggleButton.title = expanded ? 'Fechar recursos' : 'Recursos';
+    resourcesToggleButton.setAttribute('aria-label', expanded ? 'Fechar recursos' : 'Recursos');
   }
 
   let lastPortraitLayout = isPortraitLayout();
