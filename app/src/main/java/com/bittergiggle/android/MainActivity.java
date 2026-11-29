@@ -46,6 +46,7 @@ import android.view.Gravity;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.animation.DecelerateInterpolator;
@@ -164,6 +165,7 @@ public final class MainActivity extends Activity {
     private Button linksButton;
     private Button browserButton;
     private Button settingsButton;
+    private Button tutorialButton;
     private Button settingsArtworkToggleButton;
     private FrameLayout creatorLinksMenuOverlay;
     private FrameLayout creatorBrowserOverlay;
@@ -410,7 +412,7 @@ public final class MainActivity extends Activity {
         });
 
         // The tutorial belongs to the main app controls, directly under 🌐.
-        Button tutorialButton = createMediaButton("📘", "Abrir tutorial do Bittergiggle");
+        tutorialButton = createMediaButton("📘", "Abrir tutorial do Bittergiggle");
         FrameLayout.LayoutParams tutorialButtonParams = new FrameLayout.LayoutParams(
                 controlButtonSize(),
                 controlButtonSize(), Gravity.TOP | Gravity.START
@@ -431,8 +433,25 @@ public final class MainActivity extends Activity {
         screen.addView(settingsButton, settingsButtonParams);
         settingsButton.setOnClickListener(view -> showSettingsMenu());
 
+        if (isTelevisionDevice()) {
+            addTelevisionControlLabel(screen, exitButton, "SAIR", false, 0);
+            addTelevisionControlLabel(screen, speedButton, "VELOCIDADE", false, 1);
+            addTelevisionControlLabel(screen, photoButton, "SALVAR IMAGEM", false, 2);
+            addTelevisionControlLabel(screen, downloadButton, "BAIXAR MÍDIA", false, 3);
+            addTelevisionControlLabel(screen, playPauseButton, "PAUSAR / TOCAR", false, 4);
+            addTelevisionControlLabel(screen, reverseAudioButton, "INVERTER ÁUDIO", false, 5);
+            addTelevisionControlLabel(screen, linksButton, "LINKS DO CRIADOR", true, 0);
+            addTelevisionControlLabel(screen, browserButton, "NAVEGADOR", true, 1);
+            addTelevisionControlLabel(screen, tutorialButton, "TUTORIAL", true, 2);
+            addTelevisionControlLabel(screen, settingsButton, "CONFIGURAÇÕES", true, 3);
+            configureTelevisionFocusNavigation();
+        }
+
+        screen.setFocusable(true);
+        screen.setFocusableInTouchMode(true);
         screen.setContentDescription(getString(R.string.image_description));
         setContentView(screen);
+        if (isTelevisionDevice()) requestTelevisionFocus(playPauseButton);
 
         SharedPreferences preferences =
                 getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE);
@@ -518,7 +537,7 @@ public final class MainActivity extends Activity {
         GradientDrawable background = new GradientDrawable();
         background.setColor(fillColor);
         background.setCornerRadius(dp(5));
-        background.setStroke(Math.max(1, dp(1)), strokeColor);
+        background.setStroke(Math.max(1, dp(isTelevisionDevice() ? 3 : 1)), strokeColor);
         return background;
     }
 
@@ -635,6 +654,7 @@ public final class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
         ));
+        requestTelevisionFocus(findFirstFocusable(scroll));
 
         // A subtle backdrop softening on Android 12+ completes the frosted-glass look.
         // Older Android versions still get the translucent panel without unsupported APIs.
@@ -664,7 +684,13 @@ public final class MainActivity extends Activity {
         if (selected) {
             rowBackground.setStroke(Math.max(1, dp(1)), Color.argb(120, 235, 255, 238));
         }
-        row.setBackground(rowBackground);
+        StateListDrawable rowStates = new StateListDrawable();
+        rowStates.addState(new int[]{android.R.attr.state_focused},
+                createControlBackground(Color.rgb(34, 58, 40), Color.WHITE));
+        rowStates.addState(new int[]{android.R.attr.state_pressed},
+                createControlBackground(Color.rgb(48, 68, 52), Color.WHITE));
+        rowStates.addState(new int[]{}, rowBackground);
+        row.setBackground(rowStates);
 
         TextView label = new TextView(this);
         label.setText(PLAYBACK_SPEED_LABELS[index]);
@@ -719,6 +745,7 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && artwork != null) {
             artwork.setRenderEffect(null);
         }
+        requestTelevisionFocus(speedButton);
     }
 
     private int getPlaybackSpeedIndex(float speed) {
@@ -764,13 +791,17 @@ public final class MainActivity extends Activity {
         reverseAudioButton.setContentDescription(reverseAudioEnabled
                 ? "Áudio invertido ativado. Tocar trilha no sentido normal."
                 : "Ativar áudio invertido");
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(reverseAudioEnabled
-                ? Color.argb(205, 42, 104, 65)
-                : Color.argb(145, 0, 0, 0));
-        background.setCornerRadius(dp(3));
-        background.setStroke(Math.max(1, dp(1)), Color.argb(150, 235, 235, 235));
-        reverseAudioButton.setBackground(background);
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_focused},
+                createControlBackground(reverseAudioEnabled
+                        ? Color.rgb(42, 112, 67) : Color.rgb(34, 48, 39), Color.WHITE));
+        states.addState(new int[]{android.R.attr.state_pressed},
+                createControlBackground(Color.rgb(48, 88, 58), Color.WHITE));
+        states.addState(new int[]{},
+                createControlBackground(reverseAudioEnabled
+                        ? Color.argb(205, 42, 104, 65) : Color.argb(145, 0, 0, 0),
+                        Color.argb(170, 235, 235, 235)));
+        reverseAudioButton.setBackground(states);
     }
 
     private void toggleBackgroundMusic() {
@@ -921,6 +952,7 @@ public final class MainActivity extends Activity {
         artworkDownloadMenuOverlay = overlay;
         rootLayout.addView(overlay, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        requestTelevisionFocus(original);
     }
 
     private void dismissArtworkDownloadMenu() {
@@ -929,6 +961,7 @@ public final class MainActivity extends Activity {
             rootLayout.removeView(artworkDownloadMenuOverlay);
         }
         artworkDownloadMenuOverlay = null;
+        requestTelevisionFocus(photoButton);
     }
 
     private void updateSettingsArtworkToggleButton() {
@@ -1018,6 +1051,7 @@ public final class MainActivity extends Activity {
         settingsOverlay = overlay;
         rootLayout.addView(overlay, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        requestTelevisionFocus(settingsArtworkToggleButton);
     }
 
     private void dismissSettingsMenu() {
@@ -1028,6 +1062,7 @@ public final class MainActivity extends Activity {
             settingsOverlay = null;
         }
         settingsArtworkToggleButton = null;
+        requestTelevisionFocus(settingsButton);
     }
 
     private void requestMediaAction(int action) {
@@ -1322,6 +1357,7 @@ public final class MainActivity extends Activity {
         audioDownloadMenuOverlay = overlay;
         rootLayout.addView(overlay, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        requestTelevisionFocus(findFirstFocusable(options));
     }
 
     private void addDownloadChoice(
@@ -1346,6 +1382,7 @@ public final class MainActivity extends Activity {
             rootLayout.removeView(audioDownloadMenuOverlay);
         }
         audioDownloadMenuOverlay = null;
+        requestTelevisionFocus(downloadButton);
     }
 
     private void downloadBackgroundMusic(boolean reversed) {
@@ -1603,6 +1640,7 @@ public final class MainActivity extends Activity {
         rootLayout.addView(overlay, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
         ));
+        requestTelevisionFocus(findFirstFocusable(list));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && artwork != null) {
             artwork.setRenderEffect(RenderEffect.createBlurEffect(dp(3), dp(3), Shader.TileMode.CLAMP));
         }
@@ -1664,6 +1702,7 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && artwork != null) {
             artwork.setRenderEffect(null);
         }
+        requestTelevisionFocus(linksButton);
     }
 
     private void openCreatorLink(int index) {
@@ -2062,6 +2101,7 @@ public final class MainActivity extends Activity {
         creatorBrowserOverlay = overlay;
         rootLayout.addView(overlay, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        requestTelevisionFocus(creatorWebBackButton);
         updateCreatorDownloadStatuses();
         updateCreatorBrowserNavigation();
         if (hasActiveCreatorDownloads()) {
@@ -2147,6 +2187,7 @@ public final class MainActivity extends Activity {
         creatorTutorialOverlay = overlay;
         rootLayout.addView(overlay, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        requestTelevisionFocus(close);
     }
 
     private void dismissCreatorTutorial() {
@@ -2156,6 +2197,7 @@ public final class MainActivity extends Activity {
             }
             creatorTutorialOverlay = null;
         }
+        requestTelevisionFocus(tutorialButton);
     }
 
     private void navigateCreatorBrowserAddress() {
@@ -2229,6 +2271,7 @@ public final class MainActivity extends Activity {
             }
             creatorBrowserOverlay = null;
         }
+        requestTelevisionFocus(browserButton);
         if (old != null) {
             old.stopLoading();
             if (clearPageBeforeDestroy) old.loadUrl("about:blank");
@@ -2743,11 +2786,13 @@ public final class MainActivity extends Activity {
     private void addMediaViewerCloseButton(FrameLayout overlay) {
         Button close = createMediaButton("×", "Fechar arquivo e voltar aos downloads");
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                dp(44), dp(44), Gravity.TOP | Gravity.END);
-        params.topMargin = dp(8);
-        params.setMarginEnd(dp(8));
+                dp(isTelevisionDevice() ? 60 : 44),
+                dp(isTelevisionDevice() ? 60 : 44), Gravity.TOP | Gravity.END);
+        params.topMargin = dp(14);
+        params.setMarginEnd(dp(14));
         overlay.addView(close, params);
         close.setOnClickListener(view -> dismissCreatorMediaViewer());
+        requestTelevisionFocus(close);
     }
 
     private void showCreatorDownloadImage(Uri uri, String filename) {
@@ -3210,6 +3255,7 @@ public final class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
         ));
         rebuildCreatorDownloadPanelRows();
+        requestTelevisionFocus(findFirstFocusable(creatorDownloadPanelRows));
     }
 
     private void rebuildCreatorDownloadPanelRows() {
@@ -3275,6 +3321,7 @@ public final class MainActivity extends Activity {
                 String mime = getCreatorDownloadMimeType(item);
                 boolean canPreviewInsideApp = isCreatorPreviewableMime(mime);
                 name.setClickable(true);
+                name.setFocusable(true);
                 name.setOnClickListener(view -> {
                     if (canPreviewInsideApp) {
                         openCreatorDownload(item);
@@ -3335,6 +3382,7 @@ public final class MainActivity extends Activity {
             creatorDownloadPanelOverlay = null;
             creatorDownloadPanelRows = null;
         }
+        requestTelevisionFocus(creatorWebDownloadsButton);
     }
 
     private void beginExitSequence() {
@@ -3426,7 +3474,8 @@ public final class MainActivity extends Activity {
     }
 
     private boolean isLargeScreenFormFactor() {
-        return getResources().getConfiguration().smallestScreenWidthDp >= 600;
+        return isTelevisionDevice()
+                || getResources().getConfiguration().smallestScreenWidthDp >= 600;
     }
 
     private void configureOrientationForFormFactor() {
@@ -3435,17 +3484,93 @@ public final class MainActivity extends Activity {
                 : ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
     }
 
+    private boolean isTelevisionDevice() {
+        return getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+    }
+
     private int controlButtonSize() {
-        return dp(isLargeScreenFormFactor() ? 48 : 40);
+        return dp(isTelevisionDevice() ? 60 : (isLargeScreenFormFactor() ? 48 : 40));
     }
 
     private int controlSideMargin() {
-        return dp(isLargeScreenFormFactor() ? 8 : 10);
+        return dp(isTelevisionDevice() ? 18 : (isLargeScreenFormFactor() ? 8 : 10));
     }
 
     private int controlTopOffset(int index) {
+        if (isTelevisionDevice()) return dp(14 + index * 68);
         return dp((isLargeScreenFormFactor() ? 8 : 10)
                 + index * (isLargeScreenFormFactor() ? 58 : 52));
+    }
+
+    private void addTelevisionControlLabel(
+            FrameLayout screen, View anchor, String labelText, boolean leftColumn, int index
+    ) {
+        TextView label = new TextView(this);
+        label.setText(labelText);
+        label.setTextColor(Color.WHITE);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        label.setTypeface(Typeface.DEFAULT_BOLD);
+        label.setGravity(leftColumn ? Gravity.CENTER_VERTICAL | Gravity.START
+                : Gravity.CENTER_VERTICAL | Gravity.END);
+        label.setSingleLine(true);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        label.setIncludeFontPadding(false);
+        label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                dp(122), controlButtonSize(),
+                Gravity.TOP | (leftColumn ? Gravity.START : Gravity.END));
+        params.topMargin = controlTopOffset(index);
+        if (leftColumn) {
+            params.setMarginStart(controlSideMargin() + controlButtonSize() + dp(12));
+        } else {
+            params.setMarginEnd(controlSideMargin() + controlButtonSize() + dp(12));
+        }
+        screen.addView(label, params);
+    }
+
+    private void configureTelevisionFocusNavigation() {
+        if (!isTelevisionDevice()) return;
+        Button[] left = {linksButton, browserButton, tutorialButton, settingsButton};
+        Button[] right = {exitButton, speedButton, photoButton, downloadButton,
+                playPauseButton, reverseAudioButton};
+        for (Button button : left) {
+            if (button.getId() == View.NO_ID) button.setId(View.generateViewId());
+        }
+        for (Button button : right) {
+            if (button.getId() == View.NO_ID) button.setId(View.generateViewId());
+        }
+        for (int i = 0; i < left.length; i++) {
+            left[i].setNextFocusUpId(left[(i + left.length - 1) % left.length].getId());
+            left[i].setNextFocusDownId(left[(i + 1) % left.length].getId());
+            left[i].setNextFocusRightId(right[Math.min(i, right.length - 1)].getId());
+        }
+        for (int i = 0; i < right.length; i++) {
+            right[i].setNextFocusUpId(right[(i + right.length - 1) % right.length].getId());
+            right[i].setNextFocusDownId(right[(i + 1) % right.length].getId());
+            right[i].setNextFocusLeftId(left[Math.min(i, left.length - 1)].getId());
+        }
+    }
+
+    private void requestTelevisionFocus(View target) {
+        if (!isTelevisionDevice() || target == null) return;
+        target.post(() -> {
+            if (target.isShown() && target.isEnabled() && target.isFocusable()) {
+                target.requestFocus();
+            }
+        });
+    }
+
+    private View findFirstFocusable(View root) {
+        if (root == null || root.getVisibility() != View.VISIBLE || !root.isEnabled()) return null;
+        if (root.isFocusable()) return root;
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View candidate = findFirstFocusable(group.getChildAt(i));
+                if (candidate != null) return candidate;
+            }
+        }
+        return null;
     }
 
     private void updateResponsiveArtworkBounds() {
@@ -3454,7 +3579,7 @@ public final class MainActivity extends Activity {
         int height = rootLayout.getHeight();
         if (width <= 0 || height <= 0) return;
 
-        int gutter = dp(isLargeScreenFormFactor() ? 64 : 60);
+        int gutter = dp(isTelevisionDevice() ? 220 : (isLargeScreenFormFactor() ? 64 : 60));
         int availableWidth = Math.max(dp(1), width - gutter * 2);
         double aspectRatio = 960.0 / 544.0;
         int artworkWidth = Math.min(availableWidth, (int) Math.round(height * aspectRatio));
@@ -3578,8 +3703,35 @@ public final class MainActivity extends Activity {
             boolean editingText = focused instanceof EditText;
             boolean browserContentFocused = creatorWebView != null && creatorWebView.hasFocus();
 
-            if (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
-                toggleBackgroundMusic();
+            if (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+                    || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY
+                    || keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE) {
+                boolean requestPlay = keyCode == KeyEvent.KEYCODE_MEDIA_PLAY;
+                boolean requestPause = keyCode == KeyEvent.KEYCODE_MEDIA_PAUSE;
+                if (creatorMediaVideoView != null) {
+                    if (requestPlay || (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+                            && !creatorMediaVideoView.isPlaying())) {
+                        creatorMediaVideoView.start();
+                    } else if (requestPause || creatorMediaVideoView.isPlaying()) {
+                        creatorMediaVideoView.pause();
+                    }
+                } else if (creatorDownloadedAudioPlayer != null) {
+                    if (requestPlay) {
+                        if (!creatorDownloadedAudioPlayer.isPlaying()) toggleCreatorDownloadedAudio();
+                    } else if (requestPause) {
+                        if (creatorDownloadedAudioPlayer.isPlaying()) toggleCreatorDownloadedAudio();
+                    } else {
+                        toggleCreatorDownloadedAudio();
+                    }
+                } else {
+                    if (requestPlay) {
+                        if (userPausedPlayback) toggleBackgroundMusic();
+                    } else if (requestPause) {
+                        if (!userPausedPlayback) toggleBackgroundMusic();
+                    } else {
+                        toggleBackgroundMusic();
+                    }
+                }
                 return true;
             }
             if (keyCode == KeyEvent.KEYCODE_ESCAPE && !editingText) {
@@ -3713,6 +3865,28 @@ public final class MainActivity extends Activity {
     }
 
     private void hideSystemBars() {
+        if (isTelevisionDevice()) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                getWindow().setDecorFitsSystemWindows(false);
+                WindowInsetsController controller = getWindow().getInsetsController();
+                if (controller != null) {
+                    controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                    controller.setSystemBarsBehavior(
+                            WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    );
+                }
+            } else {
+                getWindow().getDecorView().setSystemUiVisibility(
+                        View.SYSTEM_UI_FLAG_FULLSCREEN
+                                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                );
+            }
+            return;
+        }
         if (isLargeScreenFormFactor()) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 getWindow().setDecorFitsSystemWindows(true);

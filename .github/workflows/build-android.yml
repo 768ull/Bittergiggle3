@@ -1,8 +1,8 @@
-name: Build Bittergiggle Android and Googlebook 1.5.20
+name: Build Bittergiggle Android and Googlebook 1.5.21
 
 # Serialize Android releases so one run cannot publish stale APK files over another.
 concurrency:
-  group: bittergiggle-android-googlebook-1.5.20-${{ github.ref }}
+  group: bittergiggle-android-googlebook-1.5.21-${{ github.ref }}
   cancel-in-progress: false
 
 on:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Publish the validated 1.5.20 APK as a GitHub Release"
+        description: "Publish the validated 1.5.21 APK as a GitHub Release"
         required: true
         type: boolean
         default: true
@@ -189,7 +189,7 @@ jobs:
           test -s "$apk" && test -s "$idsig"
           test "$(stat -c '%s' "$apk")" -ge 2000000
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.bittergiggle.android' versionCode='36' versionName='1.5.20'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android' versionCode='37' versionName='1.5.21'" "$RUNNER_TEMP/badging.txt"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_background" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_background_inverted" "$RUNNER_TEMP/resources.txt"
@@ -224,6 +224,15 @@ jobs:
           grep -Fq 'updateResponsiveArtworkBounds()' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'android:resizeableActivity="true"' app/src/main/AndroidManifest.xml
           ! grep -Fq 'screenOrientation="landscape"' app/src/main/AndroidManifest.xml
+          grep -Fq 'android.software.leanback' app/src/main/AndroidManifest.xml
+          grep -Fq 'android.intent.category.LEANBACK_LAUNCHER' app/src/main/AndroidManifest.xml
+          grep -Fq 'android:banner="@drawable/bittergiggle_background"' app/src/main/AndroidManifest.xml
+          grep -Fq 'private boolean isTelevisionDevice()' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'configureTelevisionFocusNavigation()' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'addTelevisionControlLabel(screen, exitButton, "SAIR", false, 0)' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'requestTelevisionFocus(playPauseButton)' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'KeyEvent.KEYCODE_MEDIA_PLAY' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'KeyEvent.KEYCODE_MEDIA_PAUSE' app/src/main/java/com/bittergiggle/android/MainActivity.java
           ! sed -n '/private void showCreatorWebView/,/private void showCreatorTutorial/p' app/src/main/java/com/bittergiggle/android/MainActivity.java | grep -Fq 'tutorialButton'
           grep -Fq 'request.addRequestHeader("Referer", referer);' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'request.setMimeType(pendingDownloadMimeType);' app/src/main/java/com/bittergiggle/android/MainActivity.java
@@ -328,7 +337,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: Bittergiggle-Android-Googlebook-1.5.20
+          name: Bittergiggle-Android-Googlebook-1.5.21
           path: |
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Googlebook-Android.apk
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig
@@ -395,18 +404,21 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Publish Release v1.5.20
+      - name: Publish Release v1.5.21
         if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/googlebook-support') || inputs.publish_release }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="v1.5.20"
+          tag="v1.5.21"
           files=("$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig")
           notes="$RUNNER_TEMP/release-notes.md"
           cat > "$notes" <<'EOF'
-          ## Bittergiggle for Android and Googlebook — 1.5.20
+          ## Bittergiggle for Android, Google TV, Android TV and Googlebook — 1.5.21
 
+          - Compatibilidade com Google TV e Android TV no mesmo APK, com entrada no launcher Leanback, controles maiores, rótulos legíveis e foco destacado.
+          - Navegação pelos botões e menus com D-pad, OK/Enter e Voltar, sem depender de tela sensível ao toque.
+          - O app oficial Google TV no telefone pode ser usado como controle remoto virtual, inclusive para digitar na barra de endereço quando ela estiver selecionada.
           - O botão 🌐 abre o navegador interno do Bittergiggle, com barra de endereço/pesquisa, voltar, avançar, início, atualizar e downloads; o botão 📘, logo abaixo de 🌐 na tela principal, abre o tutorial com os recursos e as pastas de salvamento.
           - Apenas uma direção da música fica ativa por vez: a faixa não selecionada permanece pausada e sem volume.
           - O botão ⏪ sempre inicia a faixa da nova direção, mesmo quando a música anterior estava pausada manualmente.
@@ -442,9 +454,9 @@ jobs:
           EOF
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android and Googlebook 1.5.20" --notes-file "$notes"
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android and Googlebook 1.5.21" --notes-file "$notes"
           else
-            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android and Googlebook 1.5.20" --notes-file "$notes"
+            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android and Googlebook 1.5.21" --notes-file "$notes"
           fi
 
       - name: Remove temporary private source and signing files
