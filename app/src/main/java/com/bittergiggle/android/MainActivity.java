@@ -19,6 +19,10 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Environment;
@@ -67,6 +71,7 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ProgressBar;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.MediaController;
@@ -192,6 +197,13 @@ public final class MainActivity extends Activity {
     private FrameLayout creatorLinksMenuOverlay;
     private FrameLayout creatorBrowserOverlay;
     private FrameLayout creatorTutorialOverlay;
+    private LinearLayout creatorTutorialTabs;
+    private LinearLayout creatorTutorialPageContent;
+    private ScrollView creatorTutorialScroll;
+    private TextView creatorTutorialPageIndicator;
+    private Button creatorTutorialPreviousButton;
+    private Button creatorTutorialNextButton;
+    private int creatorTutorialSectionIndex;
     private FrameLayout storagePermissionExplanationOverlay;
     private WebView creatorWebView;
     private EditText creatorWebAddress;
@@ -2789,9 +2801,411 @@ public final class MainActivity extends Activity {
         creatorWebView.loadUrl(url);
     }
 
+    private static final String[] CREATOR_TUTORIAL_SECTION_NAMES = {
+            "Início", "Música", "Imagens", "Downloads",
+            "Ferramentas", "Navegador", "TV", "Config."
+    };
+
+    private String getCreatorTutorialSectionTitle(int section) {
+        switch (section) {
+            case 1: return "🎵 Música e Media Player";
+            case 2: return "🖼️ Imagens da tela inicial";
+            case 3: return "⬇️ Downloads de áudio e vídeo";
+            case 4: return "🧰 Ferramentas";
+            case 5: return "🌐 Navegador interno";
+            case 6: return "📺 TV, teclado e controle remoto";
+            case 7: return "⚙️ Configurações";
+            case 0:
+            default: return "🏠 Conhecendo a tela inicial";
+        }
+    }
+
+    private String getCreatorTutorialSectionText(int section) {
+        switch (section) {
+            case 1:
+                return "⏸️ Pausar ou retomar a trilha.\n"
+                        + "⏪ Alternar entre áudio original e áudio invertido (reproduzido de trás para frente).\n"
+                        + "⏱️ Abrir as velocidades disponíveis e escolher a velocidade da reprodução.\n"
+                        + "📊 Abrir o progresso em tempo real: tempo decorrido, duração, tempo que falta para repetir e barra que reinicia quando a trilha entra em loop. O painel acompanha o player original ou invertido e considera a velocidade escolhida.";
+            case 2:
+                return "📷 Na tela inicial, toque no botão de câmera para abrir SALVAR IMAGEM. Escolha a imagem original ou a versão invertida. Segurar a foto principal não abre o menu de salvar.\n"
+                        + "Para trocar a arte que aparece na tela inicial, abra 🧰 Ferramentas e escolha 🖼️ Trocar imagem. Há quatro opções: arte original com os dois rostos divididos, braços abertos, close-up com fundo original e close-up com fundo preto. A escolha fica salva para a próxima abertura do aplicativo.";
+            case 3:
+                return "⬇️ Na tela inicial, o botão de download abre as opções de mídia incluídas no aplicativo. Há áudio original, áudio invertido e quatro combinações de vídeo: imagem normal/áudio original, imagem espelhada/áudio invertido, imagem normal/áudio invertido e imagem espelhada/áudio original.\n"
+                        + "🎛️ PERSONALIZAR VÍDEO permite escolher a imagem e o áudio separadamente antes de salvar. Os arquivos de mídia são guardados em Downloads/Bittergiggle.";
+            case 4:
+                return "🧰 O botão Ferramentas é o espaço reservado para as próximas funções. Ele não substitui o 📊 Media Player: o progresso da música continua como botão próprio na tela inicial.\n"
+                        + "🖼️ TROCAR IMAGEM abre a seleção das quatro artes da tela inicial. Quando novos recursos forem adicionados, eles poderão aparecer neste menu sem ocupar novos espaços ao redor da foto.";
+            case 5:
+                return "🌐 Toque no botão do navegador para abrir páginas dentro do Bittergiggle. Digite um endereço ou uma pesquisa na barra e confirme em IR/GO.\n"
+                        + "‹ volta à página anterior; › avança; ⌂ abre a página inicial do Google; ↻ atualiza; × fecha o navegador. O botão ↓ mostra os downloads do navegador. Arquivos baixados por ele ficam em Downloads/BG Download.\n"
+                        + "Em páginas compatíveis, toque e segure um link ou uma imagem dentro do navegador para iniciar o download. Isso é diferente da foto da tela inicial, que não abre o menu ao ser pressionada.";
+            case 6:
+                return "📺 Em Google TV e Android TV, use as setas do controle para mover o foco e OK/Enter para selecionar. Voltar fecha o painel atual ou retorna à página anterior. Os botões também exibem seus nomes ao lado na interface de TV.\n"
+                        + "⌨️ Com teclado: Ctrl+L seleciona a barra de endereço do navegador; Ctrl+D abre os downloads do navegador; Espaço alterna tocar/pausar quando o foco não está em um campo de texto ou botão; R alterna o áudio quando nenhum campo de texto ou botão está em foco; Esc executa Voltar.\n"
+                        + "🖱️ Com mouse, clique nos botões. O destaque aparece ao passar o ponteiro sobre os controles.";
+            case 7:
+                return "⚙️ Configurações controla se a imagem principal também deve espelhar horizontalmente quando você ativa ⏪. Se desligar essa opção, o áudio ainda pode ser invertido, mas a imagem permanece no sentido normal.\n"
+                        + "A velocidade da música é escolhida separadamente no botão ⏱️. A escolha da arte da tela inicial é feita em 🧰 Ferramentas → 🖼️ Trocar imagem.";
+            case 0:
+            default:
+                return "A imagem principal fica no centro. Os controles ficam organizados em duas colunas laterais.\n"
+                        + "Coluna esquerda: 🔗 links do criador, 🌐 navegador, 📘 tutorial, ⚙️ configurações, 📊 progresso da música e 🧰 ferramentas.\n"
+                        + "Coluna direita: ❌ sair, ⏱️ velocidade, 📷 salvar imagem, ⬇️ baixar áudio/vídeo, ⏸️ pausar/retomar e ⏪ inverter o áudio. Toque em cada botão para abrir sua função.";
+        }
+    }
+
+    private void styleCreatorTutorialTab(TextView tab, boolean selected) {
+        GradientDrawable background = new GradientDrawable();
+        background.setCornerRadius(dp(8));
+        background.setColor(selected
+                ? Color.rgb(62, 103, 70)
+                : Color.argb(95, 0, 0, 0));
+        background.setStroke(Math.max(1, dp(1)), selected
+                ? Color.rgb(176, 230, 181)
+                : Color.argb(105, 220, 235, 222));
+        tab.setBackground(background);
+        tab.setTextColor(selected ? Color.WHITE : Color.rgb(192, 205, 194));
+        tab.setTypeface(selected ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+    }
+
+    private void showCreatorTutorialSection(int section) {
+        if (creatorTutorialPageContent == null || creatorTutorialTabs == null) return;
+        creatorTutorialSectionIndex = Math.max(0,
+                Math.min(CREATOR_TUTORIAL_SECTION_NAMES.length - 1, section));
+
+        for (int i = 0; i < creatorTutorialTabs.getChildCount(); i++) {
+            View child = creatorTutorialTabs.getChildAt(i);
+            if (child instanceof TextView) {
+                styleCreatorTutorialTab((TextView) child, i == creatorTutorialSectionIndex);
+            }
+        }
+
+        if (creatorTutorialPreviousButton != null) {
+            creatorTutorialPreviousButton.setEnabled(creatorTutorialSectionIndex > 0);
+            creatorTutorialPreviousButton.setAlpha(creatorTutorialSectionIndex > 0 ? 1f : 0.4f);
+        }
+        if (creatorTutorialNextButton != null) {
+            boolean hasNext = creatorTutorialSectionIndex
+                    < CREATOR_TUTORIAL_SECTION_NAMES.length - 1;
+            creatorTutorialNextButton.setEnabled(hasNext);
+            creatorTutorialNextButton.setAlpha(hasNext ? 1f : 0.4f);
+        }
+        if (creatorTutorialPageIndicator != null) {
+            creatorTutorialPageIndicator.setText((creatorTutorialSectionIndex + 1)
+                    + " / " + CREATOR_TUTORIAL_SECTION_NAMES.length);
+        }
+
+        creatorTutorialPageContent.removeAllViews();
+
+        TextView heading = new TextView(this);
+        heading.setText(getCreatorTutorialSectionTitle(creatorTutorialSectionIndex));
+        heading.setTextColor(Color.WHITE);
+        heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        heading.setTypeface(Typeface.DEFAULT_BOLD);
+        heading.setPadding(dp(2), dp(5), dp(2), dp(3));
+        creatorTutorialPageContent.addView(heading);
+
+        TextView subtitle = new TextView(this);
+        subtitle.setText("Ilustração com setas: veja onde ficam os controles desta parte.");
+        subtitle.setTextColor(Color.rgb(166, 194, 171));
+        subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        subtitle.setPadding(dp(2), 0, dp(2), dp(6));
+        creatorTutorialPageContent.addView(subtitle);
+
+        TutorialDiagramView diagram = new TutorialDiagramView(this, creatorTutorialSectionIndex);
+        diagram.setContentDescription("Ilustração média da seção "
+                + CREATOR_TUTORIAL_SECTION_NAMES[creatorTutorialSectionIndex]
+                + ", com setas apontando para os controles.");
+        LinearLayout.LayoutParams diagramParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(148));
+        diagramParams.bottomMargin = dp(8);
+        creatorTutorialPageContent.addView(diagram, diagramParams);
+
+        TextView guide = new TextView(this);
+        guide.setText(getCreatorTutorialSectionText(creatorTutorialSectionIndex));
+        guide.setTextColor(Color.rgb(225, 233, 226));
+        guide.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        guide.setLineSpacing(dp(3), 1.0f);
+        guide.setPadding(dp(3), dp(2), dp(3), dp(12));
+        creatorTutorialPageContent.addView(guide);
+
+        if (creatorTutorialScroll != null) creatorTutorialScroll.post(() -> {
+            if (creatorTutorialScroll != null) creatorTutorialScroll.scrollTo(0, 0);
+        });
+    }
+
+    private final class TutorialDiagramView extends View {
+        private static final float DESIGN_WIDTH = 480f;
+        private static final float DESIGN_HEIGHT = 190f;
+        private final int section;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Bitmap[] artworkPreviews = new Bitmap[4];
+
+        TutorialDiagramView(Context context, int section) {
+            super(context);
+            this.section = section;
+            int[] resources = {
+                    R.drawable.bittergiggle_background,
+                    R.drawable.bittergiggle_alt_arms_open,
+                    R.drawable.bittergiggle_alt_close_up,
+                    R.drawable.bittergiggle_alt_close_up_black
+            };
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inSampleSize = 4;
+            options.inPreferredConfig = Bitmap.Config.RGB_565;
+            for (int i = 0; i < resources.length; i++) {
+                artworkPreviews[i] = BitmapFactory.decodeResource(
+                        getResources(), resources[i], options);
+            }
+            setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+        }
+
+        private void fill(int color) {
+            paint.setColor(color);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setStrokeWidth(1f);
+        }
+
+        private void stroke(int color, float width) {
+            paint.setColor(color);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(width);
+        }
+
+        private void text(Canvas canvas, String value, float x, float y,
+                          float size, int color, boolean bold) {
+            fill(color);
+            paint.setTextSize(size);
+            paint.setTypeface(bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+            canvas.drawText(value, x, y, paint);
+        }
+
+        private void card(Canvas canvas, float left, float top, float right, float bottom,
+                          int fillColor, int borderColor) {
+            fill(fillColor);
+            canvas.drawRoundRect(left, top, right, bottom, 8f, 8f, paint);
+            stroke(borderColor, 1.5f);
+            canvas.drawRoundRect(left, top, right, bottom, 8f, 8f, paint);
+        }
+
+        private void button(Canvas canvas, float x, float y, String icon) {
+            card(canvas, x, y, x + 28, y + 26,
+                    Color.rgb(25, 34, 28), Color.rgb(180, 199, 184));
+            text(canvas, icon, x + 5, y + 18, 15f, Color.WHITE, true);
+        }
+
+        private void arrow(Canvas canvas, float x1, float y1, float x2, float y2,
+                           String number) {
+            stroke(Color.rgb(150, 226, 161), 2.4f);
+            canvas.drawLine(x1, y1, x2, y2, paint);
+            double angle = Math.atan2(y2 - y1, x2 - x1);
+            float head = 8f;
+            Path headPath = new Path();
+            headPath.moveTo(x2, y2);
+            headPath.lineTo((float) (x2 - head * Math.cos(angle - 0.48)),
+                    (float) (y2 - head * Math.sin(angle - 0.48)));
+            headPath.lineTo((float) (x2 - head * Math.cos(angle + 0.48)),
+                    (float) (y2 - head * Math.sin(angle + 0.48)));
+            headPath.close();
+            fill(Color.rgb(150, 226, 161));
+            canvas.drawPath(headPath, paint);
+            fill(Color.rgb(47, 90, 54));
+            canvas.drawCircle(x1, y1, 9f, paint);
+            stroke(Color.rgb(190, 245, 196), 1.2f);
+            canvas.drawCircle(x1, y1, 9f, paint);
+            text(canvas, number, x1 - 3.2f, y1 + 3.8f, 10f, Color.WHITE, true);
+        }
+
+        private void drawFrame(Canvas canvas) {
+            card(canvas, 4, 4, 476, 186,
+                    Color.rgb(5, 8, 6), Color.rgb(91, 119, 96));
+        }
+
+        private void drawPreview(Canvas canvas, int index, float left, float top,
+                                 float right, float bottom) {
+            Bitmap bitmap = artworkPreviews[Math.max(0, Math.min(3, index))];
+            if (bitmap != null && !bitmap.isRecycled()) {
+                fill(Color.WHITE);
+                canvas.drawBitmap(bitmap, null,
+                        new RectF(left, top, right, bottom), paint);
+            } else {
+                card(canvas, left, top, right, bottom,
+                        Color.rgb(35, 53, 39), Color.rgb(120, 150, 124));
+            }
+        }
+
+        private void drawHome(Canvas canvas) {
+            drawFrame(canvas);
+            card(canvas, 111, 17, 369, 173, Color.rgb(19, 27, 21), Color.rgb(75, 94, 78));
+            drawPreview(canvas, 0, 119, 25, 361, 165);
+            String[] left = {"🔗", "🌐", "📘", "⚙️", "📊", "🧰"};
+            String[] right = {"❌", "⏱️", "📷", "⬇️", "⏸️", "⏪"};
+            for (int i = 0; i < left.length; i++) {
+                float y = 18 + i * 27;
+                button(canvas, 19, y, left[i]);
+                button(canvas, 433, y, right[i]);
+            }
+            arrow(canvas, 82, 34, 109, 34, "1");
+            arrow(canvas, 398, 59, 370, 59, "2");
+            arrow(canvas, 398, 145, 370, 145, "3");
+            text(canvas, "COLUNA ESQUERDA", 52, 180, 8.5f, Color.rgb(185, 205, 188), true);
+            text(canvas, "COLUNA DIREITA", 365, 180, 8.5f, Color.rgb(185, 205, 188), true);
+        }
+
+        private void drawMusic(Canvas canvas) {
+            drawFrame(canvas);
+            text(canvas, "CONTROLES DE ÁUDIO", 18, 23, 13f, Color.WHITE, true);
+            button(canvas, 24, 43, "⏱️");
+            button(canvas, 24, 79, "⏸️");
+            button(canvas, 24, 115, "⏪");
+            card(canvas, 100, 39, 457, 152, Color.rgb(20, 31, 23), Color.rgb(91, 122, 96));
+            text(canvas, "📊 PROGRESSO DA MÚSICA", 116, 61, 13f, Color.WHITE, true);
+            text(canvas, "01:24 / 03:40", 116, 88, 12f, Color.rgb(228, 239, 229), true);
+            text(canvas, "REPETE EM 02:16", 330, 88, 11f, Color.rgb(146, 226, 157), true);
+            card(canvas, 116, 104, 440, 115, Color.rgb(54, 67, 57), Color.rgb(54, 67, 57));
+            card(canvas, 116, 104, 240, 115, Color.rgb(102, 211, 129), Color.rgb(102, 211, 129));
+            text(canvas, "A barra acompanha o player ativo", 116, 139, 10f, Color.rgb(194, 210, 197), false);
+            arrow(canvas, 75, 55, 100, 55, "1");
+            arrow(canvas, 75, 91, 100, 91, "2");
+            arrow(canvas, 75, 127, 100, 127, "3");
+            arrow(canvas, 410, 30, 410, 40, "4");
+        }
+
+        private void drawImages(Canvas canvas) {
+            drawFrame(canvas);
+            text(canvas, "ESCOLHA UMA ARTE PARA A TELA INICIAL", 15, 22, 13f, Color.WHITE, true);
+            String[] labels = {"ORIGINAL", "BRAÇOS", "CLOSE-UP", "FUNDO PRETO"};
+            for (int i = 0; i < 4; i++) {
+                float x = 14 + i * 116;
+                card(canvas, x, 38, x + 106, 157, Color.rgb(20, 28, 22),
+                        Color.rgb(119, 148, 123));
+                drawPreview(canvas, i, x + 5, 43, x + 101, 124);
+                text(canvas, labels[i], x + 7, 143, 8.5f, Color.WHITE, true);
+            }
+            arrow(canvas, 465, 27, 430, 42, "1");
+        }
+
+        private void drawDownloads(Canvas canvas) {
+            drawFrame(canvas);
+            card(canvas, 75, 15, 408, 176, Color.rgb(20, 29, 23), Color.rgb(96, 126, 101));
+            text(canvas, "⬇ BAIXAR ÁUDIO E VÍDEO", 94, 38, 14f, Color.WHITE, true);
+            String[] rows = {
+                    "🎵 ÁUDIO ORIGINAL",
+                    "⏪ ÁUDIO INVERTIDO",
+                    "🎬 4 COMBINAÇÕES DE VÍDEO",
+                    "🎛️ PERSONALIZAR VÍDEO"
+            };
+            for (int i = 0; i < rows.length; i++) {
+                float y = 49 + i * 29;
+                card(canvas, 91, y, 392, y + 24, Color.rgb(35, 49, 39),
+                        Color.rgb(87, 115, 92));
+                text(canvas, rows[i], 103, y + 16, 10.5f, Color.WHITE, true);
+            }
+            button(canvas, 22, 75, "⬇️");
+            arrow(canvas, 60, 88, 91, 88, "1");
+            arrow(canvas, 432, 145, 392, 145, "2");
+        }
+
+        private void drawTools(Canvas canvas) {
+            drawFrame(canvas);
+            button(canvas, 22, 76, "🧰");
+            arrow(canvas, 65, 89, 125, 89, "1");
+            card(canvas, 124, 23, 459, 166, Color.rgb(20, 29, 23), Color.rgb(93, 124, 98));
+            text(canvas, "🧰 FERRAMENTAS", 143, 47, 15f, Color.WHITE, true);
+            card(canvas, 143, 61, 440, 108, Color.rgb(47, 68, 51), Color.rgb(138, 190, 144));
+            text(canvas, "🖼️ TROCAR IMAGEM", 160, 90, 13f, Color.WHITE, true);
+            text(canvas, "Próximas funções ficam aqui", 145, 139, 11f,
+                    Color.rgb(182, 205, 187), false);
+            arrow(canvas, 350, 114, 350, 108, "2");
+        }
+
+        private void drawBrowser(Canvas canvas) {
+            drawFrame(canvas);
+            card(canvas, 17, 17, 463, 174, Color.rgb(17, 24, 19), Color.rgb(83, 109, 88));
+            String[] controls = {"‹", "›", "⌂", "↓", "↻", "×"};
+            for (int i = 0; i < controls.length; i++) button(canvas, 27 + i * 37, 25, controls[i]);
+            card(canvas, 28, 63, 451, 94, Color.rgb(43, 56, 46), Color.rgb(103, 132, 108));
+            text(canvas, "Pesquisar ou digitar endereço", 44, 82, 11f,
+                    Color.rgb(205, 218, 207), false);
+            card(canvas, 28, 103, 451, 162, Color.rgb(29, 39, 31), Color.rgb(70, 91, 73));
+            text(canvas, "PÁGINA ABERTA AQUI", 46, 131, 13f, Color.WHITE, true);
+            text(canvas, "↓ abre a lista de downloads", 46, 151, 10f,
+                    Color.rgb(176, 200, 180), false);
+            arrow(canvas, 192, 18, 192, 30, "1");
+            arrow(canvas, 190, 96, 190, 103, "2");
+        }
+
+        private void drawTv(Canvas canvas) {
+            drawFrame(canvas);
+            card(canvas, 24, 20, 310, 168, Color.rgb(20, 29, 23), Color.rgb(105, 136, 110));
+            text(canvas, "BITTERGIGGLE NA TV", 42, 44, 13f, Color.WHITE, true);
+            text(canvas, "Botões com foco destacado", 42, 71, 11f,
+                    Color.rgb(185, 205, 189), false);
+            card(canvas, 43, 91, 289, 146, Color.rgb(39, 55, 43), Color.rgb(111, 151, 117));
+            text(canvas, "←  ↑  ↓  →", 77, 121, 18f, Color.WHITE, true);
+            text(canvas, "OK / ENTER", 113, 139, 10f, Color.rgb(160, 231, 169), true);
+            card(canvas, 348, 32, 456, 158, Color.rgb(20, 29, 23), Color.rgb(105, 136, 110));
+            text(canvas, "CONTROLE", 364, 54, 11f, Color.WHITE, true);
+            text(canvas, "↑", 393, 79, 17f, Color.WHITE, true);
+            text(canvas, "←  OK  →", 362, 102, 12f, Color.WHITE, true);
+            text(canvas, "↓", 394, 125, 17f, Color.WHITE, true);
+            text(canvas, "VOLTAR", 377, 146, 9f, Color.rgb(171, 214, 176), true);
+            arrow(canvas, 324, 107, 347, 107, "1");
+        }
+
+        private void drawSettings(Canvas canvas) {
+            drawFrame(canvas);
+            button(canvas, 24, 74, "⚙️");
+            arrow(canvas, 66, 87, 104, 87, "1");
+            card(canvas, 104, 20, 456, 168, Color.rgb(20, 29, 23), Color.rgb(96, 126, 101));
+            text(canvas, "⚙️ CONFIGURAÇÕES", 122, 45, 14f, Color.WHITE, true);
+            text(canvas, "Imagem junto com ⏪:", 122, 76, 12f,
+                    Color.rgb(217, 231, 219), false);
+            card(canvas, 122, 91, 430, 125, Color.rgb(45, 68, 50), Color.rgb(129, 185, 136));
+            text(canvas, "LIGADO / DESLIGADO", 140, 113, 12f, Color.WHITE, true);
+            text(canvas, "⏱️ Velocidade fica no botão separado.", 122, 149, 10.5f,
+                    Color.rgb(184, 204, 187), false);
+            arrow(canvas, 430, 85, 430, 91, "2");
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float sx = getWidth() / DESIGN_WIDTH;
+            float sy = getHeight() / DESIGN_HEIGHT;
+            canvas.save();
+            canvas.scale(sx, sy);
+            fill(Color.rgb(8, 12, 9));
+            canvas.drawRoundRect(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT, 11f, 11f, paint);
+            stroke(Color.rgb(82, 111, 87), 1.2f);
+            canvas.drawRoundRect(0.6f, 0.6f, DESIGN_WIDTH - 0.6f,
+                    DESIGN_HEIGHT - 0.6f, 11f, 11f, paint);
+            switch (section) {
+                case 1: drawMusic(canvas); break;
+                case 2: drawImages(canvas); break;
+                case 3: drawDownloads(canvas); break;
+                case 4: drawTools(canvas); break;
+                case 5: drawBrowser(canvas); break;
+                case 6: drawTv(canvas); break;
+                case 7: drawSettings(canvas); break;
+                case 0:
+                default: drawHome(canvas); break;
+            }
+            canvas.restore();
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            for (Bitmap bitmap : artworkPreviews) {
+                if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
+            }
+            super.onDetachedFromWindow();
+        }
+    }
+
     private void showCreatorTutorial() {
         if (rootLayout == null || isClosing || creatorTutorialOverlay != null) return;
-
         FrameLayout overlay = new FrameLayout(this);
         overlay.setBackgroundColor(Color.argb(220, 0, 0, 0));
         overlay.setClickable(true);
@@ -2800,7 +3214,7 @@ public final class MainActivity extends Activity {
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(14), dp(10), dp(14), dp(12));
+        panel.setPadding(dp(12), dp(8), dp(12), dp(9));
         GradientDrawable panelBackground = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{Color.rgb(35, 49, 39), Color.rgb(12, 19, 14)});
@@ -2820,56 +3234,96 @@ public final class MainActivity extends Activity {
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setIncludeFontPadding(false);
-        header.addView(title, new LinearLayout.LayoutParams(0, dp(42), 1f));
+        header.addView(title, new LinearLayout.LayoutParams(0, dp(40), 1f));
 
         Button close = createMediaButton("×", "Fechar tutorial");
         close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        header.addView(close, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        header.addView(close, new LinearLayout.LayoutParams(dp(38), dp(38)));
         close.setOnClickListener(view -> dismissCreatorTutorial());
         panel.addView(header);
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(false);
-        scroll.setVerticalScrollBarEnabled(false);
-        TextView guide = new TextView(this);
-        guide.setText(
-                "📺 GOOGLE TV E ANDROID TV\n"
-                + "Use as setas do controle para mover o destaque, OK/Enter para selecionar e Voltar para fechar o menu ou retornar. Não é necessário touchscreen. Play/Pause também controla a mídia quando a TV envia esses comandos.\n\n"
-                + "📱 CONTROLE PELO TELEFONE\n"
-                + "Abra o app Google TV no celular, toque em TVs próximas ou Controle remoto, selecione a TV e digite o código exibido na televisão. Os dois aparelhos precisam estar na mesma rede Wi-Fi. O teclado do celular pode digitar na barra de endereço do navegador do Bittergiggle quando ela estiver selecionada.\n\n"
-                + "🌐 NAVEGADOR\n"
-                + "Digite um site ou uma pesquisa na barra de endereço e toque em IR. Use ‹ e › para voltar e avançar, ⌂ para abrir o Google e ↻ para atualizar a página. O navegador funciona dentro do Bittergiggle.\n\n"
-                + "⬇ DOWNLOADS\n"
-                + "Toque no botão ⬇ na barra superior para acompanhar o progresso, cancelar, excluir, abrir ou compartilhar arquivos. Para baixar uma imagem, segure a imagem e escolha SALVAR IMAGEM. Links diretos compatíveis também podem ser baixados mantendo o toque pressionado.\n\n"
-                + "📁 ONDE OS ARQUIVOS FICAM\n"
-                + "Os arquivos baixados pelo navegador ficam em Downloads/BG Download. A pasta é criada automaticamente quando o primeiro download é iniciado. Não é necessário escolher uma pasta. As músicas ficam em Downloads/Bittergiggle e a imagem estática fica em Pictures/Bittergiggle.\n\n"
-                + "🔐 PERMISSÕES\n"
-                + "O Bittergiggle não pede permissão de armazenamento ao abrir. No Android 10 ou mais recente, os downloads usam o Gerenciador de Downloads sem pedir acesso geral aos arquivos. Em versões antigas, o Android pode pedir permissão somente quando você tentar salvar algo. Você pode permitir ou cancelar; se cancelar, o arquivo não será salvo.\n\n"
-                + "🎵 MÚSICA\n"
-                + "⏸ pausa e ▶ retoma a música. ⏪ alterna entre a música original e a invertida. Quando ativado, a imagem também inverte. Em ⚙️ Configurações você pode desligar a inversão da imagem. ⏱️ altera a velocidade.\n\n"
-                + "🎬 VÍDEOS E IMAGENS\n"
-                + "⬇ oferece áudio original/invertido e três vídeos: imagem normal + áudio original; imagem invertida + áudio invertido; imagem normal + áudio invertido. 📷 oferece salvar a imagem original ou invertida.\n\n"
-                + "🔗 LINKS E CONFIGURAÇÕES\n"
-                + "🔗 abre os links oficiais do criador. ⚙️ controla a inversão automática da imagem. ❌ fecha o aplicativo.\n\n"
-                + "🖥️ TECLADO E MOUSE\n"
-                + "No computador, use Tab e Enter para navegar pelos botões, clique com o mouse ou toque na tela. Passe o ponteiro sobre os botões para destacar os controles. Clique com o botão direito ou mantenha a imagem pressionada para abrir as opções de imagem. Espaço pausa/retoma a música, R alterna o áudio original/invertido, Ctrl+L seleciona a barra de endereço e Ctrl+D abre os downloads. Esc volta ou fecha o painel atual."
-        );
-        guide.setTextColor(Color.rgb(225, 233, 226));
-        guide.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        guide.setLineSpacing(dp(3), 1.0f);
-        guide.setPadding(dp(5), dp(8), dp(5), dp(8));
-        scroll.addView(guide, new ScrollView.LayoutParams(
+        HorizontalScrollView tabsScroll = new HorizontalScrollView(this);
+        tabsScroll.setHorizontalScrollBarEnabled(false);
+        tabsScroll.setFillViewport(false);
+        tabsScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        creatorTutorialTabs = new LinearLayout(this);
+        creatorTutorialTabs.setOrientation(LinearLayout.HORIZONTAL);
+        String[] tabLabels = {"🏠 Início", "🎵 Música", "🖼️ Imagens", "⬇️ Downloads",
+                "🧰 Ferramentas", "🌐 Web", "📺 TV", "⚙️ Config."};
+        for (int i = 0; i < tabLabels.length; i++) {
+            final int section = i;
+            TextView tab = new TextView(this);
+            tab.setText(tabLabels[i]);
+            tab.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+            tab.setGravity(Gravity.CENTER);
+            tab.setSingleLine(true);
+            tab.setPadding(dp(10), 0, dp(10), 0);
+            tab.setFocusable(true);
+            tab.setClickable(true);
+            tab.setContentDescription("Abrir parte " + (i + 1) + ": "
+                    + CREATOR_TUTORIAL_SECTION_NAMES[i]);
+            styleCreatorTutorialTab(tab, i == 0);
+            LinearLayout.LayoutParams tabParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, dp(34));
+            tabParams.setMarginEnd(dp(5));
+            creatorTutorialTabs.addView(tab, tabParams);
+            tab.setOnClickListener(view -> showCreatorTutorialSection(section));
+        }
+        tabsScroll.addView(creatorTutorialTabs, new HorizontalScrollView.LayoutParams(
+                HorizontalScrollView.LayoutParams.WRAP_CONTENT,
+                HorizontalScrollView.LayoutParams.MATCH_PARENT));
+        LinearLayout.LayoutParams tabsParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(38));
+        tabsParams.topMargin = dp(3);
+        panel.addView(tabsScroll, tabsParams);
+
+        creatorTutorialScroll = new ScrollView(this);
+        creatorTutorialScroll.setFillViewport(false);
+        creatorTutorialScroll.setVerticalScrollBarEnabled(false);
+        creatorTutorialPageContent = new LinearLayout(this);
+        creatorTutorialPageContent.setOrientation(LinearLayout.VERTICAL);
+        creatorTutorialPageContent.setPadding(dp(2), dp(2), dp(2), dp(3));
+        creatorTutorialScroll.addView(creatorTutorialPageContent, new ScrollView.LayoutParams(
                 ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
-        panel.addView(scroll, new LinearLayout.LayoutParams(
+        panel.addView(creatorTutorialScroll, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        int width = Math.min(dp(520), Math.max(dp(275), rootLayout.getWidth() - dp(28)));
-        int height = Math.max(dp(210), Math.min(dp(520), rootLayout.getHeight() - dp(28)));
+        LinearLayout footer = new LinearLayout(this);
+        footer.setOrientation(LinearLayout.HORIZONTAL);
+        footer.setGravity(Gravity.CENTER_VERTICAL);
+        footer.setPadding(0, dp(5), 0, 0);
+
+        creatorTutorialPreviousButton = createMediaButton("‹ ANTERIOR", "Parte anterior do tutorial");
+        creatorTutorialPreviousButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        footer.addView(creatorTutorialPreviousButton,
+                new LinearLayout.LayoutParams(0, dp(38), 1f));
+        creatorTutorialPreviousButton.setOnClickListener(view ->
+                showCreatorTutorialSection(creatorTutorialSectionIndex - 1));
+
+        creatorTutorialPageIndicator = new TextView(this);
+        creatorTutorialPageIndicator.setTextColor(Color.rgb(190, 211, 194));
+        creatorTutorialPageIndicator.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        creatorTutorialPageIndicator.setTypeface(Typeface.DEFAULT_BOLD);
+        creatorTutorialPageIndicator.setGravity(Gravity.CENTER);
+        footer.addView(creatorTutorialPageIndicator,
+                new LinearLayout.LayoutParams(dp(50), dp(38)));
+
+        creatorTutorialNextButton = createMediaButton("PRÓXIMA ›", "Próxima parte do tutorial");
+        creatorTutorialNextButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        footer.addView(creatorTutorialNextButton,
+                new LinearLayout.LayoutParams(0, dp(38), 1f));
+        creatorTutorialNextButton.setOnClickListener(view ->
+                showCreatorTutorialSection(creatorTutorialSectionIndex + 1));
+        panel.addView(footer);
+
+        int width = Math.min(dp(560), Math.max(dp(275), rootLayout.getWidth() - dp(22)));
+        int height = Math.max(dp(220), Math.min(dp(620), rootLayout.getHeight() - dp(20)));
         overlay.addView(panel, new FrameLayout.LayoutParams(width, height, Gravity.CENTER));
         creatorTutorialOverlay = overlay;
         rootLayout.addView(overlay, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        requestTelevisionFocus(close);
+        showCreatorTutorialSection(0);
+        requestTelevisionFocus(creatorTutorialTabs.getChildAt(0));
     }
 
     private void dismissCreatorTutorial() {
@@ -2879,6 +3333,12 @@ public final class MainActivity extends Activity {
             }
             creatorTutorialOverlay = null;
         }
+        creatorTutorialTabs = null;
+        creatorTutorialPageContent = null;
+        creatorTutorialScroll = null;
+        creatorTutorialPageIndicator = null;
+        creatorTutorialPreviousButton = null;
+        creatorTutorialNextButton = null;
         requestTelevisionFocus(tutorialButton);
     }
 
@@ -4451,6 +4911,10 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (creatorTutorialOverlay != null) {
+            dismissCreatorTutorial();
+            return;
+        }
         if (artworkSwitchOverlay != null) {
             dismissArtworkSwitchMenu();
             return;

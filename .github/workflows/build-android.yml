@@ -1,8 +1,8 @@
-name: Build Bittergiggle Android and Googlebook 1.5.32
+name: Build Bittergiggle Android and Googlebook 1.5.33
 
 # Serialize Android releases so one run cannot publish stale APK files over another.
 concurrency:
-  group: bittergiggle-android-googlebook-1.5.32-${{ github.ref }}
+  group: bittergiggle-android-googlebook-1.5.33-${{ github.ref }}
   cancel-in-progress: false
 
 on:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Publish the validated 1.5.32 APK as a GitHub Release"
+        description: "Publish the validated 1.5.33 APK as a GitHub Release"
         required: true
         type: boolean
         default: true
@@ -190,7 +190,7 @@ jobs:
           test -s "$apk" && test -s "$idsig"
           test "$(stat -c '%s' "$apk")" -ge 2000000
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.bittergiggle.android' versionCode='48' versionName='1.5.32'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android' versionCode='49' versionName='1.5.33'" "$RUNNER_TEMP/badging.txt"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_background" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_alt_arms_open" "$RUNNER_TEMP/resources.txt"
@@ -214,6 +214,12 @@ jobs:
           grep -Fq 'request.setDestinationInExternalPublicDir(' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq '"BG Download/" + filename' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private void showCreatorTutorial()' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'private void showCreatorTutorialSection(int section)' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'private final class TutorialDiagramView extends View' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'String[] tabLabels = {"🏠 Início", "🎵 Música", "🖼️ Imagens", "⬇️ Downloads"' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'close-up com fundo preto' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          ! grep -Fq 'Para baixar uma imagem, segure a imagem e escolha SALVAR IMAGEM' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          ! grep -Fq 'três vídeos:' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private void showLegacyStoragePermissionExplanation(int action)' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private void showVideoCustomizationMenu()' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'ACTION_OPEN_VIDEO_CUSTOMIZATION' app/src/main/java/com/bittergiggle/android/MainActivity.java
@@ -361,7 +367,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: Bittergiggle-Android-Googlebook-1.5.32
+          name: Bittergiggle-Android-Googlebook-1.5.33
           path: |
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Googlebook-Android.apk
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig
@@ -428,17 +434,17 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Publish Release v1.5.32
+      - name: Publish Release v1.5.33
         if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/googlebook-support') || inputs.publish_release }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="v1.5.32"
+          tag="v1.5.33"
           files=("$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig")
           notes="$RUNNER_TEMP/release-notes.md"
           cat > "$notes" <<'EOF'
-          ## Bittergiggle for Android, Google TV, Android TV and Googlebook — 1.5.32
+          ## Bittergiggle for Android, Google TV, Android TV and Googlebook — 1.5.33
           
           - Fixed the uploaded Bittergiggle close-up artwork so it uses its original green/olive background.
           - Kept the earlier black-background close-up as a separate selectable image option.
@@ -485,9 +491,9 @@ jobs:
           EOF
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.32" --notes-file "$notes"
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.33" --notes-file "$notes"
           else
-            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.32" --notes-file "$notes"
+            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.33" --notes-file "$notes"
           fi
 
       - name: Remove temporary private source and signing files
