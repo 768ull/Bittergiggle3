@@ -17,7 +17,7 @@ case "$(uname -m)" in
   aarch64|arm64)
     DEB_ARCH="arm64"
     PACKAGE_ARCH="aarch64"
-    GLIBC_MIN="2.39"
+    GLIBC_MIN="2.35"
     ;;
   *)
     echo "Unsupported Linux build architecture: $(uname -m)" >&2
