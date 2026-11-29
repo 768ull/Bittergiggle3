@@ -31,6 +31,9 @@ if 'Platform Condition=" \'$(Platform)\' == \'\' ">x64</Platform>' not in projec
     raise SystemExit("Xbox package must default to x64.")
 if "WebView2" in code or "PySide6" in code:
     raise SystemExit("Xbox app must use the UWP WebView and UWP APIs, not the desktop stack.")
+for unsupported in ("IsWebGLSupported", "operation.Cancel()", "args.Handled"):
+    if unsupported in code:
+        raise SystemExit(f"Unsupported UWP API usage found: {unsupported}")
 if "XYFocusKeyboardNavigation=\"Enabled\"" not in xaml:
     raise SystemExit("Controller directional focus navigation is not enabled.")
 # These are not valid UWP members on the specified controls. Catch them

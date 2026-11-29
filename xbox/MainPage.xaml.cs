@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Windows.ApplicationModel;
+using Windows.Foundation;
 using Windows.Media.Core;
 using Windows.Media.Playback;
 using Windows.Networking.BackgroundTransfer;
@@ -30,6 +31,8 @@ namespace BittergiggleXbox
         private bool _loaded;
         private readonly List<StorageFile> _downloadedFiles = new List<StorageFile>();
         private readonly List<DownloadOperation> _activeDownloads = new List<DownloadOperation>();
+        private readonly Dictionary<DownloadOperation, IAsyncOperationWithProgress<DownloadOperation, DownloadOperation>> _downloadStarts =
+            new Dictionary<DownloadOperation, IAsyncOperationWithProgress<DownloadOperation, DownloadOperation>>();
 
         private static readonly string[] BrowserDownloadExtensions =
         {
@@ -43,7 +46,6 @@ namespace BittergiggleXbox
             InitializeComponent();
             Browser.Settings.IsJavaScriptEnabled = true;
             Browser.Settings.IsIndexedDBEnabled = true;
-            Browser.Settings.IsWebGLSupported = true;
             ViewerPlayerElement.SetMediaPlayer(_viewerPlayer = new MediaPlayer());
             _musicPlayer = new MediaPlayer();
             _musicPlayer.IsLoopingEnabled = true;
@@ -489,8 +491,13 @@ namespace BittergiggleXbox
                 var cancel = new Button { Content = "CANCELAR", Margin = new Thickness(0, 4, 8, 0) };
                 cancel.Click += (s, e) =>
                 {
-                    operation.Cancel();
-                    SetStatus("Cancelamento solicitado");
+                    IAsyncOperationWithProgress<DownloadOperation, DownloadOperation> startOperation;
+                    if (_downloadStarts.TryGetValue(operation, out startOperation))
+                    {
+                        // Cancel the WinRT async operation; DownloadOperation itself has no Cancel() method.
+                        startOperation.Cancel();
+                        SetStatus("Cancelamento solicitado");
+                    }
                 };
                 controls.Children.Add(pause);
                 controls.Children.Add(cancel);
@@ -594,14 +601,22 @@ namespace BittergiggleXbox
                 var operation = new BackgroundDownloader().CreateDownload(uri, destination);
                 _activeDownloads.Add(operation);
                 SetStatus("Download iniciado: " + destination.Name);
+                IAsyncOperationWithProgress<DownloadOperation, DownloadOperation> startOperation = operation.StartAsync();
+                _downloadStarts[operation] = startOperation;
                 try
                 {
-                    await operation.StartAsync();
+                    await startOperation;
                     RememberDownload(destination);
                     SetStatus("Download concluído: " + destination.Name);
                 }
+                catch (OperationCanceledException)
+                {
+                    try { await destination.DeleteAsync(); } catch { }
+                    SetStatus("Download cancelado: " + destination.Name);
+                }
                 finally
                 {
+                    _downloadStarts.Remove(operation);
                     _activeDownloads.Remove(operation);
                 }
             }
@@ -622,7 +637,6 @@ namespace BittergiggleXbox
 
         private async void Browser_UnviewableContentIdentified(WebView sender, WebViewUnviewableContentIdentifiedEventArgs args)
         {
-            args.Handled = true;
             await DownloadBrowserFileAsync(args.Uri);
         }
 
