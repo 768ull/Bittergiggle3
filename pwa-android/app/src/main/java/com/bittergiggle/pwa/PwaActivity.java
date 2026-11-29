@@ -173,8 +173,8 @@ public final class PwaActivity extends Activity {
 
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, dp(48),
-                Gravity.BOTTOM | Gravity.START);
-        params.bottomMargin = dp(14);
+                Gravity.TOP | Gravity.START);
+        params.topMargin = dp(14);
         params.setMarginStart(dp(14));
         rootLayout.addView(orientationButton, params);
         orientationButton.bringToFront();
