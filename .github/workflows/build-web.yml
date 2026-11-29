@@ -38,7 +38,12 @@ jobs:
       - name: Install media tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg python3-pil
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          # The setup-python interpreter does not see the apt python3-pil
+          # package, so Pillow is installed with pip, as the desktop
+          # workflow already does for its requirements.
+          python -m pip install --upgrade pip
+          python -m pip install Pillow
 
       - name: Extract artwork and soundtrack with the same pipeline as Android
         run: python3 scripts/extract_media.py
