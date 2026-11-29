@@ -207,13 +207,21 @@ jobs:
           grep -Fq '"BG Download/" + filename' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private void showCreatorTutorial()' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private void showLegacyStoragePermissionExplanation(int action)' app/src/main/java/com/bittergiggle/android/MainActivity.java
-          grep -Fq 'tutorialButtonParams.topMargin = dp(114);' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'tutorialButtonParams.topMargin = controlTopOffset(2);' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'screen.addView(tutorialButton, tutorialButtonParams);' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'tutorialButton.setOnClickListener(view -> showCreatorTutorial());' app/src/main/java/com/bittergiggle/android/MainActivity.java
-          grep -Fq 'settingsButtonParams.topMargin = dp(166);' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'settingsButtonParams.topMargin = controlTopOffset(3);' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'screen.addView(settingsButton, settingsButtonParams);' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'settingsButton.setOnClickListener(view -> showSettingsMenu());' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'photoButton.setOnClickListener(view -> showArtworkDownloadMenu());' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'public boolean dispatchKeyEvent(KeyEvent event)' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'KeyEvent.KEYCODE_SPACE' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'android.R.attr.state_hovered' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'artwork.setOnContextClickListener' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'updateResponsiveArtworkBounds()' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'android:resizeableActivity="true"' app/src/main/AndroidManifest.xml
+          ! grep -Fq 'screenOrientation="landscape"' app/src/main/AndroidManifest.xml
           ! sed -n '/private void showCreatorWebView/,/private void showCreatorTutorial/p' app/src/main/java/com/bittergiggle/android/MainActivity.java | grep -Fq 'tutorialButton'
           grep -Fq 'request.addRequestHeader("Referer", referer);' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'request.setMimeType(pendingDownloadMimeType);' app/src/main/java/com/bittergiggle/android/MainActivity.java
