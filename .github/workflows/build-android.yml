@@ -181,7 +181,7 @@ jobs:
           test -s "$apk" && test -s "$idsig"
           test "$(stat -c '%s' "$apk")" -ge 2000000
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.bittergiggle.android' versionCode='29' versionName='1.5.14'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android' versionCode='30' versionName='1.5.14'" "$RUNNER_TEMP/badging.txt"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_background" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_theme" "$RUNNER_TEMP/resources.txt"
@@ -362,7 +362,8 @@ jobs:
           ## Bittergiggle for the Android — 1.5.14
 
           - O botão 🌐 abre o navegador interno do Bittergiggle, com barra de endereço/pesquisa, voltar, avançar, início, atualizar e downloads; as páginas permanecem dentro do aplicativo, usando Android System WebView baseado em Chromium.
-          - Ao sair do aplicativo ou enviá-lo para segundo plano, a música normal e a invertida são pausadas; ao voltar, a faixa selecionada retoma automaticamente, exceto quando a pausa manual estava ativa.
+          - Apenas uma direção da música fica ativa por vez: a faixa não selecionada permanece pausada e sem volume.
+          - O botão ⏪ sempre inicia a faixa da nova direção, mesmo quando a música anterior estava pausada manualmente.
           - Removidas as mensagens/toasts ao alternar o botão ⏪; o próprio botão indica visualmente a direção selecionada.
           - Novo botão ⏪ alterna entre a trilha original e uma cópia realmente invertida pelo FFmpeg durante a compilação.
           - As versões normal e invertida repetem em loop infinito e usam a mesma velocidade selecionada.

@@ -38,10 +38,11 @@ jobs:
           cat > "$notes" <<'EOF'
           ## Bittergiggle Desktop 2.0.5 — Windows and Linux
 
-          A complete desktop edition based on the original Windows/Linux project, expanded to match the desktop equivalents of Bittergiggle Android 1.5.12.
+          A complete desktop edition based on the original Windows/Linux project, expanded to match the desktop equivalents of Bittergiggle Android 1.5.14.
 
           - Native desktop application with the original 960x544 artwork and verified PS Vita media.
           - Original and genuinely time-reversed looping soundtracks, pause/resume and saved playback speed from 0.5x to 2.0x.
+          - Only the selected direction can play audibly; switching direction always resumes the newly selected track, including after manual pause.
           - Download the original or time-reversed soundtrack as MP3 with embedded ID3 cover art; the reversed file uses a color-negative version of the Light Electronic album artwork.
           - Audio metadata includes Cipher, Kevin MacLeod, Light Electronic and the Creative Commons Attribution 4.0 credit.
           - Creator links and an integrated Chromium-based browser with address/search, back, forward, home, reload and zoom.
