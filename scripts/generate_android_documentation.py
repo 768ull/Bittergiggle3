@@ -224,13 +224,27 @@ def main():
     p(f"Foram encontrados {len(images)} arquivos de imagem no repositório/recursos preparados. As prévias a seguir são reduzidas para consulta; os arquivos originais, resoluções e variações completas estão no ZIP.")
     for name,path in images:
       try:
-        im=Image.open(path);im=ImageOps.exif_transpose(im);im.load()
+        original_size=None
+        try:
+          with Image.open(path) as source:
+            original_size=source.size
+            source.seek(0)
+            im=source.copy()
+          im=ImageOps.exif_transpose(im);im.load()
+        except Exception:
+          # Some WebP files contain a decoder edge case in Pillow; ffmpeg can
+          # still extract the first displayed frame without changing the source.
+          frame=pdf.parent/("first-frame-"+hashlib.sha1(name.encode()).hexdigest()[:12]+".png")
+          run(["ffmpeg","-y","-hide_banner","-loglevel","error","-i",str(path),"-frames:v","1",str(frame)])
+          if not frame.is_file() or frame.stat().st_size==0: raise
+          with Image.open(frame) as source: im=source.copy()
         im.thumbnail((1150,950))
         tmp=pdf.parent/("preview-"+hashlib.sha1(name.encode()).hexdigest()[:12]+".png")
         im.convert("RGBA").save(tmp)
-        story.append(KeepTogether([Paragraph(escape(name),styles["H2x"]),RLImage(str(tmp),width=min(165*mm,im.width*.23*mm),height=min(115*mm,im.height*.23*mm),kind="proportional"),Paragraph(f"Dimensões originais: {Image.open(path).size[0]} × {Image.open(path).size[1]} px; {fmt_bytes(path.stat().st_size)}; SHA-256 {sha(path)}",styles["Tiny"]),Spacer(1,5)]))
+        ow,oh=original_size or im.size
+        story.append(KeepTogether([Paragraph(escape(name),styles["H2x"]),RLImage(str(tmp),width=min(165*mm,im.width*.23*mm),height=min(115*mm,im.height*.23*mm),kind="proportional"),Paragraph(f"Dimensões originais: {ow} × {oh} px; {fmt_bytes(path.stat().st_size)}; SHA-256 {sha(path)}",styles["Tiny"]),Spacer(1,5)]))
       except Exception as e:
-        story.append(Paragraph(f"{escape(name)} — não foi possível renderizar a prévia: {escape(str(e))}",styles["Tiny"]))
+        story.append(Paragraph(f"{escape(name)} — a imagem original está preservada no ZIP; prévia não disponível: {escape(str(e))}",styles["Tiny"]))
     h("9. Áudio e vídeo")
     p(f"Arquivos de mídia identificados: {len(media)}. Áudio e vídeo completos não são convertidos em imagens; eles permanecem em formato original no ZIP anexado. O PDF registra codec, duração, dimensão, taxa de amostragem, canais e tamanho quando ffprobe consegue ler o recurso.")
     for name,info in media_rows:
