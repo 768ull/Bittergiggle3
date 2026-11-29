@@ -1,4 +1,4 @@
-/* Bittergiggle Web 1.1.0 — recursos alinhados ao Bittergiggle Android 1.5.34. */
+/* Bittergiggle Web 1.1.1 — barra Recursos horizontal e retrátil. */
 (() => {
   'use strict';
 
@@ -30,6 +30,8 @@
   const alignmentFrame = $('alignmentFrame');
   const progressButton = $('progressButton');
   const toolsButton = $('toolsButton');
+  const screen = $('screen');
+  const resourcesToggleButton = $('resourcesToggleButton');
 
   const ART_FILES = {
     original: { file: 'bittergiggle_background.png', label: 'Arte original — rostos divididos' },
@@ -202,6 +204,36 @@
   $('reenterButton').addEventListener('click', () => {
     window.location.reload();
   });
+
+  // Recursos: um único botão abre/fecha a barra horizontal com todos os controles.
+  function isPortraitLayout() {
+    return window.matchMedia
+      ? window.matchMedia('(orientation: portrait)').matches
+      : window.innerHeight >= window.innerWidth;
+  }
+
+  function setResourcesExpanded(expanded) {
+    screen.classList.toggle('resources-open', expanded);
+    resourcesToggleButton.setAttribute('aria-expanded', String(expanded));
+    resourcesToggleButton.textContent = expanded ? '✕ Fechar recursos' : '🧰 Recursos';
+    resourcesToggleButton.title = expanded ? 'Fechar recursos' : 'Mostrar recursos';
+  }
+
+  let lastPortraitLayout = isPortraitLayout();
+  setResourcesExpanded(!lastPortraitLayout);
+
+  resourcesToggleButton.addEventListener('click', () => {
+    setResourcesExpanded(!screen.classList.contains('resources-open'));
+  });
+
+  // Ao girar o aparelho, recolhe a barra em retrato e a abre em paisagem.
+  window.addEventListener('resize', () => {
+    const portrait = isPortraitLayout();
+    if (portrait !== lastPortraitLayout) {
+      lastPortraitLayout = portrait;
+      setResourcesExpanded(!portrait);
+    }
+  }, { passive: true });
 
   // Sobreposições: apenas uma aberta por vez.
   function openOverlay(id) {
