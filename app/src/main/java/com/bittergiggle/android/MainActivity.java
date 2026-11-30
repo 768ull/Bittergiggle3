@@ -177,6 +177,8 @@ public final class MainActivity extends Activity {
     private Button musicProgressButton;
     private Button toolsButton;
     private FrameLayout toolsMenuOverlay;
+    private FrameLayout dvdScreensaverOverlay;
+    private DvdBounceView dvdBounceView;
     private FrameLayout artworkSwitchOverlay;
     private FrameLayout musicProgressOverlay;
     private ProgressBar musicProgressBar;
@@ -1142,8 +1144,25 @@ public final class MainActivity extends Activity {
             showArtworkSwitchMenu();
         });
 
+        Button dvdScreensaver = createMediaButton(
+                "📀  BITTER GIGGLE DVD",
+                "Abrir o protetor de tela DVD com o logotipo Bittergiggle quicando e mudando de cor"
+        );
+        dvdScreensaver.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        dvdScreensaver.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        dvdScreensaver.setPadding(dp(12), dp(8), dp(12), dp(8));
+        dvdScreensaver.setMaxLines(2);
+        LinearLayout.LayoutParams dvdParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(54));
+        dvdParams.bottomMargin = dp(8);
+        panel.addView(dvdScreensaver, dvdParams);
+        dvdScreensaver.setOnClickListener(view -> {
+            dismissToolsMenu();
+            showDvdScreensaver();
+        });
+
         TextView futureHint = new TextView(this);
-        futureHint.setText("Novos recursos aparecerão neste menu.\nO progresso da música continua na tela inicial.");
+        futureHint.setText("O logotipo original muda entre oito cores ao tocar nas bordas.\nA animação continua em loop até você fechar.");
         futureHint.setTextColor(Color.rgb(160, 177, 163));
         futureHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         futureHint.setGravity(Gravity.CENTER);
@@ -1170,6 +1189,56 @@ public final class MainActivity extends Activity {
             }
             toolsMenuOverlay = null;
         }
+        requestTelevisionFocus(toolsButton);
+    }
+
+    private void showDvdScreensaver() {
+        if (isClosing || rootLayout == null || dvdScreensaverOverlay != null) return;
+
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.BLACK);
+        overlay.setFocusable(true);
+        overlay.setFocusableInTouchMode(true);
+        overlay.setContentDescription(
+                "Protetor de tela Bittergiggle DVD. O logotipo quica nas bordas e muda de cor."
+        );
+
+        DvdBounceView animation = new DvdBounceView(this, R.drawable.bittergiggle_dvd_logo);
+        overlay.addView(animation, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+
+        Button close = createMediaButton("×", "Fechar o protetor de tela DVD");
+        close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
+        close.setAlpha(0.72f);
+        FrameLayout.LayoutParams closeParams = new FrameLayout.LayoutParams(
+                dp(42), dp(42), Gravity.TOP | Gravity.END);
+        closeParams.topMargin = dp(10);
+        closeParams.setMarginEnd(dp(10));
+        overlay.addView(close, closeParams);
+        close.setOnClickListener(view -> dismissDvdScreensaver());
+
+        dvdScreensaverOverlay = overlay;
+        dvdBounceView = animation;
+        rootLayout.addView(overlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+        hideSystemBars();
+        overlay.requestFocus();
+        requestTelevisionFocus(close);
+    }
+
+    private void dismissDvdScreensaver() {
+        if (dvdScreensaverOverlay != null) {
+            if (rootLayout != null && dvdScreensaverOverlay.getParent() == rootLayout) {
+                rootLayout.removeView(dvdScreensaverOverlay);
+            }
+            dvdScreensaverOverlay = null;
+        }
+        dvdBounceView = null;
+        hideSystemBars();
         requestTelevisionFocus(toolsButton);
     }
 
@@ -2962,7 +3031,7 @@ public final class MainActivity extends Activity {
                         + "🎛️ PERSONALIZAR VÍDEO permite escolher a imagem e o áudio separadamente antes de salvar. Os arquivos de mídia são guardados em Downloads/Bittergiggle.";
             case 4:
                 return "🧰 O botão Ferramentas é o espaço reservado para as próximas funções. Ele não substitui o 📊 Media Player: o progresso da música continua como botão próprio na tela inicial.\n"
-                        + "🖼️ TROCAR IMAGEM abre a seleção das quatro artes da tela inicial. Quando novos recursos forem adicionados, eles poderão aparecer neste menu sem ocupar novos espaços ao redor da foto.";
+                        + "🖼️ TROCAR IMAGEM abre a seleção das quatro artes da tela inicial. 📀 BITTER GIGGLE DVD abre o protetor de tela: o logotipo original quica pelo fundo preto, muda entre oito cores nas colisões e repete infinitamente até ser fechado.";
             case 5:
                 return "🌐 Toque no botão do navegador para abrir páginas dentro do Bittergiggle. Digite um endereço ou uma pesquisa na barra e confirme em IR/GO.\n"
                         + "‹ volta à página anterior; › avança; ⌂ abre a página inicial do Google; ↻ atualiza; × fecha o navegador. O botão ↓ mostra os downloads do navegador. Arquivos baixados por ele ficam em Downloads/BG Download.\n"
@@ -5078,6 +5147,10 @@ public final class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (dvdScreensaverOverlay != null) {
+            dismissDvdScreensaver();
+            return;
+        }
         if (creatorTutorialOverlay != null) {
             dismissCreatorTutorial();
             return;

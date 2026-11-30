@@ -17,7 +17,7 @@ android {
         applicationId 'com.bittergiggle.android'
         minSdk 23
         targetSdk 36
-        versionCode 51
+        versionCode 52
         versionName '1.5.34'
     }
 

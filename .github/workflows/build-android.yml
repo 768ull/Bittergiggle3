@@ -199,12 +199,19 @@ jobs:
           test -s "$apk" && test -s "$idsig"
           test "$(stat -c '%s' "$apk")" -ge 2000000
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.bittergiggle.android' versionCode='51' versionName='1.5.34'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android' versionCode='52' versionName='1.5.34'" "$RUNNER_TEMP/badging.txt"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_background" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_alt_arms_open" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_alt_close_up" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_alt_close_up_black" "$RUNNER_TEMP/resources.txt"
+          grep -Fq "bittergiggle_dvd_logo" "$RUNNER_TEMP/resources.txt"
+          test -s app/src/main/res/drawable-nodpi/bittergiggle_dvd_logo.webp
+          grep -Fq 'public final class DvdBounceView extends View' app/src/main/java/com/bittergiggle/android/DvdBounceView.java
+          grep -Fq 'private static final int[] DVD_COLORS' app/src/main/java/com/bittergiggle/android/DvdBounceView.java
+          grep -Fq 'postInvalidateOnAnimation()' app/src/main/java/com/bittergiggle/android/DvdBounceView.java
+          grep -Fq 'private void showDvdScreensaver()' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq '📀  BITTER GIGGLE DVD' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq "bittergiggle_background_inverted" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_theme" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_theme_reverse" "$RUNNER_TEMP/resources.txt"
