@@ -173,7 +173,7 @@ def main():
     cover_rows=[
       ["Aplicativo", "Bittergiggle for Android / Googlebook"],
       ["Package ID", app_id.group(1) if app_id else "com.bittergiggle.android"],
-      ["Versão", (vn.group(1) if vn else "1.5.34")+"  |  versionCode "+(vc.group(1) if vc else "50")],
+      ["Versão", (vn.group(1) if vn else "1.5.34")+"  |  versionCode "+(vc.group(1) if vc else "51")],
       ["Commit fonte", commit],
       ["APK", apk.name+"  |  "+fmt_bytes(apk.stat().st_size)],
       ["SHA-256 APK", sha(apk)],
@@ -185,7 +185,7 @@ def main():
     def p(txt): story.append(Paragraph(safe_para(txt),styles["BodyText"]));story.append(Spacer(1,4))
     h("1. Escopo, versão e identidade do aplicativo")
     p("Este documento descreve a edição Android nativa Bittergiggle 1.5.34, construída no repositório Bittergiggle3 a partir dos recursos de distribuição para consoles preservados pelo projeto. Não é a documentação do Web App nem do contêiner PWA. O APK e o sidecar .idsig anexados são os artefatos exatos da execução que chamou este gerador.")
-    p(f"Identidade: {app_id.group(1) if app_id else 'com.bittergiggle.android'}; versionName {vn.group(1) if vn else '1.5.34'}; versionCode {vc.group(1) if vc else '50'}. A árvore do projeto contém Activity Android, recursos res/, scripts de extração/geração, arquivos de workflow, mídia e os pacotes de console que alimentam a conversão.")
+    p(f"Identidade: {app_id.group(1) if app_id else 'com.bittergiggle.android'}; versionName {vn.group(1) if vn else '1.5.34'}; versionCode {vc.group(1) if vc else '51'}. A árvore do projeto contém Activity Android, recursos res/, scripts de extração/geração, arquivos de workflow, mídia e os pacotes de console que alimentam a conversão.")
     h("2. Origem e método de construção")
     p("A base do projeto é o material de Bittergiggle distribuído pelo criador Fuchsia The Jellyfish em suas páginas e devlogs do itch.io, junto dos pacotes de console preservados no repositório. O trabalho de portabilidade transforma e organiza recursos destinados a diferentes plataformas para uso em uma aplicação Android própria: imagens, ícones, música, faixas invertidas e vídeos são extraídos/gerados por scripts e incorporados aos recursos Android. O código Android controla interface, mídia, controles de TV/Googlebook, navegação, permissões e exportação.")
     p("O repositório contém os pacotes originais identificados pelo workflow: Bittergiggle - BITG.wad, BittergigglePSP.zip (1), bittergiggle (1).vpk e bittergigglePS3 (1).pkg. O workflow verifica os arquivos de origem antes da preparação. Limite documentado: o extrator Android não descriptografa o conteúdo interno do PKG de PS3; por isso, este PDF não afirma que todos os dados internos desse PKG foram extraídos.")
