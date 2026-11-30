@@ -101,6 +101,7 @@ public final class MainActivity extends Activity {
     private static final String PREFERENCES_NAME = "bittergiggle_settings";
     private static final String PREFERENCE_AUDIO_SPEED = "audio_speed";
     private static final String PREFERENCE_INVERT_ARTWORK_WITH_AUDIO = "invert_artwork_with_audio";
+    private static final String PREFERENCE_SHOW_ALIGNMENT_FRAME = "show_red_alignment_frame";
     private static final String PREFERENCE_ARTWORK_VARIANT = "home_artwork_variant";
     private static final int ACTION_SAVE_ARTWORK = 1;
     private static final int ACTION_SAVE_ARTWORK_REVERSED = 2;
@@ -196,6 +197,7 @@ public final class MainActivity extends Activity {
     private Button settingsButton;
     private Button tutorialButton;
     private Button settingsArtworkToggleButton;
+    private Button settingsAlignmentFrameToggleButton;
     private FrameLayout creatorLinksMenuOverlay;
     private FrameLayout creatorBrowserOverlay;
     private FrameLayout creatorTutorialOverlay;
@@ -281,6 +283,7 @@ public final class MainActivity extends Activity {
     private boolean userPausedPlayback;
     private boolean reverseAudioEnabled;
     private boolean invertArtworkWithAudio = true;
+    private boolean showRedAlignmentFrame = true;
     private float focusVolume = 1f;
     private float playbackSpeed = 1.0f;
 
@@ -533,6 +536,10 @@ public final class MainActivity extends Activity {
         invertArtworkWithAudio = preferences.getBoolean(
                 PREFERENCE_INVERT_ARTWORK_WITH_AUDIO, true
         );
+        showRedAlignmentFrame = preferences.getBoolean(
+                PREFERENCE_SHOW_ALIGNMENT_FRAME, true
+        );
+        updateAlignmentFrameVisibility();
         artworkVariant = normalizeArtworkVariant(
                 preferences.getInt(PREFERENCE_ARTWORK_VARIANT, 0)
         );
@@ -1547,6 +1554,21 @@ public final class MainActivity extends Activity {
         );
     }
 
+    private void updateAlignmentFrameVisibility() {
+        if (artworkFrame == null) return;
+        artworkFrame.setVisibility(showRedAlignmentFrame ? View.VISIBLE : View.GONE);
+    }
+
+    private void updateSettingsAlignmentFrameToggleButton() {
+        if (settingsAlignmentFrameToggleButton == null) return;
+        settingsAlignmentFrameToggleButton.setText(
+                "🔴 Moldura vermelha: " + (showRedAlignmentFrame ? "LIGADA" : "DESLIGADA")
+        );
+        settingsAlignmentFrameToggleButton.setContentDescription(
+                "Alternar moldura vermelha de alinhamento"
+        );
+    }
+
     private void showSettingsMenu() {
         if (isClosing || rootLayout == null || settingsOverlay != null) return;
         FrameLayout overlay = new FrameLayout(this);
@@ -1577,7 +1599,7 @@ public final class MainActivity extends Activity {
         panel.addView(title);
 
         TextView description = new TextView(this);
-        description.setText("Escolha se a imagem principal também deve inverter quando você tocar em ⏪. O áudio continua invertendo normalmente.");
+        description.setText("Personalize a tela principal: escolha se a imagem acompanha o áudio invertido e se a moldura vermelha de alinhamento fica visível.");
         description.setTextColor(Color.rgb(220, 229, 221));
         description.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         description.setLineSpacing(dp(3), 1f);
@@ -1600,6 +1622,24 @@ public final class MainActivity extends Activity {
                     .apply();
             updateArtworkAppearance();
             updateSettingsArtworkToggleButton();
+        });
+
+        settingsAlignmentFrameToggleButton = createMediaButton(
+                "", "Alternar moldura vermelha de alinhamento");
+        settingsAlignmentFrameToggleButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        LinearLayout.LayoutParams alignmentFrameParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
+        alignmentFrameParams.topMargin = dp(8);
+        panel.addView(settingsAlignmentFrameToggleButton, alignmentFrameParams);
+        updateSettingsAlignmentFrameToggleButton();
+        settingsAlignmentFrameToggleButton.setOnClickListener(view -> {
+            showRedAlignmentFrame = !showRedAlignmentFrame;
+            getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putBoolean(PREFERENCE_SHOW_ALIGNMENT_FRAME, showRedAlignmentFrame)
+                    .apply();
+            updateAlignmentFrameVisibility();
+            updateSettingsAlignmentFrameToggleButton();
         });
 
         TextView speedInfo = new TextView(this);
@@ -1635,6 +1675,7 @@ public final class MainActivity extends Activity {
             settingsOverlay = null;
         }
         settingsArtworkToggleButton = null;
+        settingsAlignmentFrameToggleButton = null;
         requestTelevisionFocus(settingsButton);
     }
 
@@ -2935,6 +2976,7 @@ public final class MainActivity extends Activity {
                         + "Ctrl+L seleciona a barra de endereço; Ctrl+D abre os downloads do navegador; Espaço alterna tocar/pausar quando nenhum campo de texto ou botão está em foco; R alterna o áudio quando nenhum campo de texto ou botão está em foco; Esc executa Voltar. Com mouse, clique nos botões; o destaque aparece ao passar o ponteiro sobre os controles.";
             case 7:
                 return "⚙️ Configurações controla se a imagem principal também deve espelhar horizontalmente quando você ativa ⏪. Se desligar essa opção, o áudio ainda pode ser invertido, mas a imagem permanece no sentido normal.\n"
+                        + "🔴 MOLDURA VERMELHA liga ou desliga a borda de alinhamento ao redor da arte principal; a escolha fica guardada no aparelho.\\n"
                         + "A velocidade da música é escolhida separadamente no botão ⏱️. A escolha da arte da tela inicial é feita em 🧰 Ferramentas → 🖼️ Trocar imagem.";
             case 0:
             default:

@@ -349,6 +349,9 @@ jobs:
           grep -Fq 'private void showArtworkDownloadMenu()' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private void showSettingsMenu()' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'PREFERENCE_INVERT_ARTWORK_WITH_AUDIO' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'PREFERENCE_SHOW_ALIGNMENT_FRAME' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'private void updateAlignmentFrameVisibility()' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq '🔴 Moldura vermelha:' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private void downloadBackgroundVideo(int action)' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private void toggleAudioDirection()' app/src/main/java/com/bittergiggle/android/MainActivity.java
           ! sed -n '/private void toggleAudioDirection()/,/private boolean applyPlaybackSpeed/p' app/src/main/java/com/bittergiggle/android/MainActivity.java | grep -Fq 'Toast.makeText'
@@ -488,6 +491,7 @@ jobs:
           cat > "$notes" <<'EOF'
           ## Bittergiggle for Android, Google TV, Android TV and Googlebook — 1.5.34
           - Added a thin red alignment frame around the central artwork. It follows the artwork bounds across screen sizes and orientations and stays clear of the side controls.
+          - ⚙️ Configurações agora permite ligar/desligar a moldura vermelha de alinhamento da tela principal; a escolha é salva no aparelho e é independente da inversão de imagem/áudio.
           - Added a separate 📷 save option, “IMAGEM ATUAL + MOLDURA VERMELHA”, which exports the currently selected artwork (respecting its mirrored state) with the red alignment border embedded in the PNG. The image tutorial now documents this option.
           
           - Fixed the uploaded Bittergiggle close-up artwork so it uses its original green/olive background.
