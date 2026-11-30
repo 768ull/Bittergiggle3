@@ -453,14 +453,57 @@ jobs:
           disable-linux-hw-accel: false
           disable-animations: true
           script: |
-            # reactivecircus/android-emulator-runner executes this block with /bin/sh,
-            # so keep it POSIX-compatible (pipefail is Bash-only).
+            # This action invokes the script with /bin/sh; keep the script POSIX-compatible.
             set -eu
 
-            apk="app/build/outputs/apk/release/app-release.apk"
+            apk=app/build/outputs/apk/release/app-release.apk
             test -s "$apk"
             adb wait-for-device
-            adb shell getprop sys.boot_completed | grep -q '^1
+            boot_completed="$(adb shell getprop sys.boot_completed)"
+            if [ "$boot_completed" != "1" ]; then
+              echo "::error::Android emulator did not finish booting."
+              exit 1
+            fi
+
+            echo "Installing the exact signed Release APK on Android 14..."
+            adb install -r "$apk"
+
+            adb shell cmd package list packages > "$RUNNER_TEMP/installed-packages.txt"
+            if ! grep -Fxq 'package:com.bittergiggle.android' "$RUNNER_TEMP/installed-packages.txt"; then
+              adb shell dumpsys package com.bittergiggle.android || true
+              echo "::error::Package Manager did not register com.bittergiggle.android after adb install."
+              exit 1
+            fi
+
+            echo "Launching Bittergiggle..."
+            adb shell monkey -p com.bittergiggle.android 1
+            launched=0
+            attempt=0
+            while [ "$attempt" -lt 30 ]; do
+              process_id="$(adb shell pidof com.bittergiggle.android 2>/dev/null || true)"
+              if [ -n "$process_id" ]; then
+                launched=1
+                break
+              fi
+              attempt=$((attempt + 1))
+              sleep 1
+            done
+
+            adb logcat -d -s AndroidRuntime:E PackageManager:E > "$RUNNER_TEMP/android-install-logcat.txt" || true
+            if [ "$launched" -ne 1 ]; then
+              cat "$RUNNER_TEMP/android-install-logcat.txt"
+              adb shell dumpsys package com.bittergiggle.android || true
+              echo "::error::APK installed but Bittergiggle did not remain running on Android 14."
+              exit 1
+            fi
+
+            if grep -Fq 'FATAL EXCEPTION' "$RUNNER_TEMP/android-install-logcat.txt"; then
+              cat "$RUNNER_TEMP/android-install-logcat.txt"
+              echo "::error::Bittergiggle crashed after launch on Android 14."
+              exit 1
+            fi
+
+            echo "ANDROID_14_INSTALL_AND_LAUNCH_OK"
       - name: Generate complete native Android PDF documentation
         env:
           BITTERGIGGLE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
