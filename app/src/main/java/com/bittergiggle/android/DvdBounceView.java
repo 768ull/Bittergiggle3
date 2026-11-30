@@ -19,6 +19,7 @@ import android.view.View;
  */
 public final class DvdBounceView extends View {
     private static final int[] DVD_COLORS = {
+            Color.WHITE,                  // original white
             Color.rgb(255, 32, 32),       // red
             Color.rgb(255, 132, 0),       // orange
             Color.rgb(255, 230, 0),       // yellow
@@ -41,7 +42,7 @@ public final class DvdBounceView extends View {
     private float velocityX;
     private float velocityY;
     private long lastFrameTime;
-    private int colorIndex = -1;
+    private int colorIndex = 0;
     private boolean animationActive = true;
 
     public DvdBounceView(Context context, int logoResource) {
