@@ -10,8 +10,10 @@ Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e m
 
 ## Recursos
 
+- O modo de cores DVD calcula as tonalidades no próprio APK usando `android.graphics.Color.HSVToColor(float[])`. O espaçamento pelo ângulo áureo e as variações de saturação/brilho geram uma sequência extensa de cores sem carregar um arquivo de paleta e sem conexão à internet. Como a saída é RGB digital, valores iguais podem eventualmente reaparecer, mas a animação nunca esgota uma lista de cores predefinida.
+
 - A imagem estática e a música são extraídas durante a compilação e ficam dentro do APK. O aplicativo não precisa baixá-las da internet para exibi-las ou reproduzi-las.
-- Em 🧰 Recursos, a opção `📀 BITTER GIGGLE DVD` abre um protetor de tela em fundo preto: somente o letreiro vetorial, inicialmente branco e com contracantos transparentes, quica continuamente nas bordas e percorre nove cores a cada colisão: branco original mais oito cores clássicas.
+- Em 🧰 Recursos, a opção `📀 BITTER GIGGLE DVD` abre um protetor de tela em fundo preto: somente o letreiro vetorial branco, com contracantos transparentes, quica continuamente nas bordas e recebe uma nova tonalidade em cada colisão por geração HSV nativa do Android (`Color.HSVToColor`). Não há arquivo de paleta nem internet; o gerador continua além de 100 colisões e não depende de uma lista fixa.
 - O botão 📷 abre um menu para salvar a arte original ou a versão com as cores invertidas, sem barras pretas ou controles, em `Pictures/Bittergiggle`.
 - O botão ⏪ inverte o áudio e, por padrão, também a imagem principal. Em ⚙️ Configurações, você pode desligar a inversão da imagem sem alterar o áudio.
 - O botão ⬇ oferece as músicas original/invertida e quatro vídeos MP4 offline, todos incluídos no APK: imagem normal + áudio original; imagem normal + áudio invertido; imagem espelhada horizontalmente + áudio original; imagem espelhada horizontalmente + áudio invertido.

@@ -214,7 +214,7 @@ jobs:
           test -s "$apk" && test -s "$idsig"
           test "$(stat -c '%s' "$apk")" -ge 2000000
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.bittergiggle.android' versionCode='53' versionName='1.5.34'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android' versionCode='54' versionName='1.5.34'" "$RUNNER_TEMP/badging.txt"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_background" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_alt_arms_open" "$RUNNER_TEMP/resources.txt"
@@ -223,8 +223,10 @@ jobs:
           grep -Fq "bittergiggle_dvd_logo" "$RUNNER_TEMP/resources.txt"
           test -s app/src/main/res/drawable/bittergiggle_dvd_logo.xml
           grep -Fq 'public final class DvdBounceView extends View' app/src/main/java/com/bittergiggle/android/DvdBounceView.java
-          grep -Fq 'private static final int[] DVD_COLORS' app/src/main/java/com/bittergiggle/android/DvdBounceView.java
-          grep -Fq 'Color.WHITE' app/src/main/java/com/bittergiggle/android/DvdBounceView.java
+          grep -Fq 'GOLDEN_ANGLE_DEGREES' app/src/main/java/com/bittergiggle/android/DvdBounceView.java
+          grep -Fq 'Color.HSVToColor(generatedHsv)' app/src/main/java/com/bittergiggle/android/DvdBounceView.java
+          grep -Fq 'private int generateNextOfflineColor()' app/src/main/java/com/bittergiggle/android/DvdBounceView.java
+          grep -Fq 'Color.HSVToColor' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'postInvalidateOnAnimation()' app/src/main/java/com/bittergiggle/android/DvdBounceView.java
           grep -Fq 'private void showDvdScreensaver()' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq '📀  BITTER GIGGLE DVD' app/src/main/java/com/bittergiggle/android/MainActivity.java
@@ -526,6 +528,7 @@ jobs:
           - Navegação pelos botões e menus com D-pad, OK/Enter e Voltar, sem depender de tela sensível ao toque.
           - O app oficial Google TV no telefone pode ser usado como controle remoto virtual, inclusive para digitar na barra de endereço quando ela estiver selecionada.
           - O botão 🌐 abre o navegador interno do Bittergiggle, com barra de endereço/pesquisa, voltar, avançar, início, atualizar e downloads; o botão 📘, logo abaixo de 🌐 na tela principal, abre o tutorial com os recursos e as pastas de salvamento.
+          - O tutorial de 🧰 Recursos explica o modo BITTER GIGGLE DVD com geração procedural offline de cores por Color.HSVToColor nativo do Android, sem arquivo de paleta ou lista fixa.
           - Apenas uma direção da música fica ativa por vez: a faixa não selecionada permanece pausada e sem volume.
           - O botão ⏪ sempre inicia a faixa da nova direção, mesmo quando a música anterior estava pausada manualmente.
           - Removidas todas as mensagens flutuantes Toast do aplicativo; erros ficam registrados no log, sem balões temporários.

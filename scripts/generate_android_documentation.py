@@ -34,7 +34,7 @@ TUTORIAL = [
 ("Música","Pausar/retomar, alternar áudio original/invertido, velocidade, repetição e progresso."),
 ("Imagens","Salvar a arte atual, espelhada, original, negativa e com a moldura vermelha incorporada."),
 ("Downloads","Baixar trilhas MP3 e vídeos MP4; combinações personalizadas de imagem e áudio."),
-("Ferramentas","Área de recursos adicionais e seleção de imagens/funcionalidades."),
+("Ferramentas","O modo BITTER GIGGLE DVD começa branco e calcula novas tonalidades a cada colisão usando Color.HSVToColor nativo do Android; funciona offline e não usa arquivo de paleta nem lista fixa de cores."),
 ("Navegador","Abrir páginas no navegador incorporado, endereço/pesquisa, navegação e limitações de login em iframe."),
 ("TV","Uso em Google TV/Android TV/Googlebook: foco, setas, OK/Enter e Voltar."),
 ("Config.","Preferências do aplicativo, incluindo espelhamento sincronizado com a faixa invertida."),
@@ -201,12 +201,12 @@ def main():
       "Downloads de trilhas MP3 com metadados e capa; quatro combinações MP4 e personalização de arte/áudio.",
       "Navegador incorporado, histórico/endereço e suporte a abrir páginas no navegador do sistema quando um site bloqueia iframe.",
       "Interface para Android TV/Google TV/Googlebook, navegação por teclado/controle e tutorial guiado.",
-      "Protetor de tela Bittergiggle DVD: letreiro vetorial extraído da imagem transparente enviada, preenchimento branco inicial, fundo preto, movimento contínuo com reflexão nas quatro bordas e ciclo de nove cores (branco original + oito cores clássicas) a cada colisão.",
+      "Protetor de tela Bittergiggle DVD: letreiro vetorial extraído da imagem transparente enviada, preenchimento branco inicial, fundo preto, movimento contínuo com reflexão nas quatro bordas e geração procedural offline de novas cores a cada colisão com Color.HSVToColor nativo do Android, sem arquivo de paleta.",
       "Compartilhamento, manipulação de mídia e diálogos do aplicativo descritos no código-fonte."
     ]
     for x in features: story.append(Paragraph("• "+safe_para(x),styles["BodyText"]))
     h("4. Recurso extra — protetor de tela Bittergiggle DVD")
-    p("Dentro do baú Recursos/Ferramentas há o botão 📀 BITTER GIGGLE DVD. Ele abre uma tela preta em tela cheia com somente as letras BITTER GIGGLE extraídas da imagem transparente fornecida pelo usuário; o fundo original foi removido e as letras foram reconstruídas como um VectorDrawable Android, com preenchimento branco e contracantos transparentes. Isso mantém as formas nítidas em diferentes resoluções. A animação move o letreiro continuamente e reflete sua direção ao tocar em qualquer borda, inclusive no alto, embaixo e nas laterais. A cada colisão, o preenchimento percorre um ciclo de nove cores: branco original, vermelho, laranja, amarelo, verde, ciano, azul, violeta e magenta. O movimento e a troca de cor continuam em loop infinito; o botão de fechar e a tecla Voltar retornam ao aplicativo. A atualização de tela usa o agendamento de quadros do Android para acompanhar a taxa de atualização do dispositivo.")
+    p("Dentro do baú Recursos/Ferramentas há o botão 📀 BITTER GIGGLE DVD. Ele abre uma tela preta em tela cheia com somente as letras BITTER GIGGLE reconstruídas como um VectorDrawable Android branco, com contracantos transparentes. A animação move o letreiro continuamente e reflete sua direção ao tocar em qualquer borda. O letreiro começa branco; na primeira colisão e nas seguintes, o app calcula novas tonalidades com Color.HSVToColor, API nativa do Android disponível desde API 1. O gerador usa espaçamento de matiz pelo ângulo áureo e variações independentes de saturação e brilho. Não existe array de paleta, arquivo externo, biblioteca extra ou acesso à internet: os cálculos acontecem no próprio APK e funcionam completamente offline. O modo passa de 100 cores sem parar em uma lista predefinida. Limite técnico: telas RGB usam um conjunto finito de valores digitais, então a sequência pode eventualmente repetir algum valor, mas não há limite de colisões nem uma paleta fixa que se esgote. O botão de fechar e a tecla Voltar retornam ao aplicativo. A animação usa o agendamento de quadros do Android.")
     h("4. Tutorial do aplicativo — oito seções")
     for i,(name,desc) in enumerate(TUTORIAL,1):
       story.append(Paragraph(f"{i}. {escape(name)}",styles["H2x"]));p(desc)

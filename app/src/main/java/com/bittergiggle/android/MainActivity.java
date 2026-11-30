@@ -3031,7 +3031,7 @@ public final class MainActivity extends Activity {
                         + "🎛️ PERSONALIZAR VÍDEO permite escolher a imagem e o áudio separadamente antes de salvar. Os arquivos de mídia são guardados em Downloads/Bittergiggle.";
             case 4:
                 return "🧰 O botão Ferramentas reúne recursos extras e não substitui o 📊 Media Player: o progresso da música continua como botão próprio na tela inicial.\n"
-                        + "🖼️ TROCAR IMAGEM abre a seleção das quatro artes da tela inicial. 📀 BITTER GIGGLE DVD abre o protetor de tela: o letreiro começa branco e percorre um ciclo de nove cores (branco + oito cores clássicas) a cada colisão, repetindo infinitamente até ser fechado.";
+                        + "🖼️ TROCAR IMAGEM abre a seleção das quatro artes da tela inicial. 📀 BITTER GIGGLE DVD abre o protetor de tela: o letreiro começa branco e, a cada colisão, gera uma nova tonalidade com Color.HSVToColor, conversor de cores nativo do Android. Não há arquivo de paleta nem conexão com a internet; a sequência passa de 100 cores e não tem uma lista fixa. Como telas digitais usam RGB finito, tons iguais podem eventualmente se repetir.";
             case 5:
                 return "🌐 Toque no botão do navegador para abrir páginas dentro do Bittergiggle. Digite um endereço ou uma pesquisa na barra e confirme em IR/GO.\n"
                         + "‹ volta à página anterior; › avança; ⌂ abre a página inicial do Google; ↻ atualiza; × fecha o navegador. O botão ↓ mostra os downloads do navegador. Arquivos baixados por ele ficam em Downloads/BG Download.\n"

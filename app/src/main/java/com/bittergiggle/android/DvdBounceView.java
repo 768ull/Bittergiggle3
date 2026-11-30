@@ -14,21 +14,16 @@ import android.view.View;
  * Full-screen DVD-style logo screensaver.
  *
  * The logo begins as a clean white vector wordmark with transparent counters.
- * Each wall collision advances an eight-color DVD-style cycle. The vector
- * scales sharply at every screen size and its background stays transparent.
+ * Each wall collision asks Android's native HSV converter for a newly generated
+ * color. No fixed palette or external color file is required; generation is
+ * deterministic, lightweight and fully offline.
  */
 public final class DvdBounceView extends View {
-    private static final int[] DVD_COLORS = {
-            Color.WHITE,                  // original white
-            Color.rgb(255, 32, 32),       // red
-            Color.rgb(255, 132, 0),       // orange
-            Color.rgb(255, 230, 0),       // yellow
-            Color.rgb(40, 220, 80),       // green
-            Color.rgb(0, 220, 220),       // cyan
-            Color.rgb(35, 95, 255),       // blue
-            Color.rgb(142, 76, 255),      // violet
-            Color.rgb(255, 55, 190)       // magenta
-    };
+    // Golden-angle hue spacing avoids a short, obvious repeating color wheel.
+    // Saturation and brightness also vary on independent irrational sequences.
+    private static final double GOLDEN_ANGLE_DEGREES = 137.50776405003785d;
+    private static final double SATURATION_STEP = 0.6180339887498949d;
+    private static final double BRIGHTNESS_STEP = 0.7548776662466927d;
 
     private final Bitmap logo;
     private final Paint logoPaint = new Paint(
@@ -42,7 +37,8 @@ public final class DvdBounceView extends View {
     private float velocityX;
     private float velocityY;
     private long lastFrameTime;
-    private int colorIndex = 0;
+    private long colorStep = 0L;
+    private final float[] generatedHsv = new float[3];
     private boolean animationActive = true;
 
     public DvdBounceView(Context context, int logoResource) {
@@ -150,12 +146,24 @@ public final class DvdBounceView extends View {
         postInvalidateOnAnimation();
     }
 
-    private void advanceDvdColor() {
-        colorIndex = (colorIndex + 1) % DVD_COLORS.length;
-        int color = DVD_COLORS[colorIndex];
+    private int generateNextOfflineColor() {
+        colorStep++;
+        double step = (double) colorStep;
+        generatedHsv[0] = (float) ((step * GOLDEN_ANGLE_DEGREES) % 360d);
+        generatedHsv[1] = 0.68f
+                + (float) ((step * SATURATION_STEP) % 1d) * 0.32f;
+        generatedHsv[2] = 0.82f
+                + (float) ((step * BRIGHTNESS_STEP) % 1d) * 0.18f;
 
-        // The vector starts pure white. This matrix tints the lettering while
-        // leaving transparent letter counters and the black screen untouched.
+        // Native Android API: no palette file, internet or extra library.
+        return Color.HSVToColor(generatedHsv);
+    }
+
+    private void advanceDvdColor() {
+        int color = generateNextOfflineColor();
+
+        // The vector is white until the first collision. This matrix tints the
+        // lettering while leaving transparent counters and the black screen untouched.
         float red = Color.red(color) / 255f;
         float green = Color.green(color) / 255f;
         float blue = Color.blue(color) / 255f;
