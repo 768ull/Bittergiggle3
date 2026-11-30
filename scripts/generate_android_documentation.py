@@ -201,12 +201,12 @@ def main():
       "Downloads de trilhas MP3 com metadados e capa; quatro combinações MP4 e personalização de arte/áudio.",
       "Navegador incorporado, histórico/endereço e suporte a abrir páginas no navegador do sistema quando um site bloqueia iframe.",
       "Interface para Android TV/Google TV/Googlebook, navegação por teclado/controle e tutorial guiado.",
-      "Protetor de tela Bittergiggle DVD: letreiro recortado da imagem enviada, fundo preto, movimento contínuo com reflexão nas quatro bordas e ciclo de oito cores a cada colisão.",
+      "Protetor de tela Bittergiggle DVD: letreiro recortado da imagem transparente enviada, letras brancas inicialmente, fundo preto, movimento contínuo com reflexão nas quatro bordas e ciclo de oito cores a cada colisão.",
       "Compartilhamento, manipulação de mídia e diálogos do aplicativo descritos no código-fonte."
     ]
     for x in features: story.append(Paragraph("• "+safe_para(x),styles["BodyText"]))
     h("4. Recurso extra — protetor de tela Bittergiggle DVD")
-    p("Dentro do baú Recursos/Ferramentas há o botão 📀 BITTER GIGGLE DVD. Ele abre uma tela preta em tela cheia com o letreiro original BITTER GIGGLE recortado da imagem fornecida pelo usuário e com transparência no lugar do fundo branco. O logotipo começa nas cores originais verde e azul. A animação move o letreiro continuamente e reflete sua direção ao tocar em qualquer borda, inclusive no alto, embaixo e nas laterais. A cada colisão, a cor das letras percorre um ciclo fixo de oito tons clássicos inspirados no protetor de tela de DVD: vermelho, laranja, amarelo, verde, ciano, azul, violeta e magenta. A animação roda em loop sem limite de repetições; o botão de fechar e a tecla Voltar retornam ao aplicativo. A atualização de tela usa o agendamento de quadros do Android para acompanhar a taxa de atualização do dispositivo.")
+    p("Dentro do baú Recursos/Ferramentas há o botão 📀 BITTER GIGGLE DVD. Ele abre uma tela preta em tela cheia com somente o letreiro BITTER GIGGLE recortado da imagem transparente fornecida pelo usuário; o fundo original foi removido por completo. As letras começam brancas, mantendo o contorno escuro, o relevo e o sombreamento da arte. A animação move o letreiro continuamente e reflete sua direção ao tocar em qualquer borda, inclusive no alto, embaixo e nas laterais. A cada colisão, o preenchimento percorre um ciclo fixo de oito cores clássicas inspiradas no protetor de tela de DVD: vermelho, laranja, amarelo, verde, ciano, azul, violeta e magenta. O movimento e a troca de cor continuam em loop infinito; o botão de fechar e a tecla Voltar retornam ao aplicativo. A atualização de tela usa o agendamento de quadros do Android para acompanhar a taxa de atualização do dispositivo.")
     h("4. Tutorial do aplicativo — oito seções")
     for i,(name,desc) in enumerate(TUTORIAL,1):
       story.append(Paragraph(f"{i}. {escape(name)}",styles["H2x"]));p(desc)

@@ -96,6 +96,17 @@ jobs:
           python3 scripts/extract_media.py
           python3 scripts/extract_console_launcher_icon.py
           python3 scripts/create_launcher_icons.py
+          test -s app/src/main/res/drawable-nodpi/bittergiggle_dvd_logo.webp
+          python3 - <<'PY'
+          from PIL import Image
+          path = "app/src/main/res/drawable-nodpi/bittergiggle_dvd_logo.webp"
+          with Image.open(path) as logo:
+              assert logo.mode == "RGBA", f"DVD logo must preserve alpha, got {logo.mode}"
+              alpha = logo.getchannel("A")
+              assert alpha.getextrema()[0] == 0 and alpha.getextrema()[1] == 255, "DVD logo must have transparent background and opaque lettering"
+              assert logo.width >= 700 and logo.height >= 300, f"DVD logo resolution is too small: {logo.size}"
+              print(f"Validated transparent DVD logo: {logo.width}x{logo.height}")
+          PY
           find app/src/main/res/drawable-nodpi -maxdepth 1 -type f -name 'bittergiggle_background.*' -size +0c | grep -q .
           test -s app/src/main/res/drawable-nodpi/bittergiggle_background_inverted.png
           find app/src/main/res/raw -maxdepth 1 -type f -name 'bittergiggle_theme.*' -size +0c | grep -q .

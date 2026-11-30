@@ -13,9 +13,9 @@ import android.view.View;
 /**
  * Full-screen DVD-style logo screensaver.
  *
- * The first pass shows the original green/blue Bittergiggle lettering. Each
- * wall collision advances an eight-color cycle while preserving the original
- * transparent silhouette, black outline and letter shading.
+ * The logo begins with white lettering on a fully transparent background.
+ * Each wall collision advances an eight-color DVD-style cycle while preserving
+ * the transparent silhouette, black outline and letter shading.
  */
 public final class DvdBounceView extends View {
     private static final int[] DVD_COLORS = {
