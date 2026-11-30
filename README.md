@@ -11,7 +11,7 @@ Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e m
 ## Recursos
 
 - A imagem estática e a música são extraídas durante a compilação e ficam dentro do APK. O aplicativo não precisa baixá-las da internet para exibi-las ou reproduzi-las.
-- Em 🧰 Recursos, a opção `📀 BITTER GIGGLE DVD` abre um protetor de tela em fundo preto: somente o letreiro recortado, inicialmente branco e com transparência real fora das letras, quica continuamente nas bordas e muda entre oito cores a cada colisão.
+- Em 🧰 Recursos, a opção `📀 BITTER GIGGLE DVD` abre um protetor de tela em fundo preto: somente o letreiro vetorial, inicialmente branco e com contracantos transparentes, quica continuamente nas bordas e muda entre oito cores a cada colisão.
 - O botão 📷 abre um menu para salvar a arte original ou a versão com as cores invertidas, sem barras pretas ou controles, em `Pictures/Bittergiggle`.
 - O botão ⏪ inverte o áudio e, por padrão, também a imagem principal. Em ⚙️ Configurações, você pode desligar a inversão da imagem sem alterar o áudio.
 - O botão ⬇ oferece as músicas original/invertida e quatro vídeos MP4 offline, todos incluídos no APK: imagem normal + áudio original; imagem normal + áudio invertido; imagem espelhada horizontalmente + áudio original; imagem espelhada horizontalmente + áudio invertido.

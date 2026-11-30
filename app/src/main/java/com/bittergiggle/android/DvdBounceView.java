@@ -2,7 +2,7 @@ package com.bittergiggle.android;
 
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
+import android.graphics.drawable.Drawable;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorMatrixColorFilter;
@@ -13,9 +13,9 @@ import android.view.View;
 /**
  * Full-screen DVD-style logo screensaver.
  *
- * The logo begins with white lettering on a fully transparent background.
- * Each wall collision advances an eight-color DVD-style cycle while preserving
- * the transparent silhouette, black outline and letter shading.
+ * The logo begins as a clean white vector wordmark with transparent counters.
+ * Each wall collision advances an eight-color DVD-style cycle. The vector
+ * scales sharply at every screen size and its background stays transparent.
  */
 public final class DvdBounceView extends View {
     private static final int[] DVD_COLORS = {
@@ -46,11 +46,9 @@ public final class DvdBounceView extends View {
 
     public DvdBounceView(Context context, int logoResource) {
         super(context);
-        Bitmap decoded = BitmapFactory.decodeResource(
-                context.getResources(), logoResource
-        );
+        Bitmap decoded = rasterizeLogo(context, logoResource);
         if (decoded == null) {
-            throw new IllegalStateException("Não foi possível carregar o logotipo Bittergiggle DVD.");
+            throw new IllegalStateException("Não foi possível carregar o vetor Bittergiggle DVD.");
         }
         logo = decoded;
         float density = getResources().getDisplayMetrics().density;
@@ -61,6 +59,28 @@ public final class DvdBounceView extends View {
         setFocusable(true);
         setFocusableInTouchMode(true);
         setContentDescription("Logotipo Bittergiggle quicando como o protetor de tela de DVD.");
+    }
+
+    private static Bitmap rasterizeLogo(Context context, int resourceId) {
+        Drawable drawable = context.getDrawable(resourceId);
+        if (drawable == null) return null;
+        drawable = drawable.mutate();
+
+        int intrinsicWidth = Math.max(1, drawable.getIntrinsicWidth());
+        int intrinsicHeight = Math.max(1, drawable.getIntrinsicHeight());
+        float scale = Math.min(1f, Math.min(
+                1440f / intrinsicWidth,
+                900f / intrinsicHeight
+        ));
+        int bitmapWidth = Math.max(1, Math.round(intrinsicWidth * scale));
+        int bitmapHeight = Math.max(1, Math.round(intrinsicHeight * scale));
+        Bitmap bitmap = Bitmap.createBitmap(
+                bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888
+        );
+        Canvas logoCanvas = new Canvas(bitmap);
+        drawable.setBounds(0, 0, bitmapWidth, bitmapHeight);
+        drawable.draw(logoCanvas);
+        return bitmap;
     }
 
     @Override
@@ -133,8 +153,8 @@ public final class DvdBounceView extends View {
         colorIndex = (colorIndex + 1) % DVD_COLORS.length;
         int color = DVD_COLORS[colorIndex];
 
-        // Recolor the bright face while keeping black outlines and existing
-        // shading/highlights instead of flattening the artwork to one solid fill.
+        // The vector starts pure white. This matrix tints the lettering while
+        // leaving transparent letter counters and the black screen untouched.
         float red = Color.red(color) / 255f;
         float green = Color.green(color) / 255f;
         float blue = Color.blue(color) / 255f;

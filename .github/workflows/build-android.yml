@@ -96,16 +96,20 @@ jobs:
           python3 scripts/extract_media.py
           python3 scripts/extract_console_launcher_icon.py
           python3 scripts/create_launcher_icons.py
-          test -s app/src/main/res/drawable-nodpi/bittergiggle_dvd_logo.webp
+          test -s app/src/main/res/drawable/bittergiggle_dvd_logo.xml
           python3 - <<'PY'
-          from PIL import Image
-          path = "app/src/main/res/drawable-nodpi/bittergiggle_dvd_logo.webp"
-          with Image.open(path) as logo:
-              assert logo.mode == "RGBA", f"DVD logo must preserve alpha, got {logo.mode}"
-              alpha = logo.getchannel("A")
-              assert alpha.getextrema()[0] == 0 and alpha.getextrema()[1] == 255, "DVD logo must have transparent background and opaque lettering"
-              assert logo.width >= 700 and logo.height >= 300, f"DVD logo resolution is too small: {logo.size}"
-              print(f"Validated transparent DVD logo: {logo.width}x{logo.height}")
+          import xml.etree.ElementTree as ET
+          path = "app/src/main/res/drawable/bittergiggle_dvd_logo.xml"
+          root = ET.parse(path).getroot()
+          android = "{http://schemas.android.com/apk/res/android}"
+          assert root.tag == "vector", f"Expected Android VectorDrawable, got {root.tag}"
+          assert root.attrib.get(android + "width") == "720dp"
+          assert root.attrib.get(android + "height") == "327dp"
+          paths = root.findall("path")
+          assert len(paths) == 1, f"Expected one wordmark path, found {len(paths)}"
+          assert paths[0].attrib.get(android + "fillColor") == "#FFFFFFFF"
+          assert len(paths[0].attrib.get(android + "pathData", "")) > 2500
+          print("Validated white transparent Bittergiggle DVD VectorDrawable")
           PY
           find app/src/main/res/drawable-nodpi -maxdepth 1 -type f -name 'bittergiggle_background.*' -size +0c | grep -q .
           test -s app/src/main/res/drawable-nodpi/bittergiggle_background_inverted.png
@@ -217,7 +221,7 @@ jobs:
           grep -Fq "bittergiggle_alt_close_up" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_alt_close_up_black" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_dvd_logo" "$RUNNER_TEMP/resources.txt"
-          test -s app/src/main/res/drawable-nodpi/bittergiggle_dvd_logo.webp
+          test -s app/src/main/res/drawable/bittergiggle_dvd_logo.xml
           grep -Fq 'public final class DvdBounceView extends View' app/src/main/java/com/bittergiggle/android/DvdBounceView.java
           grep -Fq 'private static final int[] DVD_COLORS' app/src/main/java/com/bittergiggle/android/DvdBounceView.java
           grep -Fq 'postInvalidateOnAnimation()' app/src/main/java/com/bittergiggle/android/DvdBounceView.java

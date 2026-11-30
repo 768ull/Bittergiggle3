@@ -496,7 +496,7 @@ public final class MainActivity extends Activity {
             else showMusicProgressOverlay();
         });
 
-        toolsButton = createMediaButton("🧰", "Abrir o menu de ferramentas futuras");
+        toolsButton = createMediaButton("🧰", "Abrir o menu Recursos e ferramentas");
         FrameLayout.LayoutParams toolsButtonParams = new FrameLayout.LayoutParams(
                 controlButtonSize(), controlButtonSize(), Gravity.TOP | Gravity.START
         );
@@ -1121,7 +1121,7 @@ public final class MainActivity extends Activity {
         panel.addView(header);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Espaço reservado para as próximas funções.");
+        subtitle.setText("Escolha uma ferramenta: trocar a arte ou abrir o protetor de tela Bittergiggle DVD.");
         subtitle.setTextColor(Color.rgb(192, 205, 194));
         subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         subtitle.setPadding(0, 0, 0, dp(10));
@@ -1162,7 +1162,7 @@ public final class MainActivity extends Activity {
         });
 
         TextView futureHint = new TextView(this);
-        futureHint.setText("O logotipo original muda entre oito cores ao tocar nas bordas.\nA animação continua em loop até você fechar.");
+        futureHint.setText("O letreiro começa branco. Ao atingir cada borda, muda para a próxima das oito cores e continua quicando em loop infinito.");
         futureHint.setTextColor(Color.rgb(160, 177, 163));
         futureHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         futureHint.setGravity(Gravity.CENTER);
@@ -3030,8 +3030,8 @@ public final class MainActivity extends Activity {
                 return "⬇️ Na tela inicial, o botão de download abre as opções de mídia incluídas no aplicativo. Há áudio original, áudio invertido e quatro combinações de vídeo: imagem normal/áudio original, imagem espelhada/áudio invertido, imagem normal/áudio invertido e imagem espelhada/áudio original.\n"
                         + "🎛️ PERSONALIZAR VÍDEO permite escolher a imagem e o áudio separadamente antes de salvar. Os arquivos de mídia são guardados em Downloads/Bittergiggle.";
             case 4:
-                return "🧰 O botão Ferramentas é o espaço reservado para as próximas funções. Ele não substitui o 📊 Media Player: o progresso da música continua como botão próprio na tela inicial.\n"
-                        + "🖼️ TROCAR IMAGEM abre a seleção das quatro artes da tela inicial. 📀 BITTER GIGGLE DVD abre o protetor de tela: o logotipo original quica pelo fundo preto, muda entre oito cores nas colisões e repete infinitamente até ser fechado.";
+                return "🧰 O botão Ferramentas reúne recursos extras e não substitui o 📊 Media Player: o progresso da música continua como botão próprio na tela inicial.\n"
+                        + "🖼️ TROCAR IMAGEM abre a seleção das quatro artes da tela inicial. 📀 BITTER GIGGLE DVD abre o protetor de tela: o letreiro branco quica pelo fundo preto, muda entre oito cores a cada colisão e repete infinitamente até ser fechado.";
             case 5:
                 return "🌐 Toque no botão do navegador para abrir páginas dentro do Bittergiggle. Digite um endereço ou uma pesquisa na barra e confirme em IR/GO.\n"
                         + "‹ volta à página anterior; › avança; ⌂ abre a página inicial do Google; ↻ atualiza; × fecha o navegador. O botão ↓ mostra os downloads do navegador. Arquivos baixados por ele ficam em Downloads/BG Download.\n"
