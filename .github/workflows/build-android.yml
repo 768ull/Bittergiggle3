@@ -452,30 +452,8 @@ jobs:
           emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect -no-metrics -camera-back none
           disable-linux-hw-accel: false
           disable-animations: true
-          script: |
-            set -eu
-            adb install -r app/build/outputs/apk/release/app-release.apk
-            adb shell cmd package list packages | grep -Fx 'package:com.bittergiggle.android'
-            adb shell monkey -p com.bittergiggle.android 1
-            launched=0
-            for attempt in $(seq 1 20); do
-              if adb shell pidof com.bittergiggle.android | grep -Eq '[0-9]'; then
-                launched=1
-                break
-              fi
-              sleep 1
-            done
-            test "$launched" -eq 1 || {
-              adb logcat -d -s AndroidRuntime:E PackageManager:E
-              echo "::error::Android Package Manager installed the APK but the Bittergiggle process did not stay alive."
-              exit 1
-            }
-            if adb logcat -d -s AndroidRuntime:E | grep -Fq 'FATAL EXCEPTION'; then
-              adb logcat -d -s AndroidRuntime:E
-              echo "::error::Bittergiggle crashed immediately after installation on Android 14."
-              exit 1
-            fi
-            echo "ANDROID_14_INSTALL_AND_LAUNCH_OK"
+          script: bash scripts/android_install_smoke_test.sh
+
 
       - name: Generate complete native Android PDF documentation
         env:
