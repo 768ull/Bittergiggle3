@@ -453,28 +453,223 @@ jobs:
           disable-linux-hw-accel: false
           disable-animations: true
           script: |
-            set -euo pipefail
-            adb install -r app/build/outputs/apk/release/app-release.apk
-            adb shell cmd package list packages | grep -Fx 'package:com.bittergiggle.android'
+            # reactivecircus/android-emulator-runner executes this block with /bin/sh,
+            # so keep it POSIX-compatible (pipefail is Bash-only).
+            set -eu
+
+            apk="app/build/outputs/apk/release/app-release.apk"
+            test -s "$apk"
+            adb wait-for-device
+            adb shell getprop sys.boot_completed | grep -q '^1
+      - name: Generate complete native Android PDF documentation
+        env:
+          BITTERGIGGLE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          python scripts/generate_android_documentation.py \
+            --repo-root . \
+            --apk "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk" \
+            --idsig "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig" \
+            --output "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.34-Documentacao-Completa.pdf" \
+            --bundle "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.34-Fontes-e-Midias.zip"
+          test -s "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.34-Documentacao-Completa.pdf"
+          test -s "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.34-Fontes-e-Midias.zip"
+          ls -lh "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.34-Documentacao-Completa.pdf" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.34-Fontes-e-Midias.zip"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: Bittergiggle-Android-Googlebook-1.5.34
+          path: |
+            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Googlebook-Android.apk
+            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig
+            ${{ runner.temp }}/bittergiggle-output/SHA256SUMS.txt
+            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android-1.5.34-Documentacao-Completa.pdf
+            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android-1.5.34-Fontes-e-Midias.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Check optional Android developer-verification configuration
+        id: developer_verification
+        shell: bash
+        env:
+          BUILD_DEVELOPER_VERIFICATION_APK: ${{ inputs.build_developer_verification_apk }}
+          ANDROID_DEV_VERIFICATION_SNIPPET: ${{ secrets.ANDROID_DEV_VERIFICATION_SNIPPET }}
+        run: |
+          set -euo pipefail
+          if [[ "$BUILD_DEVELOPER_VERIFICATION_APK" != "true" ]]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Developer verification APK was not requested; skipping."
+          elif [[ -z "${ANDROID_DEV_VERIFICATION_SNIPPET//[[:space:]]/}" ]]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::ANDROID_DEV_VERIFICATION_SNIPPET is not configured. Skipping only the optional developer-verification APK; the regular signed APK build can continue."
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "Developer verification snippet is configured."
+          fi
+
+      - name: Build Android developer-verification APK (optional)
+        if: ${{ steps.developer_verification.outputs.enabled == 'true' }}
+        env:
+          ANDROID_DEV_VERIFICATION_SNIPPET: ${{ secrets.ANDROID_DEV_VERIFICATION_SNIPPET }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${ANDROID_DEV_VERIFICATION_SNIPPET//[[:space:]]/}" ]]; then
+            echo "::error::Create the Actions secret ANDROID_DEV_VERIFICATION_SNIPPET with the exact snippet from Android Developer Console."
+            exit 1
+          fi
+          assets_dir="app/src/main/assets"
+          mkdir -p "$assets_dir"
+          token_file="$assets_dir/adi-registration.properties"
+          printf '%s' "$ANDROID_DEV_VERIFICATION_SNIPPET" > "$token_file"
+          cleanup_snippet() { rm -f "$token_file"; }
+          trap cleanup_snippet EXIT
+          gradle --no-daemon --max-workers=1 --stacktrace :app:assembleRelease
+          apk="app/build/outputs/apk/release/app-release.apk"
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/dev-verification-badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android'" "$RUNNER_TEMP/dev-verification-badging.txt"
+          unzip -p "$apk" assets/adi-registration.properties > "$RUNNER_TEMP/adi-registration.properties"
+          cmp "$token_file" "$RUNNER_TEMP/adi-registration.properties"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/dev-verification-signature.txt" 2>&1
+          grep -Fq "Signer #1 certificate SHA-256 digest: cc1b9802d33f350af2944b151a1f2dfd7f82064fb872bb5d9d6a01b4d25e7a06" "$RUNNER_TEMP/dev-verification-signature.txt"
+          mkdir -p "$RUNNER_TEMP/bittergiggle-developer-verification"
+          install -m 0644 "$apk" "$RUNNER_TEMP/bittergiggle-developer-verification/Bittergiggle-Developer-Verification.apk"
+          (cd "$RUNNER_TEMP/bittergiggle-developer-verification" && sha256sum Bittergiggle-Developer-Verification.apk > SHA256SUMS.txt)
+
+      - name: Upload Android developer-verification APK (optional)
+        if: ${{ steps.developer_verification.outputs.enabled == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: Bittergiggle-Android-Developer-Verification
+          path: |
+            ${{ runner.temp }}/bittergiggle-developer-verification/Bittergiggle-Developer-Verification.apk
+            ${{ runner.temp }}/bittergiggle-developer-verification/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Publish Release v1.5.34
+        if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/googlebook-support') || inputs.publish_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v1.5.34"
+          files=(
+            "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk"
+            "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig"
+            "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.34-Documentacao-Completa.pdf"
+            "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.34-Fontes-e-Midias.zip"
+          )
+          notes="$RUNNER_TEMP/release-notes.md"
+          cat > "$notes" <<'EOF'
+          ## Bittergiggle for Android, Google TV, Android TV and Googlebook — 1.5.34
+          - Added a thin red alignment frame around the central artwork. It follows the artwork bounds across screen sizes and orientations and stays clear of the side controls.
+          - ⚙️ Configurações agora permite ligar/desligar a moldura vermelha de alinhamento da tela principal; a escolha é salva no aparelho e é independente da inversão de imagem/áudio.
+          - Added a separate 📷 save option, “IMAGEM ATUAL + MOLDURA VERMELHA”, which exports the currently selected artwork (respecting its mirrored state) with the red alignment border embedded in the PNG. The image tutorial now documents this option.
+          
+          - Fixed the uploaded Bittergiggle close-up artwork so it uses its original green/olive background.
+          - Kept the earlier black-background close-up as a separate selectable image option.
+          - Preserved the original split-face home artwork as the first option.
+
+
+          - Compatibilidade com Google TV e Android TV no mesmo APK, com entrada no launcher Leanback, controles maiores, rótulos legíveis e foco destacado.
+          - Navegação pelos botões e menus com D-pad, OK/Enter e Voltar, sem depender de tela sensível ao toque.
+          - O app oficial Google TV no telefone pode ser usado como controle remoto virtual, inclusive para digitar na barra de endereço quando ela estiver selecionada.
+          - O botão 🌐 abre o navegador interno do Bittergiggle, com barra de endereço/pesquisa, voltar, avançar, início, atualizar e downloads; o botão 📘, logo abaixo de 🌐 na tela principal, abre o tutorial com os recursos e as pastas de salvamento.
+          - O tutorial de 🧰 Recursos explica o modo BITTER GIGGLE DVD com geração procedural offline de cores por Color.HSVToColor nativo do Android, sem arquivo de paleta ou lista fixa.
+          - O APK publicado agora é gerado pelo variant Release, com zipalign e validação de assinatura, e precisa instalar e iniciar no emulador Android 14 (API 34) antes de ser publicado.
+          - Apenas uma direção da música fica ativa por vez: a faixa não selecionada permanece pausada e sem volume.
+          - O botão ⏪ sempre inicia a faixa da nova direção, mesmo quando a música anterior estava pausada manualmente.
+          - Removidas todas as mensagens flutuantes Toast do aplicativo; erros ficam registrados no log, sem balões temporários.
+          - Novo botão ⏪ alterna entre a trilha original e uma cópia realmente invertida pelo FFmpeg durante a compilação.
+          - As versões normal e invertida repetem em loop infinito e usam a mesma velocidade selecionada.
+          - A trilha sonora continua tocando ao navegar pelas páginas e abrir recursos da Web, sem pausa automática por perda de foco ou abertura do visualizador de arquivos.
+          - Novo botão ⏸️/▶️ para pausar e retomar a música manualmente; o estado da pausa não é salvo e a música volta a tocar quando o aplicativo é aberto novamente.
+          - Removido o botão extra de música/busca de mídia: toda a área de arquivos continua no botão ⬇ Downloads.
+          - Os downloads do navegador são salvos em Downloads/BG Download, criada automaticamente no primeiro download, sem seletor de pastas.
+          - Segurar links diretos de jogos e arquivos conhecidos também inicia o download pelo mesmo gerenciador.
+          - A lista de downloads mantém a abertura em tela cheia para imagens, vídeos e áudios, além do botão COMPARTILHAR para documentos e outros formatos.
+
+          Aplicativo Android nativo com exportação de mídia e menu de links do criador.
+
+          - Menu com links oficiais de Fuchsia The Jellyfish: página do projeto Bittergiggle, devlogs, perfil e redes sociais.
+          - As páginas abrem dentro do aplicativo em um navegador WebView com AndroidX WebKit 1.15.0.
+          - Downloads de arquivos iniciados em páginas HTTPS são salvos em Downloads/BG Download.
+          - Pressionar uma imagem por alguns instantes abre uma tela própria do Bittergiggle, com prévia e botões grandes SALVAR IMAGEM/CANCELAR.
+          - O botão SALVAR IMAGEM inicia o download da imagem na pasta Downloads/BG Download, sem depender da janela padrão do Android.
+          - Botão ⬇ dentro do navegador mostra o progresso e a lista dos downloads recentes da sessão.
+          - O botão 📷 abre um menu para salvar a arte estática original ou espelhada horizontalmente, sem barras pretas ou controles da interface, em Pictures/Bittergiggle.
+          - O botão de download salva a trilha original ou invertida como MP3 com metadados ID3 e capa do álbum Light Electronic incorporada; o normal usa a capa original e o invertido usa a capa espelhada horizontalmente.
+          - O botão ⬇ oferece áudio original/invertido e quatro vídeos MP4 offline: imagem normal + áudio original; imagem normal + áudio invertido; imagem espelhada + áudio original; imagem espelhada + áudio invertido.
+          - A opção PERSONALIZAR VÍDEO permite escolher separadamente a imagem normal/espelhada e o áudio original/invertido; o aplicativo usa a combinação selecionada sem precisar de internet nem FFmpeg no aparelho.
+          - O botão 📷 oferece salvar a arte original ou a versão espelhada horizontalmente, mantendo as cores originais.
+          - O botão ⏪ também espelha a imagem horizontalmente por padrão; ⚙️ Configurações permite desligar essa sincronização, mantendo o áudio invertido normalmente.
+          - O botão ⚙️ Configurações fica na tela inicial, logo abaixo do botão 📘 Tutorial, e guarda a preferência de inversão da arte.
+          - Os vídeos são gerados e validados pelo FFmpeg durante a compilação; o download no aparelho não precisa de internet nem de FFmpeg.
+          - Os arquivos exportados identificam Cipher, Kevin MacLeod e Light Electronic e mantêm os créditos da licença Creative Commons Attribution 4.0 nos metadados.
+          - Arte e música permanecem empacotadas dentro do APK.
+          - Controle de velocidade do áudio de 0,5× a 2×, com preferência salva no aparelho.
+          - Long-pressing or context-clicking the main artwork no longer opens the image save/download menu; that menu is opened only with the dedicated camera/save-image button.
+          - APK assinado com a chave exclusiva do Bittergiggle3; assinaturas V1/V2/V3 verificadas e sidecar V4 incluído.
+          - PDF de documentação completa da versão Android: código-fonte, tutorial integral, links, imagens/ícones, inventário de áudio/vídeo, estrutura de pastas, tarefas do workflow e hashes.
+          - O PDF incorpora o ZIP completo com fontes, pacotes originais de console, recursos extraídos/gerados, mídia, APK e sidecar .idsig; secrets e chave privada não são incluídos.
+          EOF
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.34" --notes-file "$notes"
+          else
+            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.34" --notes-file "$notes"
+          fi
+
+      - name: Remove temporary private source and signing files
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/bittergiggle-signing"
+          rm -rf build/bittergiggle_asset_scan launcher-source
+
+
+            echo "Installing the exact signed Release APK on Android 14..."
+            adb install -r "$apk"
+
+            adb shell cmd package list packages > "$RUNNER_TEMP/installed-packages.txt"
+            if ! grep -Fxq 'package:com.bittergiggle.android' "$RUNNER_TEMP/installed-packages.txt"; then
+              adb shell dumpsys package com.bittergiggle.android || true
+              echo "::error::Package Manager did not register com.bittergiggle.android after adb install."
+              exit 1
+            fi
+
+            echo "Launching Bittergiggle..."
             adb shell monkey -p com.bittergiggle.android 1
+
             launched=0
-            for attempt in $(seq 1 20); do
-              if adb shell pidof com.bittergiggle.android | grep -Eq '[0-9]'; then
+            attempt=0
+            while [ "$attempt" -lt 30 ]; do
+              process_id="$(adb shell pidof com.bittergiggle.android 2>/dev/null || true)"
+              if [ -n "$process_id" ]; then
                 launched=1
                 break
               fi
+              attempt=$((attempt + 1))
               sleep 1
             done
-            test "$launched" -eq 1 || {
-              adb logcat -d -s AndroidRuntime:E PackageManager:E
-              echo "::error::Android Package Manager installed the APK but the Bittergiggle process did not stay alive."
-              exit 1
-            }
-            if adb logcat -d -s AndroidRuntime:E | grep -Fq 'FATAL EXCEPTION'; then
-              adb logcat -d -s AndroidRuntime:E
-              echo "::error::Bittergiggle crashed immediately after installation on Android 14."
+
+            adb logcat -d -s AndroidRuntime:E PackageManager:E > "$RUNNER_TEMP/android-install-logcat.txt" || true
+            if [ "$launched" -ne 1 ]; then
+              cat "$RUNNER_TEMP/android-install-logcat.txt"
+              adb shell dumpsys package com.bittergiggle.android || true
+              echo "::error::APK installed but Bittergiggle did not remain running on Android 14."
               exit 1
             fi
+
+            if grep -Fq 'FATAL EXCEPTION' "$RUNNER_TEMP/android-install-logcat.txt"; then
+              cat "$RUNNER_TEMP/android-install-logcat.txt"
+              echo "::error::Bittergiggle crashed after launch on Android 14."
+              exit 1
+            fi
+
             echo "ANDROID_14_INSTALL_AND_LAUNCH_OK"
 
       - name: Generate complete native Android PDF documentation
