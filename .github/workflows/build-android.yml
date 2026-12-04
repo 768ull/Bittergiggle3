@@ -686,7 +686,6 @@ jobs:
           tag="v1.5.40"
           files=(
             "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk"
-            "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig"
             "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.40-Documentacao-Completa.pdf"
             "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.40-Fontes-e-Midias.zip"
           )
@@ -695,6 +694,7 @@ jobs:
           ## Bittergiggle for Android, Google TV, Android TV and Googlebook — 1.5.40
           - Voice-effect preview now applies immediately to the already loaded MediaPlayer; switching profiles no longer waits for AAC encoding or starts a second preview track.
           - Rebuilt 64-bit SoundTouch native libraries with 16 KB ELF segment alignment and kept them uncompressed/page-aligned in the APK for compatibility with both 4 KB and 16 KB Android devices.
+          - The public release contains the installable APK only; the V4 .idsig sidecar is retained in build artifacts/documentation and is not an app package to install separately.
           - The Media Player panel now includes REINICIAR ÁUDIO, which seeks the current soundtrack to the beginning.
           - The 🧰 Ferramentas menu now offers ten saved alignment-frame colors: the rainbow sequence plus cyan, pink and white; image and smart-video exports use the selected color.
           - Added a thin red alignment frame around the central artwork. It follows the artwork bounds across screen sizes and orientations and stays clear of the side controls.

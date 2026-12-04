@@ -96,7 +96,7 @@ O arquivo P12 e a senha devem permanecer fora do repositório público e ser gua
 
 Android 1.5.40 — package name `com.bittergiggle.android`, versionCode 61.
 
-O workflow prioriza o espelho Google Cloud Storage do Maven Central para evitar HTTP 429, mantém Maven Central como alternativa e repete erros temporários sem forçar a atualização de todo o cache. Ele valida o APK e suas assinaturas V1/V2/V3, gera o sidecar V4 `.idsig` e checksums, e publica a Release 1.5.40 após a compilação e as validações serem concluídas com sucesso.
+O workflow prioriza o espelho Google Cloud Storage do Maven Central para evitar HTTP 429, mantém Maven Central como alternativa e repete erros temporários sem forçar a atualização de todo o cache. Ele valida o APK e suas assinaturas V1/V2/V3, gera o sidecar V4 `.idsig` e checksums e valida a instalação tanto no Android 14 quanto em um emulador Android 15 com páginas de memória de 16 KB. A Release pública disponibiliza somente o arquivo instalável `.apk`; o `.apk.idsig` fica nos artefatos e na documentação, pois não é um aplicativo e não deve ser instalado separadamente.
 
 
 ## Versões para Windows e Linux
