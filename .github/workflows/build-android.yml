@@ -758,7 +758,7 @@ jobs:
           - Replaced the frosted-glass speed selector with the same dark green, bordered menu style used by the rest of the application.
           - Tapping outside a menu no longer dismisses it. The X in the menu header closes the window; the image selector also has a direct VOLTAR PARA FERRAMENTAS action.
           - Added TUTORIAL-ANDROID.txt as the versioned source of the in-app “Atualizações” tutorial page. The workflow copies it into app/src/main/assets on every build and verifies the exact embedded bytes before publishing.
-          - Re-encoded all 55 pre-rendered voice/music tracks using higher AAC-LC bitrates and two-pass loudness normalization (-18 LUFS, -1.5 dBTP) to reduce track-to-track volume jumps and encoding artefacts while keeping the source channel count and duration.
+          - Re-encoded all 55 pre-rendered voice/music tracks using higher AAC-LC bitrates and two-pass loudness normalization (-18 LUFS, -1.5 dBTP, 11 LU LRA target) to reduce track-to-track volume jumps and tame sudden level swings while keeping the source channel count and duration.
           - The 55 independent voice/music tracks are transcoded to higher-bitrate AAC-LC M4A with two-pass loudness normalization; source channel count and duration are checked during import. Normal and reverse soundtrack files stay as MP3.
           - Voice-effect preview loads the selected pre-rendered M4A directly into the app player; changing presets does not run an encoder on the phone.
           - Rebuilt 64-bit SoundTouch native libraries with 16 KB ELF segment alignment and kept them uncompressed/page-aligned in the APK for compatibility with both 4 KB and 16 KB Android devices.
