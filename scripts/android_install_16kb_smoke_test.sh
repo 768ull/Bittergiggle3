@@ -12,7 +12,7 @@ if [[ "$page_size" != "16384" ]]; then
 fi
 echo "Verified Android runtime page size: $page_size"
 
-adb install -r "$APK"
+adb install --no-incremental -r "$APK"
 adb shell cmd package list packages | grep -Fx "package:$PACKAGE"
 adb shell monkey -p "$PACKAGE" 1
 
