@@ -319,6 +319,18 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$apk" > "$RUNNER_TEMP/zipalign.txt"
           tail -n 3 "$RUNNER_TEMP/zipalign.txt"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
+          python3 - "$RUNNER_TEMP/resources.txt" <<'PY'
+          import runpy
+          import sys
+          from pathlib import Path
+          catalog = runpy.run_path("scripts/import_voice_effects.py")["EXPECTED"]
+          resources = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace")
+          missing = [f"voice_{resource_id}" for resource_id in catalog.values()
+                     if f"voice_{resource_id}" not in resources]
+          if missing:
+              raise SystemExit("APK missing pre-rendered voice resources: " + ", ".join(missing))
+          print(f"Verified all {len(catalog)} pre-rendered MP3 resources are inside the APK.")
+          PY
           grep -Fq "bittergiggle_background" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_alt_arms_open" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_alt_close_up" "$RUNNER_TEMP/resources.txt"
@@ -460,7 +472,7 @@ jobs:
           grep -Fq 'private void startSmartAudioDownload()' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private void startSmartVideoDownload()' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private void saveSmartCurrentArtwork()' app/src/main/java/com/bittergiggle/android/MainActivity.java
-          grep -Fq 'SmartMediaExporter.createSmartAudio(' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'SmartMediaExporter.copyRawResourceToFile(' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'SmartMediaExporter.createSmartVideo(' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private void publishSmartDownload(File source, String filename, String mimeType)' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private void downloadBackgroundMusic(boolean reversed)' app/src/main/java/com/bittergiggle/android/MainActivity.java
