@@ -252,7 +252,7 @@ jobs:
                       f"{path} must be compressed for legacy JNI extraction"
                   )
                   payload = archive.read(path)
-                  assert payload[:4] == b"\\x7fELF", f"{path} is not an ELF shared library"
+                  assert payload[:4] == b"\x7fELF", f"{path} is not an ELF shared library"
                   assert payload[4] == elf_class, f"{path} has the wrong ELF class"
                   assert struct.unpack_from("<H", payload, 18)[0] == machine, (
                       f"{path} targets the wrong processor"
