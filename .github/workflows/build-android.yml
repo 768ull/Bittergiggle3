@@ -271,7 +271,38 @@ jobs:
           run_gradle_with_retry "$RUNNER_TEMP/gradle-build.log" --no-daemon --max-workers=1 --stacktrace clean :app:assembleRelease
           apk="app/build/outputs/apk/release/app-release.apk"
           idsig="$apk.idsig"
-          test -s "$apk" && test -s "$idsig"
+          if [[ ! -s "$apk" ]]; then
+            echo "::error::Gradle reported success, but the Release APK was not created at $apk."
+            find app/build/outputs/apk -maxdepth 3 -type f -printf '%p (%s bytes)\n' 2>/dev/null || true
+            exit 1
+          fi
+
+          # Do not assume AGP emitted the V4 sidecar. Create it explicitly from the
+          # final APK with the same dedicated release key, and keep a separate output
+          # file so apksigner never tries to overwrite its own input.
+          signed_apk="$RUNNER_TEMP/Bittergiggle-Googlebook-Android-v4.apk"
+          rm -f "$idsig" "$signed_apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
+            --ks "$ANDROID_KEYSTORE_FILE" \
+            --ks-type PKCS12 \
+            --ks-key-alias bittergiggle-release \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --key-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --min-sdk-version 23 \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --v4-signing-enabled true \
+            --v4-signing-output "$idsig" \
+            --out "$signed_apk" \
+            "$apk"
+          mv "$signed_apk" "$apk"
+          if [[ ! -s "$idsig" ]]; then
+            echo "::error::apksigner did not create the required V4 sidecar: $idsig."
+            ls -lah "$(dirname "$apk")" "$RUNNER_TEMP" | tail -n 40
+            exit 1
+          fi
+          echo "Release APK and V4 sidecar created explicitly."
           test "$(stat -c '%s' "$apk")" -ge 2000000
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
           grep -Fq "package: name='com.bittergiggle.android' versionCode='64' versionName='1.5.43'" "$RUNNER_TEMP/badging.txt"
