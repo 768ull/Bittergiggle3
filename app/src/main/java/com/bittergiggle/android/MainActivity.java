@@ -2342,7 +2342,7 @@ public final class MainActivity extends Activity {
         overlay.setBackgroundColor(Color.argb(220, 0, 0, 0));
         overlay.setClickable(true);
         overlay.setFocusable(true);
-        overlay.setOnClickListener(view -> cancelLegacyStoragePermissionRequest());
+        overlay.setOnClickListener(view -> { });
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -3056,7 +3056,7 @@ public final class MainActivity extends Activity {
             smartExportProgress.setProgress(success ? 100 : smartExportProgress.getProgress());
         }
         if (smartExportCloseButton == null) {
-            smartExportCloseButton = createMediaButton("FECHAR", "Fechar o resultado do download inteligente");
+            smartExportCloseButton = createMediaButton("×", "Fechar o resultado do download inteligente");
             smartExportCloseButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             LinearLayout panel = (LinearLayout) smartExportOverlay.getChildAt(0);
             LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(
