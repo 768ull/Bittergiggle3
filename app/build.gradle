@@ -18,8 +18,8 @@ android {
         applicationId 'com.bittergiggle.android'
         minSdk 23
         targetSdk 36
-        versionCode 60
-        versionName '1.5.39'
+        versionCode 61
+        versionName '1.5.40'
         ndk {
             abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'
         }
@@ -34,6 +34,14 @@ android {
         cmake {
             path file('src/main/cpp/CMakeLists.txt')
             version '3.22.1'
+        }
+    }
+
+    // Store JNI libraries compressed and let Android extract them at install time.
+    // This maximizes compatibility with OEM package installers and older native-library loaders.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
         }
     }
 
