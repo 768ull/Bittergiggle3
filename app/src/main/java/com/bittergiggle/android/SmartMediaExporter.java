@@ -141,6 +141,26 @@ public final class SmartMediaExporter {
             File outputFile,
             ProgressListener listener
     ) throws Exception {
+        return createSmartVideo(context, artworkResource, mirrorArtwork, showRedFrame,
+                Color.RED, audioResource, playbackSpeed, pitchSemiTones, voiceTempo,
+                voiceRate, dspMode, outputFile, listener);
+    }
+
+    public static File createSmartVideo(
+            Context context,
+            int artworkResource,
+            boolean mirrorArtwork,
+            boolean showRedFrame,
+            int alignmentFrameColor,
+            int audioResource,
+            float playbackSpeed,
+            float pitchSemiTones,
+            float voiceTempo,
+            float voiceRate,
+            int dspMode,
+            File outputFile,
+            ProgressListener listener
+    ) throws Exception {
         File workDirectory = new File(context.getCacheDir(),
                 "bittergiggle-smart-video-" + System.nanoTime());
         if (!workDirectory.mkdirs() && !workDirectory.isDirectory()) {
@@ -158,7 +178,7 @@ public final class SmartMediaExporter {
 
             report(listener, "Preparando a imagem selecionada", 58);
             artwork = createVideoArtwork(
-                    context, artworkResource, mirrorArtwork, showRedFrame
+                    context, artworkResource, mirrorArtwork, showRedFrame, alignmentFrameColor
             );
 
             report(listener, "Renderizando o vídeo", 65);
@@ -934,7 +954,8 @@ public final class SmartMediaExporter {
             Context context,
             int artworkResource,
             boolean mirrored,
-            boolean showRedFrame
+            boolean showRedFrame,
+            int alignmentFrameColor
     ) throws IOException {
         Bitmap source = BitmapFactory.decodeResource(
                 context.getResources(), artworkResource
@@ -970,7 +991,7 @@ public final class SmartMediaExporter {
 
         if (showRedFrame) {
             Paint framePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            framePaint.setColor(Color.RED);
+            framePaint.setColor(alignmentFrameColor);
             framePaint.setStyle(Paint.Style.STROKE);
             framePaint.setStrokeWidth(Math.max(4f, VIDEO_WIDTH * 0.005f));
             float inset = framePaint.getStrokeWidth() / 2f;

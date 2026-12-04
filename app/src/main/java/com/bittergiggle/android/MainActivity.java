@@ -41,6 +41,11 @@ import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.media.PlaybackParams;
+import android.media.audiofx.BassBoost;
+import android.media.audiofx.Equalizer;
+import android.media.audiofx.LoudnessEnhancer;
+import android.media.audiofx.PresetReverb;
+import android.media.audiofx.Virtualizer;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -102,6 +107,7 @@ public final class MainActivity extends Activity {
     private static final String PREFERENCE_AUDIO_SPEED = "audio_speed";
     private static final String PREFERENCE_INVERT_ARTWORK_WITH_AUDIO = "invert_artwork_with_audio";
     private static final String PREFERENCE_SHOW_ALIGNMENT_FRAME = "show_red_alignment_frame";
+    private static final String PREFERENCE_ALIGNMENT_FRAME_COLOR = "alignment_frame_color";
     private static final String PREFERENCE_REPEAT_AUDIO = "repeat_audio_enabled";
     private static final String PREFERENCE_ARTWORK_VARIANT = "home_artwork_variant";
     private static final int ACTION_SAVE_ARTWORK = 1;
@@ -183,6 +189,11 @@ public final class MainActivity extends Activity {
     private Button musicProgressButton;
     private Button toolsButton;
     private FrameLayout voiceEffectsOverlay;
+    private Equalizer liveEqualizer;
+    private BassBoost liveBassBoost;
+    private PresetReverb livePresetReverb;
+    private Virtualizer liveVirtualizer;
+    private LoudnessEnhancer liveLoudnessEnhancer;
     private MediaPlayer voiceEffectPlayer;
     private File voiceEffectPreviewFile;
     private String selectedVoiceEffectId = "normal";
@@ -306,6 +317,7 @@ public final class MainActivity extends Activity {
     private boolean reverseAudioEnabled;
     private boolean invertArtworkWithAudio = true;
     private boolean showRedAlignmentFrame = true;
+    private int alignmentFrameColor = Color.RED;
     private float focusVolume = 1f;
     private float playbackSpeed = 1.0f;
 
@@ -362,7 +374,7 @@ public final class MainActivity extends Activity {
         GradientDrawable artworkBorder = new GradientDrawable();
         artworkBorder.setShape(GradientDrawable.RECTANGLE);
         artworkBorder.setColor(Color.TRANSPARENT);
-        artworkBorder.setStroke(dp(4), Color.RED);
+        artworkBorder.setStroke(dp(4), alignmentFrameColor);
         artworkFrame.setBackground(artworkBorder);
         artworkFrame.setClickable(false);
         artworkFrame.setFocusable(false);
@@ -561,7 +573,9 @@ public final class MainActivity extends Activity {
         showRedAlignmentFrame = preferences.getBoolean(
                 PREFERENCE_SHOW_ALIGNMENT_FRAME, true
         );
+        alignmentFrameColor = preferences.getInt(PREFERENCE_ALIGNMENT_FRAME_COLOR, Color.RED);
         repeatAudioEnabled = preferences.getBoolean(PREFERENCE_REPEAT_AUDIO, true);
+        updateAlignmentFrameColor();
         updateAlignmentFrameVisibility();
         artworkVariant = normalizeArtworkVariant(
                 preferences.getInt(PREFERENCE_ARTWORK_VARIANT, 0)
@@ -879,7 +893,6 @@ public final class MainActivity extends Activity {
 
     private MediaPlayer getActiveMusicPlayer() {
         if (reverseAudioEnabled && reversePlayer != null) return reversePlayer;
-        if (voiceEffectPlayer != null) return voiceEffectPlayer;
         return player;
     }
 
@@ -1144,11 +1157,56 @@ public final class MainActivity extends Activity {
         panel.addView(header);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Escolha uma ferramenta: trocar a arte ou abrir o protetor de tela Bittergiggle DVD.");
+        subtitle.setText("Escolha uma ferramenta: trocar a arte, personalizar a moldura ou abrir o protetor de tela Bittergiggle DVD.");
         subtitle.setTextColor(Color.rgb(192, 205, 194));
         subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        subtitle.setPadding(0, 0, 0, dp(10));
+        subtitle.setPadding(0, 0, 0, dp(8));
         panel.addView(subtitle);
+
+        TextView frameColorTitle = new TextView(this);
+        frameColorTitle.setText("COR DA MOLDURA DE ALINHAMENTO");
+        frameColorTitle.setTextColor(Color.rgb(220, 235, 222));
+        frameColorTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        frameColorTitle.setTypeface(Typeface.DEFAULT_BOLD);
+        frameColorTitle.setPadding(0, dp(2), 0, dp(5));
+        panel.addView(frameColorTitle);
+        int[] frameColors = {
+                Color.rgb(244, 37, 37), Color.rgb(255, 139, 0), Color.rgb(255, 220, 0),
+                Color.rgb(38, 190, 75), Color.rgb(25, 116, 255), Color.rgb(76, 55, 190),
+                Color.rgb(151, 52, 210), Color.rgb(0, 200, 210), Color.rgb(255, 90, 170),
+                Color.WHITE
+        };
+        String[] frameColorNames = {
+                "Vermelho", "Laranja", "Amarelo", "Verde", "Azul",
+                "Índigo", "Violeta", "Ciano", "Rosa", "Branco"
+        };
+        for (int rowIndex = 0; rowIndex < 2; rowIndex++) {
+            LinearLayout colorRow = new LinearLayout(this);
+            colorRow.setOrientation(LinearLayout.HORIZONTAL);
+            colorRow.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams colorRowParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(38));
+            colorRowParams.bottomMargin = dp(4);
+            panel.addView(colorRow, colorRowParams);
+            for (int column = 0; column < 5; column++) {
+                final int colorIndex = rowIndex * 5 + column;
+                final int frameColor = frameColors[colorIndex];
+                Button swatch = createMediaButton("●", "Usar moldura " + frameColorNames[colorIndex]);
+                swatch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
+                swatch.setTextColor(frameColor);
+                GradientDrawable swatchBackground = createControlBackground(
+                        Color.argb(60, Color.red(frameColor), Color.green(frameColor), Color.blue(frameColor)),
+                        alignmentFrameColor == frameColor ? Color.WHITE : frameColor
+                );
+                swatchBackground.setCornerRadius(dp(7));
+                swatch.setBackground(swatchBackground);
+                LinearLayout.LayoutParams swatchParams = new LinearLayout.LayoutParams(0, dp(34), 1f);
+                swatchParams.leftMargin = dp(3);
+                swatchParams.rightMargin = dp(3);
+                colorRow.addView(swatch, swatchParams);
+                swatch.setOnClickListener(view -> setAlignmentFrameColor(frameColor));
+            }
+        }
 
         Button switchArtwork = createMediaButton(
                 "🖼️  TROCAR IMAGEM",
@@ -1357,6 +1415,16 @@ public final class MainActivity extends Activity {
         musicProgressRepeatHint.setPadding(0, dp(5), 0, 0);
         panel.addView(musicProgressRepeatHint);
 
+        Button restartAudio = createMediaButton(
+                "↺  REINICIAR ÁUDIO", "Voltar a faixa atual ao início e reproduzi-la novamente"
+        );
+        restartAudio.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        LinearLayout.LayoutParams restartParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(42));
+        restartParams.topMargin = dp(10);
+        panel.addView(restartAudio, restartParams);
+        restartAudio.setOnClickListener(view -> restartActiveAudioFromBeginning());
+
         int availableWidth = rootLayout.getWidth() > 0
                 ? rootLayout.getWidth() - dp(36) : dp(320);
         int panelWidth = Math.min(dp(420), Math.max(dp(260), availableWidth));
@@ -1373,6 +1441,25 @@ public final class MainActivity extends Activity {
         musicProgressHandler.removeCallbacks(musicProgressUpdater);
         musicProgressHandler.post(musicProgressUpdater);
         requestTelevisionFocus(close);
+    }
+
+    private void restartActiveAudioFromBeginning() {
+        MediaPlayer activeMusic = getActiveMusicPlayer();
+        if (activeMusic == null || isClosing) return;
+        boolean shouldPlay = !userPausedPlayback && activityResumed;
+        try {
+            activeMusic.seekTo(0);
+            soundtrackCompleted = false;
+            if (shouldPlay && !activeMusic.isPlaying()) activeMusic.start();
+            if (!shouldPlay) {
+                userPausedPlayback = true;
+                pauseBundledMusicPlayers();
+            }
+        } catch (IllegalStateException exception) {
+            android.util.Log.e("Bittergiggle", "Não foi possível reiniciar o áudio.", exception);
+        }
+        updateMusicToggleButton();
+        updateMusicProgressDisplay();
     }
 
     private void dismissMusicProgressOverlay() {
@@ -1444,9 +1531,9 @@ public final class MainActivity extends Activity {
             if (musicProgressTrack != null) {
                 String trackLabel = reverseAudioEnabled
                         ? "ÁUDIO INVERTIDO"
-                        : (voiceEffectPlayer != null
-                        ? BittergiggleVoiceEffects.get(selectedVoiceEffectId).name.toUpperCase(Locale.ROOT)
-                        : "ÁUDIO ORIGINAL");
+                        : ("normal".equals(selectedVoiceEffectId)
+                        ? "ÁUDIO ORIGINAL"
+                        : BittergiggleVoiceEffects.get(selectedVoiceEffectId).name.toUpperCase(Locale.ROOT));
                 musicProgressTrack.setText(trackLabel
                         + (playing ? "  •  TOCANDO" : "  •  PAUSADO"));
             }
@@ -1649,7 +1736,7 @@ public final class MainActivity extends Activity {
     }
 
     private void selectVoiceEffect(BittergiggleVoiceEffects.Preset preset) {
-        if (isClosing || voiceEffectGenerating || preset == null) return;
+        if (isClosing || preset == null) return;
         if (preset.backwards) {
             if (!reverseAudioEnabled) toggleAudioDirection();
             selectedVoiceEffectId = "backwards";
@@ -1658,85 +1745,192 @@ public final class MainActivity extends Activity {
             return;
         }
 
-        MediaPlayer current = getActiveMusicPlayer();
-        boolean shouldResumePlayback = !userPausedPlayback;
+        MediaPlayer previous = getActiveMusicPlayer();
+        boolean wasPlaying = false;
+        int previousPosition = 0;
         try {
-            if (current != null && current.isPlaying()) shouldResumePlayback = true;
+            wasPlaying = previous != null && previous.isPlaying();
+            if (previous != null) previousPosition = Math.max(0, previous.getCurrentPosition());
         } catch (IllegalStateException ignored) { }
-        final boolean resumePlayback = shouldResumePlayback;
+        boolean shouldResume = wasPlaying || (!userPausedPlayback && activityResumed);
+        boolean switchingFromReverse = reverseAudioEnabled;
 
-        pauseBundledMusicPlayers();
-        reverseAudioEnabled = false;
+        // A prévia é aplicada ao MediaPlayer principal já preparado. Nenhum AAC
+        // temporário é codificado e não existe uma segunda trilha tocando por baixo.
+        if (switchingFromReverse) {
+            pauseMusicPlayer(reversePlayer);
+            if (player != null) {
+                try {
+                    player.seekTo(Math.min(previousPosition, Math.max(0, player.getDuration() - 1)));
+                } catch (IllegalStateException ignored) { }
+            }
+        }
         releaseVoiceEffectPlayer();
+        reverseAudioEnabled = false;
         selectedVoiceEffectId = preset.id;
+        if (soundtrackCompleted && player != null) {
+            try {
+                player.seekTo(0);
+                soundtrackCompleted = false;
+            } catch (IllegalStateException ignored) { }
+        }
+
+        releaseLiveAudioEffects();
+        applyLiveVoiceEffect(preset);
         updateArtworkAppearance();
         updateReverseAudioButton();
         dismissVoiceEffectsMenu();
 
-        if ("normal".equals(preset.id)) {
-            if (resumePlayback) userPausedPlayback = false;
-            startPlayback();
-            updateMusicToggleButton();
+        if (switchingFromReverse || (player != null && !wasPlaying && shouldResume)) {
+            userPausedPlayback = !shouldResume;
+            if (shouldResume) startPlayback();
+            else pauseBundledMusicPlayers();
+        } else if (!shouldResume) {
+            userPausedPlayback = true;
+            pauseBundledMusicPlayers();
+        }
+        updateMusicToggleButton();
+        if (musicProgressOverlay != null) updateMusicProgressDisplay();
+    }
+
+    /**
+     * Aplica os perfis em tempo real ao player da trilha que já está aberto.
+     * PlaybackParams altera tom/ritmo sem recodificação; os processadores
+     * AudioEffect do Android fornecem EQ, reforço, espacialização e reverberação.
+     */
+    private void applyLiveVoiceEffect(BittergiggleVoiceEffects.Preset preset) {
+        if (player == null || preset == null) return;
+        applyPlaybackSpeed(player, playbackSpeed);
+        int mode = preset.dspMode;
+        if (mode == 0) return;
+
+        int sessionId;
+        try {
+            sessionId = player.getAudioSessionId();
+        } catch (IllegalStateException exception) {
+            android.util.Log.w("Bittergiggle", "Sessão de áudio indisponível para o efeito.", exception);
             return;
         }
 
-        voiceEffectGenerating = true;
-        File output = new File(getCacheDir(),
-                "Bittergiggle-Efeito-" + preset.id + "-" + createMediaTimestamp() + ".m4a");
-        runSmartExport("APLICANDO " + preset.name.toUpperCase(Locale.ROOT),
-                "Transformando a música original com o efeito selecionado.");
-        new Thread(() -> {
-            try {
-                SmartMediaExporter.createSmartAudio(
-                        getApplicationContext(),
-                        R.raw.bittergiggle_download_original,
-                        1.0f,
-                        preset.pitchSemiTones,
-                        preset.tempo,
-                        preset.rate,
-                        preset.dspMode,
-                        output,
-                        (stage, percent) -> updateSmartExportProgress(stage, percent)
-                );
-                runOnUiThread(() -> {
-                    voiceEffectGenerating = false;
-                    if (isClosing || !output.isFile()) {
-                        //noinspection ResultOfMethodCallIgnored
-                        output.delete();
-                        return;
-                    }
-                    try {
-                        voiceEffectPreviewFile = output;
-                        voiceEffectPlayer = createVoiceEffectPlayer(output);
-                        applyPlaybackSpeed(voiceEffectPlayer, playbackSpeed);
-                        setPlayerVolume(focusVolume);
-                        userPausedPlayback = !resumePlayback;
-                        if (resumePlayback) startPlayback();
-                        else updateMusicToggleButton();
-                        updateReverseAudioButton();
-                        finishSmartExport(true,
-                                "Efeito " + preset.name + " aplicado à trilha original.");
-                    } catch (IOException | IllegalStateException exception) {
-                        android.util.Log.e("Bittergiggle",
-                                "Não foi possível iniciar a prévia do efeito " + preset.name, exception);
-                        releaseVoiceEffectPlayer();
-                        finishSmartExport(false,
-                                "O efeito foi processado, mas não pôde ser reproduzido neste aparelho.");
-                    }
-                });
-            } catch (Exception exception) {
-                android.util.Log.e("Bittergiggle",
-                        "Falha ao processar o efeito " + preset.name, exception);
-                runOnUiThread(() -> {
-                    voiceEffectGenerating = false;
-                    finishSmartExport(false,
-                            "Não foi possível aplicar " + preset.name + ": "
-                                    + safeSmartExportError(exception));
-                });
-                //noinspection ResultOfMethodCallIgnored
-                output.delete();
+        try {
+            liveEqualizer = new Equalizer(0, sessionId);
+            short[] range = liveEqualizer.getBandLevelRange();
+            short bands = liveEqualizer.getNumberOfBands();
+            for (short band = 0; band < bands; band++) {
+                int frequencyHz = liveEqualizer.getCenterFreq(band) / 1000;
+                int level = getLiveEqualizerLevel(frequencyHz, mode, preset);
+                level = Math.max(range[0], Math.min(range[1], level));
+                liveEqualizer.setBandLevel(band, (short) level);
             }
-        }, "Bittergiggle-Voice-Effect").start();
+            liveEqualizer.setEnabled(true);
+        } catch (RuntimeException exception) {
+            android.util.Log.w("Bittergiggle", "Equalizador em tempo real indisponível.", exception);
+            releaseEffect(liveEqualizer);
+            liveEqualizer = null;
+        }
+
+        if ((mode & (BittergiggleVoiceEffects.DSP_REVERB
+                | BittergiggleVoiceEffects.DSP_ECHO)) != 0) {
+            try {
+                livePresetReverb = new PresetReverb(0, sessionId);
+                short room = (short) (((mode & BittergiggleVoiceEffects.DSP_REVERB) != 0)
+                        ? PresetReverb.PRESET_LARGEHALL : PresetReverb.PRESET_MEDIUMHALL);
+                livePresetReverb.setPreset(room);
+                livePresetReverb.setEnabled(true);
+            } catch (RuntimeException exception) {
+                android.util.Log.w("Bittergiggle", "Reverberação em tempo real indisponível.", exception);
+                releaseEffect(livePresetReverb);
+                livePresetReverb = null;
+            }
+        }
+
+        if ((mode & (BittergiggleVoiceEffects.DSP_LOW_PASS
+                | BittergiggleVoiceEffects.DSP_DISTORTION
+                | BittergiggleVoiceEffects.DSP_UNDERWATER)) != 0) {
+            try {
+                liveBassBoost = new BassBoost(0, sessionId);
+                liveBassBoost.setStrength((short) ((mode & BittergiggleVoiceEffects.DSP_DISTORTION) != 0
+                        ? 650 : 380));
+                liveBassBoost.setEnabled(true);
+            } catch (RuntimeException exception) {
+                android.util.Log.w("Bittergiggle", "Reforço de graves indisponível.", exception);
+                releaseEffect(liveBassBoost);
+                liveBassBoost = null;
+            }
+        }
+
+        if ((mode & (BittergiggleVoiceEffects.DSP_FLANGER
+                | BittergiggleVoiceEffects.DSP_ROTATE
+                | BittergiggleVoiceEffects.DSP_WOBBLE
+                | BittergiggleVoiceEffects.DSP_UNDERWATER)) != 0) {
+            try {
+                liveVirtualizer = new Virtualizer(0, sessionId);
+                liveVirtualizer.setStrength((short) 550);
+                liveVirtualizer.setEnabled(true);
+            } catch (RuntimeException exception) {
+                android.util.Log.w("Bittergiggle", "Espacialização em tempo real indisponível.", exception);
+                releaseEffect(liveVirtualizer);
+                liveVirtualizer = null;
+            }
+        }
+
+        if ((mode & (BittergiggleVoiceEffects.DSP_DISTORTION
+                | BittergiggleVoiceEffects.DSP_BITCRUSH
+                | BittergiggleVoiceEffects.DSP_ROBOT)) != 0) {
+            try {
+                liveLoudnessEnhancer = new LoudnessEnhancer(sessionId);
+                liveLoudnessEnhancer.setTargetGain(
+                        (mode & BittergiggleVoiceEffects.DSP_DISTORTION) != 0 ? 900 : 450);
+                liveLoudnessEnhancer.setEnabled(true);
+            } catch (RuntimeException exception) {
+                android.util.Log.w("Bittergiggle", "Realce de áudio indisponível.", exception);
+                releaseEffect(liveLoudnessEnhancer);
+                liveLoudnessEnhancer = null;
+            }
+        }
+    }
+
+    private int getLiveEqualizerLevel(
+            int frequencyHz, int mode, BittergiggleVoiceEffects.Preset preset
+    ) {
+        int level = 0;
+        if ((mode & BittergiggleVoiceEffects.DSP_RADIO) != 0
+                || (mode & BittergiggleVoiceEffects.DSP_MEGAPHONE) != 0) {
+            level = frequencyHz < 350 || frequencyHz > 3600 ? -1200 : 650;
+        } else if ((mode & BittergiggleVoiceEffects.DSP_BAND_PASS) != 0) {
+            level = frequencyHz < 250 || frequencyHz > 5000 ? -1000 : 450;
+        } else if ((mode & BittergiggleVoiceEffects.DSP_LOW_PASS) != 0
+                || (mode & BittergiggleVoiceEffects.DSP_UNDERWATER) != 0) {
+            level = frequencyHz > 2400 ? -1400 : (frequencyHz < 180 ? 250 : 0);
+        } else if ((mode & BittergiggleVoiceEffects.DSP_ROBOT) != 0) {
+            level = frequencyHz < 250 ? -900
+                    : (frequencyHz < 5000 ? 750 : -250);
+        } else if ((mode & BittergiggleVoiceEffects.DSP_BITCRUSH) != 0) {
+            level = frequencyHz > 900 && frequencyHz < 7000 ? 550 : -150;
+        } else if ((mode & BittergiggleVoiceEffects.DSP_DISTORTION) != 0) {
+            level = frequencyHz < 700 ? 700 : 250;
+        }
+        if (preset.musicStyle) level = (int) Math.round(level * 0.72d);
+        return level;
+    }
+
+    private void releaseLiveAudioEffects() {
+        releaseEffect(liveEqualizer);
+        releaseEffect(liveBassBoost);
+        releaseEffect(livePresetReverb);
+        releaseEffect(liveVirtualizer);
+        releaseEffect(liveLoudnessEnhancer);
+        liveEqualizer = null;
+        liveBassBoost = null;
+        livePresetReverb = null;
+        liveVirtualizer = null;
+        liveLoudnessEnhancer = null;
+    }
+
+    private void releaseEffect(android.media.audiofx.AudioEffect effect) {
+        if (effect == null) return;
+        try { effect.setEnabled(false); } catch (RuntimeException ignored) { }
+        try { effect.release(); } catch (RuntimeException ignored) { }
     }
 
     private MediaPlayer createVoiceEffectPlayer(File source) throws IOException {
@@ -1784,6 +1978,7 @@ public final class MainActivity extends Activity {
         // always resumes immediately, even when the previous track was paused.
         pauseBundledMusicPlayers();
         releaseVoiceEffectPlayer();
+        releaseLiveAudioEffects();
         selectedVoiceEffectId = "normal";
         reverseAudioEnabled = !reverseAudioEnabled;
         userPausedPlayback = false;
@@ -1803,9 +1998,12 @@ public final class MainActivity extends Activity {
         if (target == null) return false;
         try {
             PlaybackParams parameters = target.getPlaybackParams();
-            parameters.setSpeed(speed);
-            // Keep the original musical pitch while changing playback speed.
-            parameters.setPitch(1.0f);
+            BittergiggleVoiceEffects.Preset preset = (target == player && !reverseAudioEnabled)
+                    ? getSelectedVoiceEffect() : BittergiggleVoiceEffects.get("normal");
+            float effectRate = preset.tempo * preset.rate;
+            parameters.setSpeed(Math.max(0.25f, Math.min(4.0f, speed * effectRate)));
+            float pitch = (float) Math.pow(2.0d, preset.pitchSemiTones / 12.0d);
+            parameters.setPitch(Math.max(0.5f, Math.min(2.0f, pitch)));
             target.setPlaybackParams(parameters);
             return true;
         } catch (IllegalStateException | IllegalArgumentException exception) {
@@ -1821,8 +2019,7 @@ public final class MainActivity extends Activity {
     private boolean setPlaybackSpeed(float speed) {
         float safeSpeed = normalizePlaybackSpeed(speed);
         if (!applyPlaybackSpeed(player, safeSpeed)
-                || !applyPlaybackSpeed(reversePlayer, safeSpeed)
-                || (voiceEffectPlayer != null && !applyPlaybackSpeed(voiceEffectPlayer, safeSpeed))) return false;
+                || !applyPlaybackSpeed(reversePlayer, safeSpeed)) return false;
 
         playbackSpeed = safeSpeed;
         getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
@@ -1950,6 +2147,37 @@ public final class MainActivity extends Activity {
         );
     }
 
+    private void updateAlignmentFrameColor() {
+        if (artworkFrame == null) return;
+        GradientDrawable frame = new GradientDrawable();
+        frame.setShape(GradientDrawable.RECTANGLE);
+        frame.setColor(Color.TRANSPARENT);
+        frame.setStroke(dp(4), alignmentFrameColor);
+        artworkFrame.setBackground(frame);
+        artworkFrame.invalidate();
+    }
+
+    private void setAlignmentFrameColor(int color) {
+        alignmentFrameColor = color;
+        getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+                .edit().putInt(PREFERENCE_ALIGNMENT_FRAME_COLOR, color).apply();
+        updateAlignmentFrameColor();
+        updateSettingsAlignmentFrameToggleButton();
+    }
+
+    private String getAlignmentFrameColorName() {
+        if (alignmentFrameColor == Color.rgb(255, 139, 0)) return "Laranja";
+        if (alignmentFrameColor == Color.rgb(255, 220, 0)) return "Amarelo";
+        if (alignmentFrameColor == Color.rgb(38, 190, 75)) return "Verde";
+        if (alignmentFrameColor == Color.rgb(25, 116, 255)) return "Azul";
+        if (alignmentFrameColor == Color.rgb(76, 55, 190)) return "Índigo";
+        if (alignmentFrameColor == Color.rgb(151, 52, 210)) return "Violeta";
+        if (alignmentFrameColor == Color.rgb(0, 200, 210)) return "Ciano";
+        if (alignmentFrameColor == Color.rgb(255, 90, 170)) return "Rosa";
+        if (alignmentFrameColor == Color.WHITE) return "Branco";
+        return "Vermelho";
+    }
+
     private void updateAlignmentFrameVisibility() {
         if (artworkFrame == null) return;
         artworkFrame.setVisibility(showRedAlignmentFrame ? View.VISIBLE : View.GONE);
@@ -1958,7 +2186,8 @@ public final class MainActivity extends Activity {
     private void updateSettingsAlignmentFrameToggleButton() {
         if (settingsAlignmentFrameToggleButton == null) return;
         settingsAlignmentFrameToggleButton.setText(
-                "🔴 Moldura vermelha: " + (showRedAlignmentFrame ? "LIGADA" : "DESLIGADA")
+                "🟥 Moldura " + getAlignmentFrameColorName() + ": "
+                        + (showRedAlignmentFrame ? "LIGADA" : "DESLIGADA")
         );
         settingsAlignmentFrameToggleButton.setContentDescription(
                 "Alternar moldura vermelha de alinhamento"
@@ -2296,10 +2525,10 @@ public final class MainActivity extends Activity {
         String imageLabel;
         if (intelligentDownload) {
             imageLabel = "Inteligente-" + (inverted ? "Espelhada" : "Normal")
-                    + (withAlignmentFrame ? "-Moldura-Vermelha" : "");
+                    + (withAlignmentFrame ? "-Moldura-" + getAlignmentFrameColorName() : "");
         } else {
             imageLabel = withAlignmentFrame
-                    ? "Com-Moldura-Vermelha" + (inverted ? "-Invertida" : "")
+                    ? "Com-Moldura-" + getAlignmentFrameColorName() + (inverted ? "-Invertida" : "")
                     : (inverted ? "Invertida" : "Original");
         }
         String filename = "Bittergiggle-Imagem-" + imageLabel + "-"
@@ -2319,7 +2548,7 @@ public final class MainActivity extends Activity {
                 exportBitmap = framedBitmap;
 
                 Paint alignmentPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                alignmentPaint.setColor(Color.RED);
+                alignmentPaint.setColor(alignmentFrameColor);
                 alignmentPaint.setStyle(Paint.Style.STROKE);
                 alignmentPaint.setStrokeWidth(Math.max(4f, framedBitmap.getWidth() * 0.005f));
                 float halfStroke = alignmentPaint.getStrokeWidth() / 2f;
@@ -2724,6 +2953,7 @@ public final class MainActivity extends Activity {
                 ? BittergiggleVoiceEffects.get("normal") : getSelectedVoiceEffect();
         boolean mirrored = reverseAudioEnabled && invertArtworkWithAudio;
         boolean includeFrame = showRedAlignmentFrame;
+        int selectedFrameColor = alignmentFrameColor;
         int selectedArtwork = getArtworkResource(artworkVariant);
         int selectedAudio = reversed
                 ? R.raw.bittergiggle_download_reverse
@@ -2746,6 +2976,7 @@ public final class MainActivity extends Activity {
                 SmartMediaExporter.createSmartVideo(
                         getApplicationContext(), selectedArtwork, mirrored, includeFrame,
                         selectedAudio, selectedSpeed,
+                        selectedFrameColor,
                         voiceEffect.pitchSemiTones, voiceEffect.tempo, voiceEffect.rate,
                         voiceEffect.dspMode, output,
                         (stage, percent) -> updateSmartExportProgress(stage, percent)
@@ -6067,6 +6298,7 @@ public final class MainActivity extends Activity {
         abandonAudioFocus();
         stopBundledMusicPlayers();
         releaseVoiceEffectPlayer();
+        releaseLiveAudioEffects();
         if (player != null) {
             player.release();
             player = null;
