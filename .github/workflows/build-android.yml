@@ -166,6 +166,20 @@ jobs:
           set -euo pipefail
           archive="$RUNNER_TEMP/VoiceChanger.zip"
           url="https://github.com/$GITHUB_REPOSITORY/releases/download/v1.5.41/VoiceChanger.zip"
+          echo "Checking the VoiceChanger title resolver against the previously failing tagged MP3..."
+          python3 - <<'PY'
+          import runpy
+          identify_title = runpy.run_path("scripts/import_voice_effects.py")["identify_title"]
+          cases = {
+              "Robô sarcástico 04/12/2026 16:06": "sarcastic_robot",
+              "Robô": "robot",
+              "Grande robô": "big_robot",
+          }
+          for title, expected_id in cases.items():
+              actual_id = identify_title(title)[1]
+              assert actual_id == expected_id, f"{title!r}: expected {expected_id}, got {actual_id}"
+              print(f"PASS: {title!r} -> voice_{actual_id}.mp3")
+          PY
           echo "Downloading the original pre-rendered audio archive from the v1.5.41 Release asset..."
           curl --fail --location --retry 4 --retry-all-errors --retry-delay 3 "$url" --output "$archive"
           size="$(stat -c '%s' "$archive")"
@@ -251,7 +265,7 @@ jobs:
           test -s "$apk" && test -s "$idsig"
           test "$(stat -c '%s' "$apk")" -ge 2000000
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.bittergiggle.android' versionCode='62' versionName='1.5.42'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android' versionCode='63' versionName='1.5.42'" "$RUNNER_TEMP/badging.txt"
           grep -Fq "sdkVersion:'23'" "$RUNNER_TEMP/badging.txt"
           grep -Fq "targetSdkVersion:'36'" "$RUNNER_TEMP/badging.txt"
           python3 - "$apk" <<'PY'

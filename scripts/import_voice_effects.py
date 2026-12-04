@@ -81,13 +81,27 @@ NORMALIZED = {normalize(name): (name, resource_id) for name, resource_id in EXPE
 
 def identify_title(title: str) -> tuple[str, str]:
     normalized = normalize(title)
-    matches = []
-    for key, value in NORMALIZED.items():
-        if normalized == key or normalized.startswith(key + " "):
-            matches.append(value)
-    if len(matches) != 1:
-        raise RuntimeError(f"ID3 title não reconhecido ou ambíguo: {title!r}")
-    return matches[0]
+
+    # Prefer an exact match. Some VoiceChanger MP3 tags append a timestamp
+    # after the effect name (for example, "Robô sarcástico 04/12/2026 16:06").
+    exact = [value for key, value in NORMALIZED.items() if normalized == key]
+    if len(exact) == 1:
+        return exact[0]
+
+    # Several valid names share a prefix ("Robô" / "Robô sarcástico").
+    # Choose the longest matching catalog name so the longer effect wins.
+    candidates = [
+        (len(key), value)
+        for key, value in NORMALIZED.items()
+        if normalized.startswith(key + " ")
+    ]
+    if candidates:
+        longest = max(length for length, _ in candidates)
+        best = [value for length, value in candidates if length == longest]
+        if len(best) == 1:
+            return best[0]
+
+    raise RuntimeError(f"ID3 title não reconhecido ou ambíguo: {title!r}")
 
 def read_title(mp3_path: Path, ffprobe: str) -> str:
     result = subprocess.run(
