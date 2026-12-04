@@ -72,31 +72,31 @@ public final class BittergiggleVoiceEffects {
 
         add(all, "helium", "Hélio", "Voz", 10, 1.02f, 1.04f, DSP_TREMOLO, false, false);
         add(all, "hexafluoride", "Hexafluoreto", "Voz", -5, 0.98f, 0.92f, DSP_LOW_PASS | DSP_WOBBLE, false, false);
-        add(all, "robot", "Robô", "Voz", 0, 1, 1, DSP_ROBOT, false, false);
-        add(all, "big_robot", "Grande robô", "Voz", -7, 0.96f, 0.90f, DSP_ROBOT | DSP_DISTORTION, false, false);
-        add(all, "cave", "Caverna", "Ambiente", -1, 1, 1, DSP_REVERB | DSP_ECHO, false, false);
+        add(all, "robot", "Robô", "Voz", -3, 1, 0.96f, DSP_ROBOT, false, false);
+        add(all, "big_robot", "Grande robô", "Voz", -9, 0.93f, 0.88f, DSP_ROBOT | DSP_DISTORTION, false, false);
+        add(all, "cave", "Caverna", "Ambiente", -2, 0.98f, 0.97f, DSP_REVERB | DSP_ECHO, false, false);
         add(all, "deep_voice", "Voz grave", "Voz", -8, 1, 0.96f, DSP_LOW_PASS, false, false);
 
         add(all, "monster", "Monstro", "Voz", -6, 0.92f, 0.88f, DSP_DISTORTION | DSP_ROBOT, false, false);
         add(all, "little_creature", "Criaturinha", "Voz", 6, 1.10f, 1.08f, DSP_TREMOLO, false, false);
-        add(all, "optimus_robot", "Optimus Robô", "Voz", -3, 1, 1, DSP_ROBOT | DSP_ECHO, false, false);
-        add(all, "telephone", "Telefone", "Rádio e comunicação", 0, 1, 1, DSP_BAND_PASS, false, false);
+        add(all, "optimus_robot", "Optimus Robô", "Voz", -4, 0.98f, 0.96f, DSP_ROBOT | DSP_ECHO, false, false);
+        add(all, "telephone", "Telefone", "Rádio e comunicação", -3, 1, 0.96f, DSP_BAND_PASS, false, false);
         add(all, "nervous", "Nervoso", "Voz", 3, 1.10f, 1.08f, DSP_TREMOLO | DSP_WOBBLE, false, false);
         add(all, "extraterrestrial", "Extraterrestre", "Voz", 8, 1.02f, 1, DSP_ROBOT | DSP_FLANGER, false, false);
 
-        add(all, "cathedral", "Catedral", "Ambiente", 0, 1, 1, DSP_REVERB, false, false);
+        add(all, "cathedral", "Catedral", "Ambiente", -2, 0.98f, 0.98f, DSP_REVERB, false, false);
         add(all, "cyborg", "Cyborg", "Voz", -2, 1, 1, DSP_ROBOT | DSP_BITCRUSH, false, false);
         add(all, "poltergeist", "Poltergeist", "Ambiente", 4, 1, 1, DSP_ECHO | DSP_FLANGER, false, false);
         add(all, "singing_squirrels", "Esquilos cantores", "Voz", 9, 1.03f, 1.02f, DSP_REVERB, false, false);
-        add(all, "android", "Android", "Voz", -1, 1, 1, DSP_ROBOT | DSP_BITCRUSH, false, false);
+        add(all, "android", "Android", "Voz", -2, 0.98f, 0.96f, DSP_ROBOT | DSP_BITCRUSH, false, false);
         add(all, "skull_mask", "Máscara de caveira", "Voz", -5, 0.96f, 0.94f, DSP_LOW_PASS | DSP_REVERB, false, false);
         add(all, "drunk", "Bêbado", "Voz", 1, 1.08f, 1.03f, DSP_WOBBLE | DSP_FLANGER, false, false);
 
         add(all, "giant", "Gigante", "Voz", -6, 0.90f, 0.88f, DSP_LOW_PASS, false, false);
         add(all, "squirrel", "Esquilo", "Voz", 10, 1.08f, 1.08f, DSP_TREMOLO, false, false);
         add(all, "dark_cyborg", "Ciborgue das trevas", "Voz", -8, 0.96f, 0.92f, DSP_ROBOT | DSP_DISTORTION, false, false);
-        add(all, "grand_canyon", "Grand Canyon", "Ambiente", 0, 1, 1, DSP_ECHO | DSP_REVERB, false, false);
-        add(all, "old_radio", "Rádio antigo", "Rádio e comunicação", 0, 1, 1, DSP_RADIO | DSP_BITCRUSH, false, false);
+        add(all, "grand_canyon", "Grand Canyon", "Ambiente", -2, 1, 0.96f, DSP_ECHO | DSP_REVERB, false, false);
+        add(all, "old_radio", "Rádio antigo", "Rádio e comunicação", -3, 0.96f, 0.94f, DSP_RADIO | DSP_BITCRUSH, false, false);
         add(all, "zombie", "Zumbi", "Voz", -6, 0.92f, 0.90f, DSP_LOW_PASS | DSP_DISTORTION, false, false);
         add(all, "child", "Criança", "Voz", 5, 1.04f, 1.03f, 0, false, false);
 
@@ -108,10 +108,10 @@ public final class BittergiggleVoiceEffects {
         add(all, "retraction", "Retração", "Voz", -5, 0.90f, 0.88f, DSP_ECHO | DSP_WOBBLE, false, false);
         add(all, "devil", "Diabo", "Voz", -10, 0.92f, 0.86f, DSP_DISTORTION | DSP_REVERB, false, false);
 
-        add(all, "megaphone", "Megafone", "Rádio e comunicação", 0, 1, 1, DSP_MEGAPHONE, false, false);
-        add(all, "fan", "Ventilador", "Ambiente", 0, 1, 1, DSP_TREMOLO, false, false);
+        add(all, "megaphone", "Megafone", "Rádio e comunicação", -1, 1.02f, 0.96f, DSP_MEGAPHONE, false, false);
+        add(all, "fan", "Ventilador", "Ambiente", 2, 1.04f, 1.02f, DSP_TREMOLO, false, false);
         add(all, "sarcastic_robot", "Robô sarcástico", "Voz", -1, 1, 1, DSP_ROBOT | DSP_FLANGER, false, false);
-        add(all, "8bit", "8-bit", "Voz", 0, 1, 1, DSP_BITCRUSH, false, false);
+        add(all, "8bit", "8-bit", "Voz", 2, 1.06f, 1.04f, DSP_BITCRUSH, false, false);
         add(all, "alien", "Alien", "Voz", 7, 1, 1, DSP_ROBOT | DSP_FLANGER, false, false);
         add(all, "small_alien", "Pequeno alien", "Voz", 12, 1.04f, 1.03f, DSP_ROBOT | DSP_TREMOLO, false, false);
         add(all, "villain", "Vilão", "Voz", -6, 0.98f, 0.94f, DSP_DISTORTION | DSP_REVERB, false, false);
@@ -127,14 +127,14 @@ public final class BittergiggleVoiceEffects {
         // The PDF labels these rows with a music-note badge. They remain available
         // in a separate section and are implemented as tonal/rhythm processing of
         // the same source track (not as copied songs or prerecorded files).
-        add(all, "summer_rhythms", "Summer Rhythms", "Estilos musicais", 1, 1.03f, 1, DSP_TREMOLO | DSP_REVERB, false, true);
-        add(all, "synthwave_chords", "Synthwave Chords", "Estilos musicais", 0, 0.98f, 0.98f, DSP_REVERB | DSP_FLANGER, false, true);
-        add(all, "electrifying_beats", "Electrifying Beats", "Estilos musicais", 0, 1.05f, 1, DSP_TREMOLO | DSP_DISTORTION, false, true);
-        add(all, "time_twist_tunes", "Time-Twist Tunes", "Estilos musicais", 3, 1.14f, 1.08f, DSP_ECHO | DSP_WOBBLE, false, true);
-        add(all, "cyber_hip_hop", "Cyber Hip-Hop", "Estilos musicais", -2, 1, 0.98f, DSP_LOW_PASS | DSP_BITCRUSH, false, true);
-        add(all, "infinite_party", "Infinite Party", "Estilos musicais", 2, 1.06f, 1.02f, DSP_ECHO | DSP_TREMOLO, false, true);
-        add(all, "astral_sunset_joyride", "Astral Sunset Joyride", "Estilos musicais", 0, 0.96f, 0.96f, DSP_REVERB | DSP_FLANGER, false, true);
-        add(all, "happy_dance", "Happy Dance", "Estilos musicais", 4, 1.10f, 1.08f, DSP_TREMOLO | DSP_ROTATE, false, true);
+        add(all, "summer_rhythms", "Summer Rhythms", "Estilos musicais", 2, 1.10f, 1.03f, DSP_TREMOLO | DSP_REVERB, false, true);
+        add(all, "synthwave_chords", "Synthwave Chords", "Estilos musicais", 2, 1.06f, 1.02f, DSP_REVERB | DSP_FLANGER, false, true);
+        add(all, "electrifying_beats", "Electrifying Beats", "Estilos musicais", 3, 1.14f, 1.04f, DSP_TREMOLO | DSP_DISTORTION, false, true);
+        add(all, "time_twist_tunes", "Time-Twist Tunes", "Estilos musicais", 5, 1.18f, 1.08f, DSP_ECHO | DSP_WOBBLE, false, true);
+        add(all, "cyber_hip_hop", "Cyber Hip-Hop", "Estilos musicais", -5, 0.94f, 0.94f, DSP_LOW_PASS | DSP_BITCRUSH, false, true);
+        add(all, "infinite_party", "Infinite Party", "Estilos musicais", 4, 1.16f, 1.06f, DSP_ECHO | DSP_TREMOLO, false, true);
+        add(all, "astral_sunset_joyride", "Astral Sunset Joyride", "Estilos musicais", -3, 0.92f, 0.94f, DSP_REVERB | DSP_FLANGER, false, true);
+        add(all, "happy_dance", "Happy Dance", "Estilos musicais", 6, 1.20f, 1.10f, DSP_TREMOLO | DSP_ROTATE, false, true);
 
         ALL = Collections.unmodifiableList(all);
         ArrayList<Preset> voice = new ArrayList<>();
