@@ -571,6 +571,25 @@ jobs:
           script: bash scripts/android_install_smoke_test.sh
 
 
+      - name: Install and launch on Android 15 with 16 KB memory pages
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis_ps16k
+          arch: x86_64
+          profile: pixel_2
+          avd-name: Bittergiggle16kInstallTest
+          force-avd-creation: true
+          cores: 2
+          ram-size: 4096M
+          heap-size: 512M
+          disk-size: 4G
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect -no-metrics -camera-back none
+          disable-linux-hw-accel: false
+          disable-animations: true
+          script: bash scripts/android_install_16kb_smoke_test.sh
+
       - name: Generate complete native Android PDF documentation
         env:
           BITTERGIGGLE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
