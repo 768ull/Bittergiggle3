@@ -694,9 +694,9 @@ jobs:
           notes="$RUNNER_TEMP/release-notes.md"
           cat > "$notes" <<'EOF'
           ## Bittergiggle for Android, Google TV, Android TV and Googlebook — 1.5.41
-- Live voice-effect switching now pauses the active track before applying the new profile, then restarts that same track; if Android rejects the playback parameters, the app stops rather than falsely playing the clean original under an effect label.
-- Strengthened the pitch/rate signatures for all eight music styles and made their combined equalizer curves additive, so flags such as reverb, flanger, echo and wobble are no longer dropped by the previous exclusive branch logic.
-- Every non-Normal voice preset now has a detectable pitch or rate change in addition to the optional Android audio effects.
+          - Live voice-effect switching now pauses the active track before applying the new profile, then restarts that same track; if Android rejects the playback parameters, the app stops rather than falsely playing the clean original under an effect label.
+          - Strengthened the pitch/rate signatures for all eight music styles and made their combined equalizer curves additive, so flags such as reverb, flanger, echo and wobble are no longer dropped by the previous exclusive branch logic.
+          - Every non-Normal voice preset now has a detectable pitch or rate change in addition to the optional Android audio effects.
           - Voice-effect preview now applies immediately to the already loaded MediaPlayer; switching profiles no longer waits for AAC encoding or starts a second preview track.
           - Rebuilt 64-bit SoundTouch native libraries with 16 KB ELF segment alignment and kept them uncompressed/page-aligned in the APK for compatibility with both 4 KB and 16 KB Android devices.
           - The public release contains the installable APK only; the V4 .idsig sidecar is retained in build artifacts/documentation and is not an app package to install separately.
