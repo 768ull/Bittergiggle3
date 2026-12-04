@@ -229,7 +229,7 @@ jobs:
           test -s "$apk" && test -s "$idsig"
           test "$(stat -c '%s' "$apk")" -ge 2000000
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.bittergiggle.android' versionCode='59' versionName='1.5.39'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android' versionCode='60' versionName='1.5.39'" "$RUNNER_TEMP/badging.txt"
           grep -Fq "sdkVersion:'23'" "$RUNNER_TEMP/badging.txt"
           grep -Fq "targetSdkVersion:'36'" "$RUNNER_TEMP/badging.txt"
           if grep -Fq "application-debuggable" "$RUNNER_TEMP/badging.txt"; then
