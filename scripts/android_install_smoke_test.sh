@@ -5,7 +5,7 @@ APK="app/build/outputs/apk/release/app-release.apk"
 PACKAGE="com.bittergiggle.android"
 
 test -s "$APK"
-adb install -r "$APK"
+adb install --no-incremental -r "$APK"
 adb shell cmd package list packages | grep -Fx "package:$PACKAGE"
 adb shell monkey -p "$PACKAGE" 1
 
