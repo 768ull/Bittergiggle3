@@ -1,0 +1,27 @@
+TUTORIAL DO BITTERGIGGLE ANDROID — ATUALIZAÇÕES
+
+Esta página é mantida no repositório em TUTORIAL-ANDROID.txt. O GitHub Actions copia o arquivo para dentro de cada APK durante a compilação, portanto a página do aplicativo acompanha as alterações feitas neste documento.
+
+FERRAMENTAS E CORES DA MOLDURA
+Abra Ferramentas e toque em “Trocar cores da moldura”. As dez opções de cor aparecem dentro desse submenu: vermelho, laranja, amarelo, verde, azul, índigo, violeta, ciano, rosa e branco. A cor selecionada é salva no aparelho. Para voltar, use “Voltar para Ferramentas”; o X fecha o seletor.
+
+TROCAR IMAGEM
+Em Ferramentas, abra “Trocar imagem” e selecione uma das quatro artes. O botão “Voltar para Ferramentas” retorna diretamente ao menu anterior, sem fechar o conjunto de ferramentas.
+
+CONFIGURAÇÕES COM ROLAGEM
+O painel Configurações possui uma área rolável vertical. Deslize para cima ou para baixo dentro do conteúdo para acessar todas as opções. O X no cabeçalho fecha o painel.
+
+NOVA INTERFACE DE VELOCIDADE
+O botão de relógio abre um painel verde escuro com contorno, no mesmo estilo dos outros menus do Bittergiggle. Escolha uma das velocidades disponíveis. O X fecha sem alterar a velocidade atual.
+
+COMPORTAMENTO DOS MENUS
+Tocar no fundo escurecido ou em uma área vazia não fecha mais a janela. Para fechar um menu, use o X do cabeçalho. Quando uma opção abre um submenu, use o botão de retorno exibido nesse submenu para voltar à tela anterior.
+
+EFEITOS DE ÁUDIO
+O menu 🎭 oferece Normal, 47 efeitos de voz, oito estilos musicais e Para trás. Os 55 efeitos e estilos são arquivos de áudio individuais incluídos dentro do APK. As faixas pré-renderizadas foram convertidas para AAC-LC M4A em bitrate maior e niveladas em duas passagens para reduzir diferenças de volume entre efeitos. O ajuste de loudness usa alvo de -18 LUFS e pico verdadeiro máximo de -1,5 dBTP. O aplicativo mantém o número de canais e valida a duração durante a compilação.
+
+PLAYER E VELOCIDADE
+A troca entre os efeitos carregados não depende de uma conversão de áudio feita no aparelho. A velocidade escolhida continua sendo aplicada ao player ativo. A faixa Normal permanece disponível e Para trás continua usando a trilha reproduzida na direção invertida.
+
+ATUALIZAÇÃO AUTOMÁTICA
+Não edite o texto desta página somente dentro do código Java. Faça as alterações neste arquivo versionado. O workflow o copia para app/src/main/assets/tutorial-android.txt e verifica que o conteúdo dentro do APK corresponde exatamente ao arquivo do repositório.

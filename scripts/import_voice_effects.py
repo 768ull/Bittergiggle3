@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -141,18 +142,50 @@ def probe_audio(path: Path, ffprobe: str) -> tuple[int, int, int, float, str]:
         bitrate = int(path.stat().st_size * 8 / duration)
     return channels, sample_rate, bitrate, duration, str(stream.get("codec_name") or "")
 
+def measure_loudness(path: Path, ffmpeg: str) -> dict[str, float] | None:
+    """Measure integrated loudness and true peak for a two-pass, low-distortion encode."""
+    result = subprocess.run([
+        ffmpeg, "-hide_banner", "-nostats", "-i", str(path),
+        "-map", "0:a:0", "-af",
+        "loudnorm=I=-18:TP=-1.5:LRA=50:print_format=json",
+        "-f", "null", "-"
+    ], check=True, capture_output=True, text=True)
+    match = re.search(r'\{\s*"input_i".*?\}', result.stderr, re.DOTALL)
+    if not match:
+        raise RuntimeError(f"FFmpeg não retornou medições de loudness para {path.name}")
+    data = json.loads(match.group(0))
+
+    def finite_number(key: str) -> float | None:
+        raw = data.get(key)
+        if key == "input_lra" and str(raw).casefold() in {"-inf", "inf", "nan"}:
+            return 0.0
+        try:
+            value = float(raw)
+        except (TypeError, ValueError):
+            return None
+        return value if math.isfinite(value) else None
+
+    measured = {
+        "input_i": finite_number("input_i"),
+        "input_tp": finite_number("input_tp"),
+        "input_lra": finite_number("input_lra"),
+        "input_thresh": finite_number("input_thresh"),
+        "target_offset": finite_number("target_offset"),
+    }
+    if any(value is None for value in measured.values()):
+        # Completely silent or malformed source: avoid introducing artificial gain.
+        return None
+    return {key: float(value) for key, value in measured.items()}
+
+
 def target_aac_bitrate(resource_id: str, channels: int, source_bitrate: int) -> int:
+    """Use a higher AAC bitrate to avoid the audible artefacts of the earlier low-rate encode."""
     is_music = resource_id in MUSIC_STYLE_IDS
-    # Keep stereo intact so effects with reverb/spatial character are not collapsed.
-    base = (112_000 if channels == 2 else 80_000) if is_music else (
-        80_000 if channels == 2 else 56_000
-    )
-    # Avoid expanding an unusually low-bitrate source; keep a small safety margin
-    # below its measured average bitrate while respecting practical AAC-LC floors.
-    minimum = 40_000 if channels == 2 else 28_000
-    if source_bitrate > 0:
-        base = min(base, max(minimum, int(source_bitrate * 0.88)))
-    return base
+    if is_music:
+        return 192_000 if channels == 2 else 160_000
+    return 160_000 if channels == 2 else 128_000
+
+
 
 def main() -> None:
     parser = argparse.ArgumentParser()
@@ -206,9 +239,28 @@ def main() -> None:
                 safe_sample_rate = min(48000, max(8000, sample_rate or 44100))
                 converted_path.unlink(missing_ok=True)
 
+                # A fixed gain is measured for the whole track, then applied in a
+                # second pass. This levels the preset-to-preset volume without
+                # real-time pumping or aggressive dynamic compression.
+                loudness = measure_loudness(source_path, args.ffmpeg)
+                if loudness is None:
+                    audio_filter = "alimiter=limit=0.841395:level=false"
+                    print(f"WARNING: {display_name} has no usable loudness measurement; limiting peaks only.")
+                else:
+                    audio_filter = (
+                        "loudnorm=I=-18:TP=-1.5:LRA=50:"
+                        f"measured_I={loudness['input_i']:.2f}:"
+                        f"measured_TP={loudness['input_tp']:.2f}:"
+                        f"measured_LRA={loudness['input_lra']:.2f}:"
+                        f"measured_thresh={loudness['input_thresh']:.2f}:"
+                        f"offset={loudness['target_offset']:.2f}:"
+                        "linear=true:print_format=summary"
+                    )
+
                 subprocess.run([
                     args.ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
                     "-i", str(source_path), "-map", "0:a:0", "-vn",
+                    "-af", audio_filter,
                     "-c:a", "aac", "-profile:a", "aac_low",
                     "-b:a", str(target_bitrate),
                     "-ac", str(channels), "-ar", str(safe_sample_rate),
@@ -246,7 +298,8 @@ def main() -> None:
                 print(
                     f"[{index:02d}/{len(mp3_entries)}] {display_name}: "
                     f"{source_size:,} -> {converted_size:,} bytes; "
-                    f"AAC-LC {target_bitrate // 1000} kbps, {channels}ch"
+                    f"AAC-LC {target_bitrate // 1000} kbps, {channels}ch; "
+                    f"-18 LUFS / -1.5 dBTP"
                 )
 
     missing = sorted(set(EXPECTED.values()) - set(imported))

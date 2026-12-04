@@ -1,8 +1,8 @@
-name: Build Bittergiggle Android and Googlebook 1.5.42
+name: Build Bittergiggle Android and Googlebook 1.5.43
 
 # Serialize Android releases so one run cannot publish stale APK files over another.
 concurrency:
-  group: bittergiggle-android-googlebook-1.5.42-${{ github.ref }}
+  group: bittergiggle-android-googlebook-1.5.43-${{ github.ref }}
   cancel-in-progress: false
 
 on:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Publish the validated 1.5.42 APK as a GitHub Release"
+        description: "Publish the validated 1.5.43 APK as a GitHub Release"
         required: true
         type: boolean
         default: true
@@ -189,6 +189,15 @@ jobs:
           [[ "$count" -eq 55 ]] || { echo "::error::Expected 55 compressed AAC/M4A resources, got $count."; exit 1; }
           echo "Verified $count independent pre-rendered AAC-LC M4A resources."
           
+      - name: Embed the repository-maintained Android tutorial in the APK
+        run: |
+          set -euo pipefail
+          test -s TUTORIAL-ANDROID.txt
+          mkdir -p app/src/main/assets
+          install -m 0644 TUTORIAL-ANDROID.txt app/src/main/assets/tutorial-android.txt
+          cmp TUTORIAL-ANDROID.txt app/src/main/assets/tutorial-android.txt
+          echo "Repository tutorial embedded into the Android APK."
+
       - name: Restore new Bittergiggle3 APK signing key from repository Actions secrets
         shell: bash
         env:
@@ -265,9 +274,12 @@ jobs:
           test -s "$apk" && test -s "$idsig"
           test "$(stat -c '%s' "$apk")" -ge 2000000
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.bittergiggle.android' versionCode='63' versionName='1.5.42'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android' versionCode='64' versionName='1.5.43'" "$RUNNER_TEMP/badging.txt"
           grep -Fq "sdkVersion:'23'" "$RUNNER_TEMP/badging.txt"
           grep -Fq "targetSdkVersion:'36'" "$RUNNER_TEMP/badging.txt"
+          unzip -p "$apk" assets/tutorial-android.txt > "$RUNNER_TEMP/embedded-tutorial.txt"
+          cmp TUTORIAL-ANDROID.txt "$RUNNER_TEMP/embedded-tutorial.txt"
+          grep -Fq "Atualizações" "$RUNNER_TEMP/embedded-tutorial.txt"
           python3 - "$apk" <<'PY'
           import sys, zipfile, struct
           apk = sys.argv[1]
@@ -646,23 +658,23 @@ jobs:
             --repo-root . \
             --apk "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk" \
             --idsig "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig" \
-            --output "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.42-Documentacao-Completa.pdf" \
-            --bundle "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.42-Fontes-e-Midias.zip"
-          test -s "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.42-Documentacao-Completa.pdf"
-          test -s "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.42-Fontes-e-Midias.zip"
-          ls -lh "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.42-Documentacao-Completa.pdf" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.42-Fontes-e-Midias.zip"
+            --output "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.43-Documentacao-Completa.pdf" \
+            --bundle "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.43-Fontes-e-Midias.zip"
+          test -s "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.43-Documentacao-Completa.pdf"
+          test -s "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.43-Fontes-e-Midias.zip"
+          ls -lh "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.43-Documentacao-Completa.pdf" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.43-Fontes-e-Midias.zip"
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: Bittergiggle-Android-Googlebook-1.5.42
+          name: Bittergiggle-Android-Googlebook-1.5.43
           path: |
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Googlebook-Android.apk
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig
             ${{ runner.temp }}/bittergiggle-output/SHA256SUMS.txt
             ${{ runner.temp }}/bittergiggle-output/APK-SHA256.txt
-            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android-1.5.42-Documentacao-Completa.pdf
-            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android-1.5.42-Fontes-e-Midias.zip
+            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android-1.5.43-Documentacao-Completa.pdf
+            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android-1.5.43-Fontes-e-Midias.zip
           if-no-files-found: error
           retention-days: 30
 
@@ -725,22 +737,28 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Publish Release v1.5.42
+      - name: Publish Release v1.5.43
         if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/googlebook-support') || inputs.publish_release }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="v1.5.42"
+          tag="v1.5.43"
           files=(
             "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk"
             "$RUNNER_TEMP/bittergiggle-output/APK-SHA256.txt"
-            "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.42-Documentacao-Completa.pdf"
-            "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.42-Fontes-e-Midias.zip"
+            "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.43-Documentacao-Completa.pdf"
+            "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.43-Fontes-e-Midias.zip"
           )
           notes="$RUNNER_TEMP/release-notes.md"
           cat > "$notes" <<'EOF'
-          ## Bittergiggle for Android, Google TV, Android TV and Googlebook — 1.5.42
+          ## Bittergiggle for Android, Google TV, Android TV and Googlebook — 1.5.43
+          - The alignment-frame color choices now live inside their own 🎨 TROCAR CORES DA MOLDURA submenu in Ferramentas; they no longer occupy the tools menu directly.
+          - Configurações now has a real vertical scroll area and a fixed close control, so the text and options remain reachable on short screens.
+          - Replaced the frosted-glass speed selector with the same dark green, bordered menu style used by the rest of the application.
+          - Tapping outside a menu no longer dismisses it. The X in the menu header closes the window; the image selector also has a direct VOLTAR PARA FERRAMENTAS action.
+          - Added TUTORIAL-ANDROID.txt as the versioned source of the in-app “Atualizações” tutorial page. The workflow copies it into app/src/main/assets on every build and verifies the exact embedded bytes before publishing.
+          - Re-encoded all 55 pre-rendered voice/music tracks using higher AAC-LC bitrates and two-pass loudness normalization (-18 LUFS, -1.5 dBTP) to reduce track-to-track volume jumps and encoding artefacts while keeping the source channel count and duration.
           - Live voice-effect switching now pauses the active track before applying the new profile, then restarts that same track; if Android rejects the playback parameters, the app stops rather than falsely playing the clean original under an effect label.
           - Strengthened the pitch/rate signatures for all eight music styles and made their combined equalizer curves additive, so flags such as reverb, flanger, echo and wobble are no longer dropped by the previous exclusive branch logic.
           - Every non-Normal voice preset now has a detectable pitch or rate change in addition to the optional Android audio effects.
@@ -773,8 +791,8 @@ jobs:
           - Com a repetição desligada, cada faixa toca uma vez e para ao terminar. O botão e o painel 📊 Media Player continuam disponíveis; somente o contador “REPETE EM” e a explicação do reinício automático ficam ocultos. A barra, o tempo decorrido e a duração continuam visíveis.
           - Ao reativar a repetição depois do fim da faixa, a música recomeça e volta a repetir.
           - O antigo botão ⏪ virou 🎭: menu com todos os nomes de efeitos de voz do PDF, mais Normal, Para trás e oito estilos musicais.
-          - VoiceChanger 2.1.0 / SoundTouch 2.4.1 processa tom, ritmo e taxa; filtros DSP próprios do Bittergiggle complementam robô, eco, catedral, telefone, rádio, vocoder, megafone, 8-bit, água, tremolo, flanger e outros timbres.
-          - O efeito selecionado transforma a trilha original localmente, sem um arquivo de áudio pré-gravado por efeito. Para trás continua sendo a faixa invertida e pode espelhar a imagem.
+          - Os 55 efeitos e estilos musicais são arquivos AAC-LC M4A pré-renderizados e individuais dentro do APK; o usuário troca de faixa imediatamente, sem processamento SoundTouch em tempo real. SoundTouch/JNI permanece no projeto para compatibilidade com os componentes nativos.
+          - Cada efeito selecionado reproduz seu próprio arquivo pré-renderizado; Normal usa a trilha principal e Para trás continua sendo a trilha invertida, podendo espelhar a imagem.
           - Downloads inteligentes e tradicionais podem gerar áudio M4A e vídeo MP4 com o efeito atual; os arquivos pré-gerados tradicionais continuam disponíveis.
           - As duas direções da trilha continuam usando a mesma velocidade selecionada no controle ⏱️.
           - A trilha sonora continua tocando ao navegar pelas páginas e abrir recursos da Web, sem pausa automática por perda de foco ou abertura do visualizador de arquivos.
@@ -816,9 +834,9 @@ jobs:
             if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fxq "Bittergiggle-Googlebook-Android.apk.idsig"; then
               gh release delete-asset "$tag" "Bittergiggle-Googlebook-Android.apk.idsig" --yes --repo "$GITHUB_REPOSITORY"
             fi
-            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.42" --notes-file "$notes"
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.43" --notes-file "$notes"
           else
-            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.42" --notes-file "$notes"
+            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.43" --notes-file "$notes"
           fi
           # Download the public Release asset again and verify its exact bytes.
           roundtrip="$RUNNER_TEMP/release-roundtrip"
@@ -829,7 +847,7 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$roundtrip/Bittergiggle-Googlebook-Android.apk" > "$RUNNER_TEMP/release-roundtrip-signature.txt" 2>&1
           grep -Fq "Signer #1 certificate SHA-256 digest: cc1b9802d33f350af2944b151a1f2dfd7f82064fb872bb5d9d6a01b4d25e7a06" "$RUNNER_TEMP/release-roundtrip-signature.txt"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$roundtrip/Bittergiggle-Googlebook-Android.apk" > "$RUNNER_TEMP/release-roundtrip-badging.txt"
-          grep -Fq "package: name='com.bittergiggle.android' versionCode='63' versionName='1.5.42'" "$RUNNER_TEMP/release-roundtrip-badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android' versionCode='63' versionName='1.5.43'" "$RUNNER_TEMP/release-roundtrip-badging.txt"
           echo "RELEASE_APK_ROUNDTRIP_INTEGRITY_OK"
 
       - name: Remove temporary private source and signing files

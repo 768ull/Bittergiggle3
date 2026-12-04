@@ -80,10 +80,12 @@ import android.widget.VideoView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -175,6 +177,7 @@ public final class MainActivity extends Activity {
     private int artworkVariant;
     private FrameLayout rootLayout;
     private FrameLayout speedMenuOverlay;
+    private FrameLayout alignmentFrameColorsOverlay;
     private FrameLayout artworkDownloadMenuOverlay;
     private FrameLayout settingsOverlay;
     private Button exitButton;
@@ -682,96 +685,81 @@ public final class MainActivity extends Activity {
         }
 
         FrameLayout overlay = new FrameLayout(this);
-        overlay.setBackgroundColor(Color.TRANSPARENT);
+        overlay.setBackgroundColor(Color.argb(205, 0, 0, 0));
         overlay.setClickable(true);
         overlay.setFocusable(true);
         overlay.setContentDescription("Menu de velocidade do áudio");
-        overlay.setOnClickListener(view -> dismissPlaybackSpeedMenu());
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(false);
-        scroll.setVerticalScrollBarEnabled(false);
-        scroll.setHorizontalScrollBarEnabled(false);
-        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        scroll.setBackgroundColor(Color.TRANSPARENT);
-        scroll.setOnClickListener(view -> {
-            // Consume taps on the panel surface without dismissing the menu.
-        });
+        overlay.setOnClickListener(view -> { });
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(6), dp(6), dp(6), dp(6));
-        panel.setClickable(true);
-        panel.setOnClickListener(view -> {
-            // Keep taps inside the glass panel from reaching the dismiss layer.
-        });
-
-        GradientDrawable glassBackground = new GradientDrawable(
+        panel.setPadding(dp(14), dp(12), dp(14), dp(12));
+        GradientDrawable panelBackground = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[] {
-                        // Lower alpha keeps the original still artwork clearly visible
-                        // through the dark green-tinted glass panel.
-                        Color.argb(112, 25, 39, 29),
-                        Color.argb(94, 8, 15, 10)
-                }
+                new int[]{Color.rgb(35, 49, 39), Color.rgb(12, 19, 14)}
         );
-        glassBackground.setCornerRadius(dp(11));
-        glassBackground.setStroke(Math.max(1, dp(1)), Color.argb(100, 245, 255, 245));
-        panel.setBackground(glassBackground);
-        panel.setElevation(dp(10));
+        panelBackground.setCornerRadius(dp(14));
+        panelBackground.setStroke(Math.max(1, dp(1)), Color.argb(175, 220, 235, 222));
+        panel.setBackground(panelBackground);
+        panel.setElevation(dp(16));
+        panel.setClickable(true);
+        panel.setOnClickListener(view -> { });
 
-        // Header and options are regular views inside this Activity, not Android popup UI.
-        TextView menuTitle = new TextView(this);
-        menuTitle.setText("⏱️ Velocidade do áudio");
-        menuTitle.setTextColor(Color.WHITE);
-        menuTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        menuTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        menuTitle.setGravity(Gravity.CENTER_VERTICAL);
-        menuTitle.setIncludeFontPadding(false);
-        menuTitle.setPadding(dp(8), 0, dp(8), 0);
-        panel.addView(menuTitle, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(30)
-        ));
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = new TextView(this);
+        title.setText("⏱️ VELOCIDADE DO ÁUDIO");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setIncludeFontPadding(false);
+        header.addView(title, new LinearLayout.LayoutParams(0, dp(42), 1f));
 
+        Button close = createMediaButton("×", "Fechar menu de velocidade");
+        close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
+        header.addView(close, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        close.setOnClickListener(view -> dismissPlaybackSpeedMenu());
+        panel.addView(header);
+
+        TextView description = new TextView(this);
+        description.setText("Escolha a velocidade de reprodução. A alteração vale para a trilha original, invertida e para o efeito selecionado.");
+        description.setTextColor(Color.rgb(205, 219, 208));
+        description.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        description.setPadding(0, 0, 0, dp(7));
+        panel.addView(description);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(true);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setScrollbarFadingEnabled(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        LinearLayout options = new LinearLayout(this);
+        options.setOrientation(LinearLayout.VERTICAL);
         for (int i = 0; i < PLAYBACK_SPEEDS.length; i++) {
-            panel.addView(createSpeedOptionRow(i), new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    dp(36)
-            ));
+            options.addView(createSpeedOptionRow(i), new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(42)));
         }
+        scroll.addView(options, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
+        panel.addView(scroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        scroll.addView(panel, new ScrollView.LayoutParams(
-                ScrollView.LayoutParams.MATCH_PARENT,
-                ScrollView.LayoutParams.WRAP_CONTENT
-        ));
+        int screenWidth = rootLayout.getWidth() > 0
+                ? rootLayout.getWidth() : getResources().getDisplayMetrics().widthPixels;
+        int screenHeight = rootLayout.getHeight() > 0
+                ? rootLayout.getHeight() : getResources().getDisplayMetrics().heightPixels;
+        int menuWidth = Math.min(dp(390), Math.max(dp(270), screenWidth - dp(28)));
+        int menuHeight = Math.min(dp(470), Math.max(dp(230), screenHeight - dp(32)));
+        overlay.addView(panel, new FrameLayout.LayoutParams(
+                menuWidth, menuHeight, Gravity.CENTER));
 
-        int screenHeight = rootLayout.getHeight();
-        int availableHeight = screenHeight > 0 ? screenHeight - dp(112) : dp(280);
-        int menuHeight = Math.max(dp(160), Math.min(dp(320), availableHeight));
-        FrameLayout.LayoutParams menuParams = new FrameLayout.LayoutParams(
-                dp(190),
-                menuHeight,
-                Gravity.TOP | Gravity.END
-        );
-        menuParams.topMargin = dp(106);
-        menuParams.setMarginEnd(dp(10));
-
-        overlay.addView(scroll, menuParams);
         speedMenuOverlay = overlay;
         rootLayout.addView(overlay, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-        ));
-        requestTelevisionFocus(findFirstFocusable(scroll));
-
-        // A subtle backdrop softening on Android 12+ completes the frosted-glass look.
-        // Older Android versions still get the translucent panel without unsupported APIs.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && artwork != null) {
-            artwork.setRenderEffect(RenderEffect.createBlurEffect(
-                    dp(4), dp(4), Shader.TileMode.CLAMP
-            ));
-        }
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        requestTelevisionFocus(findFirstFocusable(options));
     }
 
     private View createSpeedOptionRow(int index) {
@@ -850,9 +838,6 @@ public final class MainActivity extends Activity {
                 rootLayout.removeView(speedMenuOverlay);
             }
             speedMenuOverlay = null;
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && artwork != null) {
-            artwork.setRenderEffect(null);
         }
         requestTelevisionFocus(speedButton);
     }
@@ -1014,7 +999,7 @@ public final class MainActivity extends Activity {
         overlay.setClickable(true);
         overlay.setFocusable(true);
         overlay.setContentDescription("Escolher imagem da tela inicial");
-        overlay.setOnClickListener(view -> dismissArtworkSwitchMenu());
+        overlay.setOnClickListener(view -> { });
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -1081,6 +1066,18 @@ public final class MainActivity extends Activity {
         closeUpBlackParams.topMargin = dp(6);
         panel.addView(closeUpBlack, closeUpBlackParams);
 
+        Button backToTools = createMediaButton("‹  VOLTAR PARA FERRAMENTAS",
+                "Voltar ao menu de ferramentas sem alterar a imagem selecionada");
+        backToTools.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        LinearLayout.LayoutParams backToToolsParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(42));
+        backToToolsParams.topMargin = dp(8);
+        panel.addView(backToTools, backToToolsParams);
+        backToTools.setOnClickListener(view -> {
+            dismissArtworkSwitchMenu();
+            showToolsMenu();
+        });
+
         int availableWidth = rootLayout.getWidth() > 0
                 ? rootLayout.getWidth() - dp(24) : dp(340);
         int panelWidth = Math.min(dp(460), Math.max(dp(270), availableWidth));
@@ -1106,6 +1103,139 @@ public final class MainActivity extends Activity {
         requestTelevisionFocus(toolsButton);
     }
 
+    private void showAlignmentFrameColorsMenu() {
+        if (isClosing || rootLayout == null || alignmentFrameColorsOverlay != null) return;
+
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.argb(205, 0, 0, 0));
+        overlay.setClickable(true);
+        overlay.setFocusable(true);
+        overlay.setOnClickListener(view -> { });
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(14), dp(12), dp(14), dp(12));
+        GradientDrawable panelBackground = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.rgb(35, 49, 39), Color.rgb(12, 19, 14)}
+        );
+        panelBackground.setCornerRadius(dp(14));
+        panelBackground.setStroke(Math.max(1, dp(1)), Color.argb(175, 220, 235, 222));
+        panel.setBackground(panelBackground);
+        panel.setElevation(dp(16));
+        panel.setClickable(true);
+        panel.setOnClickListener(view -> { });
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = new TextView(this);
+        title.setText("🎨 TROCAR CORES DA MOLDURA");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        header.addView(title, new LinearLayout.LayoutParams(0, dp(42), 1f));
+
+        Button close = createMediaButton("×", "Fechar seletor de cores");
+        close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
+        header.addView(close, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        close.setOnClickListener(view -> dismissAlignmentFrameColorsMenu());
+        panel.addView(header);
+
+        TextView description = new TextView(this);
+        description.setText("As opções ficam aqui dentro. A cor escolhida é salva automaticamente.");
+        description.setTextColor(Color.rgb(205, 219, 208));
+        description.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        description.setPadding(0, 0, 0, dp(8));
+        panel.addView(description);
+
+        int[] frameColors = {
+                Color.rgb(244, 37, 37), Color.rgb(255, 139, 0), Color.rgb(255, 220, 0),
+                Color.rgb(38, 190, 75), Color.rgb(25, 116, 255), Color.rgb(76, 55, 190),
+                Color.rgb(151, 52, 210), Color.rgb(0, 200, 210), Color.rgb(255, 90, 170),
+                Color.WHITE
+        };
+        String[] frameColorNames = {
+                "Vermelho", "Laranja", "Amarelo", "Verde", "Azul",
+                "Índigo", "Violeta", "Ciano", "Rosa", "Branco"
+        };
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(true);
+        scroll.setScrollbarFadingEnabled(false);
+        LinearLayout colorList = new LinearLayout(this);
+        colorList.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < frameColors.length; i++) {
+            final int frameColor = frameColors[i];
+            final String frameColorName = frameColorNames[i];
+            Button choice = createMediaButton(
+                    (alignmentFrameColor == frameColor ? "✓  " : "   ") + "●  " + frameColorName,
+                    "Usar moldura " + frameColorName
+            );
+            choice.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            choice.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            choice.setPadding(dp(12), 0, dp(10), 0);
+            choice.setTextColor(Color.WHITE);
+            GradientDrawable choiceBackground = createControlBackground(
+                    Color.argb(55, Color.red(frameColor), Color.green(frameColor), Color.blue(frameColor)),
+                    alignmentFrameColor == frameColor ? Color.WHITE : frameColor
+            );
+            choiceBackground.setCornerRadius(dp(7));
+            choice.setBackground(choiceBackground);
+            LinearLayout.LayoutParams choiceParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(42));
+            choiceParams.bottomMargin = dp(5);
+            colorList.addView(choice, choiceParams);
+            choice.setOnClickListener(view -> {
+                setAlignmentFrameColor(frameColor);
+                dismissAlignmentFrameColorsMenu();
+                showAlignmentFrameColorsMenu();
+            });
+        }
+        scroll.addView(colorList, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
+        panel.addView(scroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        Button back = createMediaButton("‹  VOLTAR PARA FERRAMENTAS",
+                "Voltar ao menu de ferramentas");
+        back.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        LinearLayout.LayoutParams backParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(42));
+        backParams.topMargin = dp(8);
+        panel.addView(back, backParams);
+        back.setOnClickListener(view -> {
+            dismissAlignmentFrameColorsMenu();
+            showToolsMenu();
+        });
+
+        int screenWidth = rootLayout.getWidth() > 0
+                ? rootLayout.getWidth() : getResources().getDisplayMetrics().widthPixels;
+        int screenHeight = rootLayout.getHeight() > 0
+                ? rootLayout.getHeight() : getResources().getDisplayMetrics().heightPixels;
+        int menuWidth = Math.min(dp(420), Math.max(dp(270), screenWidth - dp(28)));
+        int menuHeight = Math.min(dp(560), Math.max(dp(250), screenHeight - dp(28)));
+        overlay.addView(panel, new FrameLayout.LayoutParams(
+                menuWidth, menuHeight, Gravity.CENTER));
+
+        alignmentFrameColorsOverlay = overlay;
+        rootLayout.addView(overlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        requestTelevisionFocus(findFirstFocusable(colorList));
+    }
+
+    private void dismissAlignmentFrameColorsMenu() {
+        if (alignmentFrameColorsOverlay != null) {
+            if (rootLayout != null && alignmentFrameColorsOverlay.getParent() == rootLayout) {
+                rootLayout.removeView(alignmentFrameColorsOverlay);
+            }
+            alignmentFrameColorsOverlay = null;
+        }
+        requestTelevisionFocus(toolsButton);
+    }
+
     private void showToolsMenu() {
         if (isClosing || rootLayout == null || toolsMenuOverlay != null) return;
 
@@ -1114,7 +1244,7 @@ public final class MainActivity extends Activity {
         overlay.setClickable(true);
         overlay.setFocusable(true);
         overlay.setContentDescription("Menu de ferramentas do Bittergiggle");
-        overlay.setOnClickListener(view -> dismissToolsMenu());
+        overlay.setOnClickListener(view -> { });
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -1155,50 +1285,21 @@ public final class MainActivity extends Activity {
         subtitle.setPadding(0, 0, 0, dp(8));
         panel.addView(subtitle);
 
-        TextView frameColorTitle = new TextView(this);
-        frameColorTitle.setText("COR DA MOLDURA DE ALINHAMENTO");
-        frameColorTitle.setTextColor(Color.rgb(220, 235, 222));
-        frameColorTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        frameColorTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        frameColorTitle.setPadding(0, dp(2), 0, dp(5));
-        panel.addView(frameColorTitle);
-        int[] frameColors = {
-                Color.rgb(244, 37, 37), Color.rgb(255, 139, 0), Color.rgb(255, 220, 0),
-                Color.rgb(38, 190, 75), Color.rgb(25, 116, 255), Color.rgb(76, 55, 190),
-                Color.rgb(151, 52, 210), Color.rgb(0, 200, 210), Color.rgb(255, 90, 170),
-                Color.WHITE
-        };
-        String[] frameColorNames = {
-                "Vermelho", "Laranja", "Amarelo", "Verde", "Azul",
-                "Índigo", "Violeta", "Ciano", "Rosa", "Branco"
-        };
-        for (int rowIndex = 0; rowIndex < 2; rowIndex++) {
-            LinearLayout colorRow = new LinearLayout(this);
-            colorRow.setOrientation(LinearLayout.HORIZONTAL);
-            colorRow.setGravity(Gravity.CENTER);
-            LinearLayout.LayoutParams colorRowParams = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, dp(38));
-            colorRowParams.bottomMargin = dp(4);
-            panel.addView(colorRow, colorRowParams);
-            for (int column = 0; column < 5; column++) {
-                final int colorIndex = rowIndex * 5 + column;
-                final int frameColor = frameColors[colorIndex];
-                Button swatch = createMediaButton("●", "Usar moldura " + frameColorNames[colorIndex]);
-                swatch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
-                swatch.setTextColor(frameColor);
-                GradientDrawable swatchBackground = createControlBackground(
-                        Color.argb(60, Color.red(frameColor), Color.green(frameColor), Color.blue(frameColor)),
-                        alignmentFrameColor == frameColor ? Color.WHITE : frameColor
-                );
-                swatchBackground.setCornerRadius(dp(7));
-                swatch.setBackground(swatchBackground);
-                LinearLayout.LayoutParams swatchParams = new LinearLayout.LayoutParams(0, dp(34), 1f);
-                swatchParams.leftMargin = dp(3);
-                swatchParams.rightMargin = dp(3);
-                colorRow.addView(swatch, swatchParams);
-                swatch.setOnClickListener(view -> setAlignmentFrameColor(frameColor));
-            }
-        }
+        Button frameColorsButton = createMediaButton(
+                "🎨  TROCAR CORES DA MOLDURA",
+                "Abrir o menu com as cores de alinhamento disponíveis"
+        );
+        frameColorsButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        frameColorsButton.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        frameColorsButton.setPadding(dp(12), dp(8), dp(12), dp(8));
+        LinearLayout.LayoutParams frameColorsParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(52));
+        frameColorsParams.bottomMargin = dp(8);
+        panel.addView(frameColorsButton, frameColorsParams);
+        frameColorsButton.setOnClickListener(view -> {
+            dismissToolsMenu();
+            showAlignmentFrameColorsMenu();
+        });
 
         Button switchArtwork = createMediaButton(
                 "🖼️  TROCAR IMAGEM",
@@ -1323,7 +1424,7 @@ public final class MainActivity extends Activity {
         overlay.setClickable(true);
         overlay.setFocusable(true);
         overlay.setContentDescription("Progresso em tempo real da música");
-        overlay.setOnClickListener(view -> dismissMusicProgressOverlay());
+        overlay.setOnClickListener(view -> { });
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -1624,7 +1725,7 @@ public final class MainActivity extends Activity {
         overlay.setBackgroundColor(Color.argb(210, 0, 0, 0));
         overlay.setClickable(true);
         overlay.setFocusable(true);
-        overlay.setOnClickListener(view -> dismissVoiceEffectsMenu());
+        overlay.setOnClickListener(view -> { });
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -1640,13 +1741,21 @@ public final class MainActivity extends Activity {
         panel.setClickable(true);
         panel.setOnClickListener(view -> { });
 
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = new TextView(this);
         title.setText("🎭 EFEITOS DE ÁUDIO");
         title.setTextColor(Color.WHITE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setPadding(0, 0, 0, dp(5));
-        panel.addView(title);
+        header.addView(title, new LinearLayout.LayoutParams(0, dp(42), 1f));
+        Button close = createMediaButton("×", "Fechar menu de efeitos de áudio");
+        close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
+        header.addView(close, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        close.setOnClickListener(view -> dismissVoiceEffectsMenu());
+        panel.addView(header);
 
         TextView description = new TextView(this);
         description.setText("Escolha um efeito e ouça a mudança imediatamente, sem gerar um arquivo de prévia. “Para trás” continua sendo o modo especial que também pode espelhar a imagem.");
@@ -1672,14 +1781,6 @@ public final class MainActivity extends Activity {
         scroll.addView(rows);
         panel.addView(scroll, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-
-        Button close = createMediaButton("FECHAR", "Fechar o menu de efeitos de áudio");
-        close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(40));
-        closeParams.topMargin = dp(8);
-        panel.addView(close, closeParams);
-        close.setOnClickListener(view -> dismissVoiceEffectsMenu());
 
         int width = Math.min(dp(isTelevisionDevice() ? 620 : 520),
                 getResources().getDisplayMetrics().widthPixels - dp(24));
@@ -1912,7 +2013,7 @@ public final class MainActivity extends Activity {
         overlay.setBackgroundColor(Color.argb(205, 0, 0, 0));
         overlay.setClickable(true);
         overlay.setFocusable(true);
-        overlay.setOnClickListener(view -> dismissArtworkDownloadMenu());
+        overlay.setOnClickListener(view -> { });
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -1928,13 +2029,21 @@ public final class MainActivity extends Activity {
         panel.setClickable(true);
         panel.setOnClickListener(view -> { });
 
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = new TextView(this);
-        title.setText("SALVAR IMAGEM");
+        title.setText("📷 SALVAR IMAGEM");
         title.setTextColor(Color.WHITE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setPadding(0, 0, 0, dp(10));
-        panel.addView(title);
+        header.addView(title, new LinearLayout.LayoutParams(0, dp(42), 1f));
+        Button close = createMediaButton("×", "Fechar menu de salvar imagem");
+        close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
+        header.addView(close, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        close.setOnClickListener(view -> dismissArtworkDownloadMenu());
+        panel.addView(header);
 
         Button original = createMediaButton("📷  IMAGEM ORIGINAL", "Salvar a imagem original");
         original.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
@@ -1969,14 +2078,6 @@ public final class MainActivity extends Activity {
             dismissArtworkDownloadMenu();
             requestMediaAction(ACTION_SAVE_ARTWORK_WITH_FRAME);
         });
-
-        Button cancel = createMediaButton("CANCELAR", "Fechar sem salvar a imagem");
-        cancel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        LinearLayout.LayoutParams cancelParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(42));
-        cancelParams.topMargin = dp(8);
-        panel.addView(cancel, cancelParams);
-        cancel.setOnClickListener(view -> dismissArtworkDownloadMenu());
 
         int width = Math.min(dp(420),
                 Math.max(dp(260), getResources().getDisplayMetrics().widthPixels - dp(32)));
@@ -2070,11 +2171,11 @@ public final class MainActivity extends Activity {
         overlay.setBackgroundColor(Color.argb(205, 0, 0, 0));
         overlay.setClickable(true);
         overlay.setFocusable(true);
-        overlay.setOnClickListener(view -> dismissSettingsMenu());
+        overlay.setOnClickListener(view -> { });
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(16), dp(14), dp(16), dp(14));
+        panel.setPadding(dp(16), dp(12), dp(16), dp(12));
         GradientDrawable background = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{Color.rgb(35, 49, 39), Color.rgb(12, 19, 14)}
@@ -2086,37 +2187,62 @@ public final class MainActivity extends Activity {
         panel.setClickable(true);
         panel.setOnClickListener(view -> { });
 
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = new TextView(this);
         title.setText("⚙️ CONFIGURAÇÕES");
         title.setTextColor(Color.WHITE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        panel.addView(title);
+        header.addView(title, new LinearLayout.LayoutParams(0, dp(42), 1f));
+        Button close = createMediaButton("×", "Fechar configurações");
+        close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
+        header.addView(close, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        close.setOnClickListener(view -> dismissSettingsMenu());
+        panel.addView(header);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(true);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setScrollbarFadingEnabled(false);
+        scroll.setScrollBarStyle(View.SCROLLBARS_INSIDE_INSET);
+        LinearLayout settingsContent = new LinearLayout(this);
+        settingsContent.setOrientation(LinearLayout.VERTICAL);
+        settingsContent.setPadding(0, dp(3), dp(4), dp(8));
+        scroll.addView(settingsContent, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
+        panel.addView(scroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         TextView description = new TextView(this);
-        description.setText("Personalize a tela principal: controle a repetição automática da música, a inversão da imagem junto com o áudio e a moldura vermelha de alinhamento.");
+        description.setText("Personalize a tela principal: repetição automática, inversão da imagem junto com o áudio e moldura de alinhamento. Deslize para cima ou para baixo para acessar todas as opções.");
         description.setTextColor(Color.rgb(220, 229, 221));
         description.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         description.setLineSpacing(dp(3), 1f);
         LinearLayout.LayoutParams descriptionParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        descriptionParams.topMargin = dp(8);
+        descriptionParams.topMargin = dp(6);
         descriptionParams.bottomMargin = dp(12);
-        panel.addView(description, descriptionParams);
+        settingsContent.addView(description, descriptionParams);
 
         settingsRepeatAudioToggleButton = createMediaButton(
                 "", "Alternar repetição automática da música");
         settingsRepeatAudioToggleButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        panel.addView(settingsRepeatAudioToggleButton, new LinearLayout.LayoutParams(
+        settingsContent.addView(settingsRepeatAudioToggleButton, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
         updateSettingsRepeatAudioToggleButton();
         settingsRepeatAudioToggleButton.setOnClickListener(view ->
                 setRepeatAudioEnabled(!repeatAudioEnabled));
 
-        settingsArtworkToggleButton = createMediaButton("", "Alternar inversão da imagem junto com o áudio");
+        settingsArtworkToggleButton = createMediaButton(
+                "", "Alternar inversão da imagem junto com o áudio");
         settingsArtworkToggleButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        panel.addView(settingsArtworkToggleButton, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
+        LinearLayout.LayoutParams artworkParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
+        artworkParams.topMargin = dp(8);
+        settingsContent.addView(settingsArtworkToggleButton, artworkParams);
         updateSettingsArtworkToggleButton();
         settingsArtworkToggleButton.setOnClickListener(view -> {
             invertArtworkWithAudio = !invertArtworkWithAudio;
@@ -2129,12 +2255,12 @@ public final class MainActivity extends Activity {
         });
 
         settingsAlignmentFrameToggleButton = createMediaButton(
-                "", "Alternar moldura vermelha de alinhamento");
+                "", "Alternar moldura de alinhamento");
         settingsAlignmentFrameToggleButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         LinearLayout.LayoutParams alignmentFrameParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
         alignmentFrameParams.topMargin = dp(8);
-        panel.addView(settingsAlignmentFrameToggleButton, alignmentFrameParams);
+        settingsContent.addView(settingsAlignmentFrameToggleButton, alignmentFrameParams);
         updateSettingsAlignmentFrameToggleButton();
         settingsAlignmentFrameToggleButton.setOnClickListener(view -> {
             showRedAlignmentFrame = !showRedAlignmentFrame;
@@ -2147,28 +2273,23 @@ public final class MainActivity extends Activity {
         });
 
         TextView speedInfo = new TextView(this);
-        speedInfo.setText("⏱️ A velocidade da música continua disponível no botão de relógio.");
+        speedInfo.setText("⏱️ Para trocar a velocidade, use o botão de relógio na tela principal.");
         speedInfo.setTextColor(Color.rgb(190, 204, 193));
         speedInfo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        speedInfo.setPadding(0, dp(10), 0, dp(4));
-        panel.addView(speedInfo);
+        speedInfo.setPadding(0, dp(12), 0, dp(12));
+        settingsContent.addView(speedInfo);
 
-        Button close = createMediaButton("FECHAR", "Fechar configurações");
-        close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(42));
-        closeParams.topMargin = dp(10);
-        panel.addView(close, closeParams);
-        close.setOnClickListener(view -> dismissSettingsMenu());
-
-        int width = Math.min(dp(430),
-                Math.max(dp(270), getResources().getDisplayMetrics().widthPixels - dp(32)));
-        overlay.addView(panel, new FrameLayout.LayoutParams(
-                width, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        int screenWidth = rootLayout.getWidth() > 0
+                ? rootLayout.getWidth() : getResources().getDisplayMetrics().widthPixels;
+        int screenHeight = rootLayout.getHeight() > 0
+                ? rootLayout.getHeight() : getResources().getDisplayMetrics().heightPixels;
+        int width = Math.min(dp(430), Math.max(dp(270), screenWidth - dp(32)));
+        int height = Math.min(dp(590), Math.max(dp(235), screenHeight - dp(28)));
+        overlay.addView(panel, new FrameLayout.LayoutParams(width, height, Gravity.CENTER));
         settingsOverlay = overlay;
         rootLayout.addView(overlay, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        requestTelevisionFocus(settingsArtworkToggleButton);
+        requestTelevisionFocus(settingsRepeatAudioToggleButton);
     }
 
     private void dismissSettingsMenu() {
@@ -2236,12 +2357,20 @@ public final class MainActivity extends Activity {
         panel.setClickable(true);
         panel.setOnClickListener(view -> { /* keep taps inside the explanation */ });
 
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = new TextView(this);
         title.setText("📁 Permissão para salvar arquivos");
         title.setTextColor(Color.WHITE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        panel.addView(title);
+        header.addView(title, new LinearLayout.LayoutParams(0, dp(42), 1f));
+        Button close = createMediaButton("×", "Cancelar e fechar a explicação de armazenamento");
+        close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
+        header.addView(close, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        close.setOnClickListener(view -> cancelLegacyStoragePermissionRequest());
+        panel.addView(header);
 
         TextView message = new TextView(this);
         message.setText("Para salvar o arquivo solicitado em " + destination
@@ -2264,15 +2393,10 @@ public final class MainActivity extends Activity {
         actionsParams.topMargin = dp(14);
         panel.addView(actions, actionsParams);
 
-        Button cancel = createMediaButton("CANCELAR", "Cancelar a solicitação de permissão");
-        cancel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        actions.addView(cancel, new LinearLayout.LayoutParams(0, dp(42), 1f));
-        cancel.setOnClickListener(view -> cancelLegacyStoragePermissionRequest());
-
         Button continueButton = createMediaButton("CONTINUAR", "Continuar para a permissão do Android");
         continueButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        LinearLayout.LayoutParams continueParams = new LinearLayout.LayoutParams(0, dp(42), 1f);
-        continueParams.leftMargin = dp(8);
+        LinearLayout.LayoutParams continueParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(42));
         actions.addView(continueButton, continueParams);
         continueButton.setOnClickListener(view -> {
             dismissLegacyStoragePermissionExplanation();
@@ -2487,7 +2611,7 @@ public final class MainActivity extends Activity {
         overlay.setBackgroundColor(Color.argb(205, 0, 0, 0));
         overlay.setClickable(true);
         overlay.setFocusable(true);
-        overlay.setOnClickListener(view -> dismissAudioDownloadMenu());
+        overlay.setOnClickListener(view -> { });
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -2557,14 +2681,6 @@ public final class MainActivity extends Activity {
         panel.addView(scroll, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        Button cancel = createMediaButton("CANCELAR", "Fechar sem baixar");
-        cancel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        LinearLayout.LayoutParams cancelParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(40));
-        cancelParams.topMargin = dp(8);
-        panel.addView(cancel, cancelParams);
-        cancel.setOnClickListener(view -> dismissAudioDownloadMenu());
-
         int menuWidth = Math.min(dp(460),
                 Math.max(dp(270), getResources().getDisplayMetrics().widthPixels - dp(28)));
         int menuHeight = Math.min(dp(500),
@@ -2620,7 +2736,7 @@ public final class MainActivity extends Activity {
         overlay.setBackgroundColor(Color.argb(210, 0, 0, 0));
         overlay.setClickable(true);
         overlay.setFocusable(true);
-        overlay.setOnClickListener(view -> dismissVideoCustomizationMenu());
+        overlay.setOnClickListener(view -> { });
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -2636,14 +2752,21 @@ public final class MainActivity extends Activity {
         panel.setClickable(true);
         panel.setOnClickListener(view -> { });
 
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = new TextView(this);
         title.setText("PERSONALIZAR VÍDEO");
         title.setTextColor(Color.WHITE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setGravity(Gravity.CENTER_VERTICAL);
-        panel.addView(title, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(42)));
+        header.addView(title, new LinearLayout.LayoutParams(0, dp(42), 1f));
+        Button close = createMediaButton("×", "Fechar personalização de vídeo");
+        close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
+        header.addView(close, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        close.setOnClickListener(view -> dismissVideoCustomizationMenu());
+        panel.addView(header);
 
         TextView explanation = new TextView(this);
         explanation.setText("Escolha cada parte separadamente. A imagem pode ficar normal ou espelhada; o áudio pode ficar original ou reproduzido de trás para frente.");
@@ -2710,14 +2833,6 @@ public final class MainActivity extends Activity {
             dismissVideoCustomizationMenu();
             requestMediaAction(action);
         });
-
-        Button cancel = createMediaButton("CANCELAR", "Voltar sem salvar o vídeo");
-        cancel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        LinearLayout.LayoutParams cancelParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(42));
-        cancelParams.topMargin = dp(6);
-        panel.addView(cancel, cancelParams);
-        cancel.setOnClickListener(view -> dismissVideoCustomizationMenu());
 
         int menuWidth = Math.min(dp(460),
                 Math.max(dp(270), getResources().getDisplayMetrics().widthPixels - dp(28)));
@@ -3201,7 +3316,7 @@ public final class MainActivity extends Activity {
         overlay.setBackgroundColor(Color.argb(190, 0, 0, 0));
         overlay.setClickable(true);
         overlay.setFocusable(true);
-        overlay.setOnClickListener(view -> dismissCreatorLinksMenu());
+        overlay.setOnClickListener(view -> { });
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -3759,7 +3874,7 @@ public final class MainActivity extends Activity {
 
     private static final String[] CREATOR_TUTORIAL_SECTION_NAMES = {
             "Início", "Música", "Imagens", "Downloads",
-            "Ferramentas", "Navegador", "TV", "Config."
+            "Ferramentas", "Navegador", "TV", "Config.", "Atualizações"
     };
 
     private String getCreatorTutorialSectionTitle(int section) {
@@ -3771,6 +3886,7 @@ public final class MainActivity extends Activity {
             case 5: return "🌐 Navegador interno";
             case 6: return "📺 TV, teclado e controle remoto";
             case 7: return "⚙️ Configurações";
+            case 8: return "🆕 Atualizações e controles";
             case 0:
             default: return "🏠 Conhecendo a tela inicial";
         }
@@ -3780,20 +3896,21 @@ public final class MainActivity extends Activity {
         switch (section) {
             case 1:
                 return "⏸️ Pausar ou retomar a trilha.\n"
-                        + "🎭 O botão de efeitos abre Normal, todos os efeitos de voz do catálogo, os estilos musicais e Para trás. Para trás reproduz a música invertida e, quando a configuração de espelhamento está ligada, também espelha a imagem; os demais efeitos transformam o áudio original sem espelhar a arte.\n"
-                        + "⏱️ Abrir as velocidades disponíveis e escolher a velocidade da reprodução.\n"
+                        + "🎭 O botão de efeitos abre Normal, 47 efeitos de voz, oito estilos musicais e Para trás. As 55 faixas dos efeitos foram pré-renderizadas e ficam separadas dentro do APK; ao selecionar uma, o player carrega diretamente o arquivo correspondente.\n"
+                        + "⏱️ Abrir o menu de velocidade, com o mesmo painel verde dos outros menus, e escolher a velocidade da reprodução.\n"
                         + "🔁 Em ⚙️ Configurações, a repetição pode ser ligada ou desligada. Com o loop desligado, a faixa toca uma vez e para, mas o 📊 Media Player continua disponível; somente o contador REPETE EM e a explicação do loop ficam ocultos.";
             case 2:
                 return "📷 Na tela inicial, toque no botão de câmera para abrir SALVAR IMAGEM. As duas primeiras opções salvam a arte original ou invertida sem moldura. A nova opção 🟥 IMAGEM ATUAL + MOLDURA VERMELHA salva a arte que está selecionada na tela, com a borda vermelha de alinhamento incluída no próprio PNG. Se o áudio invertido também estiver espelhando a arte, a imagem exportada respeita essa orientação.\\n"
                         + "Os arquivos são salvos em Pictures/Bittergiggle. Segurar a foto principal não abre o menu de salvar; use sempre o botão 📷.\\n"
-                        + "Para trocar a arte que aparece na tela inicial, abra 🧰 Ferramentas e escolha 🖼️ Trocar imagem. Há quatro opções: arte original com os dois rostos divididos, braços abertos, close-up com fundo original e close-up com fundo preto. A escolha fica salva para a próxima abertura do aplicativo.";
+                        + "Para trocar a arte que aparece na tela inicial, abra 🧰 Ferramentas e escolha 🖼️ Trocar imagem. Há quatro opções: original, braços abertos, close-up com fundo original e close-up com fundo preto. A escolha fica salva. O botão VOLTAR PARA FERRAMENTAS retorna ao menu anterior sem precisar fechar tudo.";
             case 3:
                 return "⬇️ Na tela inicial, o botão de download oferece o 🧠 DOWNLOAD INTELIGENTE, que gera PNG, M4A e MP4 usando a arte, a direção e o efeito de voz selecionados, a velocidade atual, o espelhamento e a moldura configurados.\n"
                         + "🎭 O áudio inteligente e o vídeo inteligente aplicam o efeito de voz ou estilo musical escolhido no menu de efeitos. O Para trás usa a faixa invertida e pode espelhar a imagem.\n"
                         + "O DOWNLOAD TRADICIONAL mantém os MP3 e MP4 pré-gerados e também inclui ÁUDIO COM EFEITO ATUAL e VÍDEO COM EFEITO ATUAL. Os arquivos gerados são salvos em Downloads/Bittergiggle; a imagem fica em Pictures/Bittergiggle.";
             case 4:
-                return "🧰 O botão Ferramentas reúne recursos extras. O 📊 Media Player aparece como botão próprio na tela inicial somente quando a repetição da música está ligada em ⚙️ Configurações.\n"
-                        + "🖼️ TROCAR IMAGEM abre a seleção das quatro artes da tela inicial. 📀 BITTER GIGGLE DVD abre o protetor de tela: o letreiro começa branco e, a cada colisão, gera uma nova tonalidade com Color.HSVToColor, conversor de cores nativo do Android. Não há arquivo de paleta nem conexão com a internet; a sequência passa de 100 cores e não tem uma lista fixa. Como telas digitais usam RGB finito, tons iguais podem eventualmente se repetir.";
+                return "🧰 O botão Ferramentas reúne recursos extras. O 📊 Media Player aparece na tela inicial quando a repetição está ligada.\n"
+                        + "🎨 TROCAR CORES DA MOLDURA abre um submenu próprio com vermelho, laranja, amarelo, verde, azul, índigo, violeta, ciano, rosa e branco. A cor escolhida fica salva no aparelho.\n"
+                        + "🖼️ TROCAR IMAGEM abre a seleção das quatro artes da tela inicial. O botão VOLTAR PARA FERRAMENTAS retorna a este menu. 📀 BITTER GIGGLE DVD abre o protetor de tela com novas cores geradas pelo Android, sem conexão com a internet.";
             case 5:
                 return "🌐 Toque no botão do navegador para abrir páginas dentro do Bittergiggle. Digite um endereço ou uma pesquisa na barra e confirme em IR/GO.\n"
                         + "‹ volta à página anterior; › avança; ⌂ abre a página inicial do Google; ↻ atualiza; × fecha o navegador. O botão ↓ mostra os downloads do navegador. Arquivos baixados por ele ficam em Downloads/BG Download.\n"
@@ -3808,13 +3925,35 @@ public final class MainActivity extends Activity {
             case 7:
                 return "🔁 REPETIÇÃO DA MÚSICA: ligada, a faixa recomeça automaticamente quando termina e o 📊 Media Player aparece. Desligada, a música toca uma vez e o Media Player desaparece. A escolha fica salva no aparelho.\n"
                         + "🪞 A imagem principal também pode espelhar horizontalmente quando você ativa ⏪. Se desligar essa opção, o áudio ainda pode ser invertido, mas a imagem permanece no sentido normal.\n"
-                        + "🔴 MOLDURA VERMELHA liga ou desliga a borda de alinhamento ao redor da arte principal; a escolha fica guardada no aparelho.\\n"
-                        + "A velocidade da música é escolhida separadamente no botão ⏱️. A escolha da arte da tela inicial é feita em 🧰 Ferramentas → 🖼️ Trocar imagem.";
+                        + "🔴 MOLDURA DE ALINHAMENTO liga ou desliga a borda ao redor da arte principal; a cor é escolhida separadamente em 🧰 Ferramentas → 🎨 Trocar cores da moldura.\n"
+                        + "A velocidade é escolhida no botão ⏱️. As opções desta tela podem ser acessadas deslizando a área de Configurações para cima ou para baixo.";
+            case 8:
+                return readBundledTutorialUpdates();
             case 0:
             default:
                 return "A imagem principal fica no centro. Os controles ficam organizados em duas colunas laterais.\n"
                         + "Coluna esquerda: 🔗 links do criador, 🌐 navegador, 📘 tutorial, ⚙️ configurações, 📊 Media Player (quando a repetição está ligada) e 🧰 ferramentas.\n"
-                        + "Coluna direita: ❌ sair, ⏱️ velocidade, 📷 salvar imagem, ⬇️ baixar áudio/vídeo, ⏸️ pausar/retomar e ⏪ inverter o áudio. Toque em cada botão para abrir sua função.";
+                        + "Coluna direita: ❌ sair, ⏱️ velocidade, 📷 salvar imagem, ⬇️ baixar áudio/vídeo, ⏸️ pausar/retomar e ⏪ inverter o áudio.\n"
+                        + "Os menus não fecham mais quando você toca no fundo ou em uma área vazia; use o botão × no cabeçalho para fechar.";
+        }
+    }
+
+    private String readBundledTutorialUpdates() {
+        StringBuilder text = new StringBuilder();
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(getAssets().open("tutorial-android.txt"),
+                        java.nio.charset.StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (text.length() > 0) text.append('\n');
+                text.append(line);
+            }
+            return text.toString();
+        } catch (IOException error) {
+            android.util.Log.e("Bittergiggle",
+                    "Não foi possível ler o tutorial atualizado empacotado no APK.", error);
+            return "O tutorial atualizado não foi encontrado neste APK. "
+                    + "O arquivo TUTORIAL-ANDROID.txt é copiado automaticamente pelo workflow de compilação.";
         }
     }
 
@@ -3870,7 +4009,9 @@ public final class MainActivity extends Activity {
         creatorTutorialPageContent.addView(heading);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Ilustração com setas: veja onde ficam os controles desta parte.");
+        subtitle.setText(creatorTutorialSectionIndex >= 8
+                ? "Conteúdo lido de TUTORIAL-ANDROID.txt e atualizado automaticamente em cada APK."
+                : "Ilustração com setas: veja onde ficam os controles desta parte.");
         subtitle.setTextColor(Color.rgb(166, 194, 171));
         subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         subtitle.setPadding(dp(2), 0, dp(2), dp(6));
@@ -3880,6 +4021,7 @@ public final class MainActivity extends Activity {
         diagram.setContentDescription("Ilustração média da seção "
                 + CREATOR_TUTORIAL_SECTION_NAMES[creatorTutorialSectionIndex]
                 + ", com setas apontando para os controles.");
+        if (creatorTutorialSectionIndex >= 8) diagram.setVisibility(View.GONE);
         LinearLayout.LayoutParams diagramParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(148));
         diagramParams.bottomMargin = dp(8);
@@ -4081,11 +4223,11 @@ public final class MainActivity extends Activity {
             arrow(canvas, 65, 89, 125, 89, "1");
             card(canvas, 124, 23, 459, 166, Color.rgb(20, 29, 23), Color.rgb(93, 124, 98));
             text(canvas, "🧰 FERRAMENTAS", 143, 47, 15f, Color.WHITE, true);
-            card(canvas, 143, 61, 440, 108, Color.rgb(47, 68, 51), Color.rgb(138, 190, 144));
-            text(canvas, "🖼️ TROCAR IMAGEM", 160, 90, 13f, Color.WHITE, true);
-            text(canvas, "Próximas funções ficam aqui", 145, 139, 11f,
-                    Color.rgb(182, 205, 187), false);
-            arrow(canvas, 350, 114, 350, 108, "2");
+            card(canvas, 143, 58, 440, 100, Color.rgb(47, 68, 51), Color.rgb(138, 190, 144));
+            text(canvas, "🎨 TROCAR CORES", 160, 82, 12f, Color.WHITE, true);
+            card(canvas, 143, 108, 440, 151, Color.rgb(47, 68, 51), Color.rgb(138, 190, 144));
+            text(canvas, "🖼️ TROCAR IMAGEM", 160, 134, 12f, Color.WHITE, true);
+            arrow(canvas, 350, 157, 350, 151, "2");
         }
 
         private void drawBrowser(Canvas canvas) {
@@ -4132,7 +4274,7 @@ public final class MainActivity extends Activity {
                     Color.rgb(217, 231, 219), false);
             card(canvas, 122, 91, 430, 125, Color.rgb(45, 68, 50), Color.rgb(129, 185, 136));
             text(canvas, "LIGADO / DESLIGADO", 140, 113, 12f, Color.WHITE, true);
-            text(canvas, "⏱️ Velocidade fica no botão separado.", 122, 149, 10.5f,
+            text(canvas, "Deslize para ver todas as opções.", 122, 149, 10.5f,
                     Color.rgb(184, 204, 187), false);
             arrow(canvas, 430, 85, 430, 91, "2");
         }
@@ -4178,7 +4320,7 @@ public final class MainActivity extends Activity {
         overlay.setBackgroundColor(Color.argb(220, 0, 0, 0));
         overlay.setClickable(true);
         overlay.setFocusable(true);
-        overlay.setOnClickListener(view -> dismissCreatorTutorial());
+        overlay.setOnClickListener(view -> { });
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -4217,7 +4359,7 @@ public final class MainActivity extends Activity {
         creatorTutorialTabs = new LinearLayout(this);
         creatorTutorialTabs.setOrientation(LinearLayout.HORIZONTAL);
         String[] tabLabels = {"🏠 Início", "🎵 Música", "🖼️ Imagens", "⬇️ Downloads",
-                "🧰 Ferramentas", "🌐 Web", "📺 TV", "⚙️ Config."};
+                "🧰 Ferramentas", "🌐 Web", "📺 TV", "⚙️ Config.", "🆕 Atualizações"};
         for (int i = 0; i < tabLabels.length; i++) {
             final int section = i;
             TextView tab = new TextView(this);
@@ -4533,7 +4675,7 @@ public final class MainActivity extends Activity {
         overlay.setBackgroundColor(Color.argb(205, 0, 0, 0));
         overlay.setClickable(true);
         overlay.setFocusable(true);
-        overlay.setOnClickListener(view -> dismissCreatorImageDownloadDialog());
+        overlay.setOnClickListener(view -> { });
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -4675,17 +4817,6 @@ public final class MainActivity extends Activity {
             dismissCreatorImageDownloadDialog();
             requestCreatorWebDownload(displayUrl, userAgent, null, finalMimeType, displayFilename);
         });
-
-        Button cancel = createMediaButton("CANCELAR", "Cancelar o download da imagem");
-        cancel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        cancel.setMinHeight(dp(44));
-        cancel.setMinimumHeight(dp(44));
-        LinearLayout.LayoutParams cancelParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(44)
-        );
-        cancelParams.topMargin = dp(6);
-        panel.addView(cancel, cancelParams);
-        cancel.setOnClickListener(view -> dismissCreatorImageDownloadDialog());
 
         int panelWidth = Math.min(dp(480), Math.max(dp(270), rootLayout.getWidth() - dp(32)));
         overlay.addView(panel, new FrameLayout.LayoutParams(
@@ -5312,7 +5443,7 @@ public final class MainActivity extends Activity {
         overlay.setBackgroundColor(Color.argb(168, 0, 0, 0));
         overlay.setClickable(true);
         overlay.setFocusable(true);
-        overlay.setOnClickListener(view -> dismissCreatorDownloadPanel());
+        overlay.setOnClickListener(view -> { });
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
