@@ -186,6 +186,7 @@ public final class MainActivity extends Activity {
     private TextView musicProgressTrack;
     private TextView musicProgressElapsed;
     private TextView musicProgressRemaining;
+    private TextView musicProgressRepeatHint;
     private final Handler musicProgressHandler = new Handler(Looper.getMainLooper());
     private final Runnable musicProgressUpdater = new Runnable() {
         @Override
@@ -202,7 +203,6 @@ public final class MainActivity extends Activity {
     private Button settingsArtworkToggleButton;
     private Button settingsAlignmentFrameToggleButton;
     private Button settingsRepeatAudioToggleButton;
-    private TextView musicProgressLabel;
     private FrameLayout creatorLinksMenuOverlay;
     private FrameLayout creatorBrowserOverlay;
     private FrameLayout creatorTutorialOverlay;
@@ -524,8 +524,7 @@ public final class MainActivity extends Activity {
             addTelevisionControlLabel(screen, browserButton, "NAVEGADOR", true, 1);
             addTelevisionControlLabel(screen, tutorialButton, "TUTORIAL", true, 2);
             addTelevisionControlLabel(screen, settingsButton, "CONFIGURAÇÕES", true, 3);
-            musicProgressLabel = addTelevisionControlLabel(
-                    screen, musicProgressButton, "MEDIA PLAYER", true, 4);
+            addTelevisionControlLabel(screen, musicProgressButton, "MEDIA PLAYER", true, 4);
             addTelevisionControlLabel(screen, toolsButton, "FERRAMENTAS", true, 5);
             configureTelevisionFocusNavigation();
         }
@@ -549,7 +548,6 @@ public final class MainActivity extends Activity {
         );
         repeatAudioEnabled = preferences.getBoolean(PREFERENCE_REPEAT_AUDIO, true);
         updateAlignmentFrameVisibility();
-        updateMediaPlayerVisibility();
         artworkVariant = normalizeArtworkVariant(
                 preferences.getInt(PREFERENCE_ARTWORK_VARIANT, 0)
         );
@@ -1251,7 +1249,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showMusicProgressOverlay() {
-        if (!repeatAudioEnabled || isClosing || rootLayout == null || musicProgressOverlay != null) return;
+        if (isClosing || rootLayout == null || musicProgressOverlay != null) return;
 
         FrameLayout overlay = new FrameLayout(this);
         overlay.setBackgroundColor(Color.argb(185, 0, 0, 0));
@@ -1334,13 +1332,13 @@ public final class MainActivity extends Activity {
                 ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)));
         panel.addView(times);
 
-        TextView repeatHint = new TextView(this);
-        repeatHint.setText("A barra volta ao início automaticamente quando a trilha repetir.");
-        repeatHint.setTextColor(Color.rgb(192, 205, 194));
-        repeatHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        repeatHint.setGravity(Gravity.CENTER);
-        repeatHint.setPadding(0, dp(5), 0, 0);
-        panel.addView(repeatHint);
+        musicProgressRepeatHint = new TextView(this);
+        musicProgressRepeatHint.setText("A barra volta ao início automaticamente quando a trilha repetir.");
+        musicProgressRepeatHint.setTextColor(Color.rgb(192, 205, 194));
+        musicProgressRepeatHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        musicProgressRepeatHint.setGravity(Gravity.CENTER);
+        musicProgressRepeatHint.setPadding(0, dp(5), 0, 0);
+        panel.addView(musicProgressRepeatHint);
 
         int availableWidth = rootLayout.getWidth() > 0
                 ? rootLayout.getWidth() - dp(36) : dp(320);
@@ -1350,6 +1348,7 @@ public final class MainActivity extends Activity {
         overlay.addView(panel, panelParams);
 
         musicProgressOverlay = overlay;
+        updateMusicProgressRepeatVisibility();
         rootLayout.addView(overlay, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
@@ -1371,7 +1370,14 @@ public final class MainActivity extends Activity {
         musicProgressTrack = null;
         musicProgressElapsed = null;
         musicProgressRemaining = null;
+        musicProgressRepeatHint = null;
         if (settingsOverlay == null) requestTelevisionFocus(toolsButton);
+    }
+
+    private void updateMusicProgressRepeatVisibility() {
+        int visibility = repeatAudioEnabled ? View.VISIBLE : View.GONE;
+        if (musicProgressRemaining != null) musicProgressRemaining.setVisibility(visibility);
+        if (musicProgressRepeatHint != null) musicProgressRepeatHint.setVisibility(visibility);
     }
 
     private void updateMusicProgressDisplay() {
@@ -1479,7 +1485,7 @@ public final class MainActivity extends Activity {
                 .apply();
         setMusicPlayerLooping(player, repeatAudioEnabled);
         setMusicPlayerLooping(reversePlayer, repeatAudioEnabled);
-        updateMediaPlayerVisibility();
+        updateMusicProgressRepeatVisibility();
         updateSettingsRepeatAudioToggleButton();
 
         if (repeatAudioEnabled && soundtrackCompleted && !userPausedPlayback && !isClosing) {
@@ -1701,16 +1707,6 @@ public final class MainActivity extends Activity {
         );
     }
 
-    private void updateMediaPlayerVisibility() {
-        int visibility = repeatAudioEnabled ? View.VISIBLE : View.GONE;
-        if (musicProgressButton != null) musicProgressButton.setVisibility(visibility);
-        if (musicProgressLabel != null) musicProgressLabel.setVisibility(visibility);
-        if (!repeatAudioEnabled && musicProgressOverlay != null) {
-            dismissMusicProgressOverlay();
-        }
-        configureTelevisionFocusNavigation();
-    }
-
     private void showSettingsMenu() {
         if (isClosing || rootLayout == null || settingsOverlay != null) return;
         FrameLayout overlay = new FrameLayout(this);
@@ -1741,7 +1737,7 @@ public final class MainActivity extends Activity {
         panel.addView(title);
 
         TextView description = new TextView(this);
-        description.setText("Personalize a tela principal: controle a repetição da música e a exibição do Media Player, a inversão da imagem junto com o áudio e a moldura vermelha de alinhamento.");
+        description.setText("Personalize a tela principal: controle a repetição automática da música, a inversão da imagem junto com o áudio e a moldura vermelha de alinhamento.");
         description.setTextColor(Color.rgb(220, 229, 221));
         description.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         description.setLineSpacing(dp(3), 1f);
@@ -4960,7 +4956,7 @@ public final class MainActivity extends Activity {
                 + index * (isLargeScreenFormFactor() ? 58 : 52));
     }
 
-    private TextView addTelevisionControlLabel(
+    private void addTelevisionControlLabel(
             FrameLayout screen, View anchor, String labelText, boolean leftColumn, int index
     ) {
         TextView label = new TextView(this);
@@ -4984,21 +4980,12 @@ public final class MainActivity extends Activity {
             params.setMarginEnd(controlSideMargin() + controlButtonSize() + dp(12));
         }
         screen.addView(label, params);
-        return label;
     }
 
     private void configureTelevisionFocusNavigation() {
         if (!isTelevisionDevice()) return;
-        ArrayList<Button> leftButtons = new ArrayList<>();
-        leftButtons.add(linksButton);
-        leftButtons.add(browserButton);
-        leftButtons.add(tutorialButton);
-        leftButtons.add(settingsButton);
-        if (musicProgressButton != null && musicProgressButton.getVisibility() == View.VISIBLE) {
-            leftButtons.add(musicProgressButton);
-        }
-        leftButtons.add(toolsButton);
-        Button[] left = leftButtons.toArray(new Button[0]);
+        Button[] left = {linksButton, browserButton, tutorialButton, settingsButton,
+                musicProgressButton, toolsButton};
         Button[] right = {exitButton, speedButton, photoButton, downloadButton,
                 playPauseButton, reverseAudioButton};
         for (Button button : left) {

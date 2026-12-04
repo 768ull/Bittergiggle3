@@ -31,13 +31,13 @@ CREATOR_LINKS = [
 ]
 TUTORIAL = [
 ("Início","Abertura do aplicativo, imagem principal, moldura vermelha de alinhamento e barra de controles."),
-("Música","Pausar/retomar, alternar áudio original/invertido, velocidade e repetição configurável; Media Player disponível quando o loop está ligado."),
+("Música","Pausar/retomar, alternar áudio original/invertido, velocidade e repetição configurável; o Media Player permanece disponível e oculta apenas o contador de repetição quando o loop está desligado."),
 ("Imagens","Salvar a arte atual, espelhada, original, negativa e com a moldura vermelha incorporada."),
 ("Downloads","Baixar trilhas MP3 e vídeos MP4; combinações personalizadas de imagem e áudio."),
 ("Ferramentas","O modo BITTER GIGGLE DVD começa branco e calcula novas tonalidades a cada colisão usando Color.HSVToColor nativo do Android; funciona offline e não usa arquivo de paleta nem lista fixa de cores."),
 ("Navegador","Abrir páginas no navegador incorporado, endereço/pesquisa, navegação e limitações de login em iframe."),
 ("TV","Uso em Google TV/Android TV/Googlebook: foco, setas, OK/Enter e Voltar."),
-("Config.","Preferências do aplicativo, incluindo espelhamento sincronizado com a faixa invertida."),
+("Config.","Preferências do aplicativo, incluindo repetição automática da trilha e espelhamento sincronizado com a faixa invertida."),
 ]
 
 def run(args, cwd=None):
@@ -68,7 +68,7 @@ def add_page(canvas, doc):
     canvas.line(18*mm, h-15*mm, w-18*mm, h-15*mm)
     canvas.setFont("Helvetica",7)
     canvas.setFillColor(colors.HexColor("#566174"))
-    canvas.drawString(18*mm, h-11.5*mm, "BITTERGIGGLE ANDROID 1.5.35  |  DOCUMENTAÇÃO TÉCNICA")
+    canvas.drawString(18*mm, h-11.5*mm, "BITTERGIGGLE ANDROID 1.5.36  |  DOCUMENTAÇÃO TÉCNICA")
     canvas.drawRightString(w-18*mm, 10*mm, f"Página {doc.page}")
     canvas.restoreState()
 
@@ -115,7 +115,7 @@ def main():
             index.append(("release/"+p.name,p.stat().st_size,sha(p)))
         z.writestr("DOCUMENTATION-METADATA.json",json.dumps({
             "application":"Bittergiggle Android / Googlebook",
-            "version":"1.5.35","versionCode":56,"applicationId":"com.bittergiggle.android",
+            "version":"1.5.36","versionCode":56,"applicationId":"com.bittergiggle.android",
             "sourceCommit":run(["git","rev-parse","HEAD"],cwd=root),
             "workflowRun":os.environ.get("BITTERGIGGLE_RUN_URL",""),
             "generatedUtc":datetime.now(timezone.utc).isoformat(),
@@ -166,14 +166,14 @@ def main():
     styles.add(ParagraphStyle(name="Small",parent=styles["BodyText"],fontSize=7.5,leading=10))
     styles.add(ParagraphStyle(name="CodeX",fontName="Courier",fontSize=5.3,leading=6.3,leftIndent=3,spaceAfter=2))
     styles.add(ParagraphStyle(name="Tiny",parent=styles["BodyText"],fontSize=6.5,leading=8))
-    doc=SimpleDocTemplate(str(pdf),pagesize=A4,rightMargin=16*mm,leftMargin=16*mm,topMargin=21*mm,bottomMargin=17*mm,title="Bittergiggle Android 1.5.35 — documentação completa",author="Projeto Bittergiggle Android com assistência de ChatGPT",subject="Código, recursos, mídia, tutorial, workflow e pacote integral da versão nativa")
+    doc=SimpleDocTemplate(str(pdf),pagesize=A4,rightMargin=16*mm,leftMargin=16*mm,topMargin=21*mm,bottomMargin=17*mm,title="Bittergiggle Android 1.5.36 — documentação completa",author="Projeto Bittergiggle Android com assistência de ChatGPT",subject="Código, recursos, mídia, tutorial, workflow e pacote integral da versão nativa")
     story=[]
-    story += [Spacer(1,35*mm),Paragraph("BITTERGIGGLE",styles["CoverTitle"]),Paragraph("ANDROID NATIVO  |  GOOGLEBOOK  |  VERSÃO 1.5.35",styles["Sub"]),Spacer(1,12*mm)]
+    story += [Spacer(1,35*mm),Paragraph("BITTERGIGGLE",styles["CoverTitle"]),Paragraph("ANDROID NATIVO  |  GOOGLEBOOK  |  VERSÃO 1.5.36",styles["Sub"]),Spacer(1,12*mm)]
     story += [Paragraph("DOCUMENTAÇÃO TÉCNICA COMPLETA",styles["CoverTitle"]),Paragraph("Código-fonte • estrutura do repositório • imagens e ícones • tutorial • áudio e vídeo • origem dos recursos • workflow de compilação • assinatura • hashes",styles["Sub"]),Spacer(1,30*mm)]
     cover_rows=[
       ["Aplicativo", "Bittergiggle for Android / Googlebook"],
       ["Package ID", app_id.group(1) if app_id else "com.bittergiggle.android"],
-      ["Versão", (vn.group(1) if vn else "1.5.35")+"  |  versionCode "+(vc.group(1) if vc else "56")],
+      ["Versão", (vn.group(1) if vn else "1.5.36")+"  |  versionCode "+(vc.group(1) if vc else "56")],
       ["Commit fonte", commit],
       ["APK", apk.name+"  |  "+fmt_bytes(apk.stat().st_size)],
       ["SHA-256 APK", sha(apk)],
@@ -184,8 +184,8 @@ def main():
     def h(title): story.append(Paragraph(escape(title),styles["H1x"]))
     def p(txt): story.append(Paragraph(safe_para(txt),styles["BodyText"]));story.append(Spacer(1,4))
     h("1. Escopo, versão e identidade do aplicativo")
-    p("Este documento descreve a edição Android nativa Bittergiggle 1.5.35, construída no repositório Bittergiggle3 a partir dos recursos de distribuição para consoles preservados pelo projeto. Não é a documentação do Web App nem do contêiner PWA. O APK e o sidecar .idsig anexados são os artefatos exatos da execução que chamou este gerador.")
-    p(f"Identidade: {app_id.group(1) if app_id else 'com.bittergiggle.android'}; versionName {vn.group(1) if vn else '1.5.35'}; versionCode {vc.group(1) if vc else '55'}. A árvore do projeto contém Activity Android, recursos res/, scripts de extração/geração, arquivos de workflow, mídia e os pacotes de console que alimentam a conversão.")
+    p("Este documento descreve a edição Android nativa Bittergiggle 1.5.36, construída no repositório Bittergiggle3 a partir dos recursos de distribuição para consoles preservados pelo projeto. Não é a documentação do Web App nem do contêiner PWA. O APK e o sidecar .idsig anexados são os artefatos exatos da execução que chamou este gerador.")
+    p(f"Identidade: {app_id.group(1) if app_id else 'com.bittergiggle.android'}; versionName {vn.group(1) if vn else '1.5.36'}; versionCode {vc.group(1) if vc else '55'}. A árvore do projeto contém Activity Android, recursos res/, scripts de extração/geração, arquivos de workflow, mídia e os pacotes de console que alimentam a conversão.")
     h("2. Origem e método de construção")
     p("A base do projeto é o material de Bittergiggle distribuído pelo criador Fuchsia The Jellyfish em suas páginas e devlogs do itch.io, junto dos pacotes de console preservados no repositório. O trabalho de portabilidade transforma e organiza recursos destinados a diferentes plataformas para uso em uma aplicação Android própria: imagens, ícones, música, faixas invertidas e vídeos são extraídos/gerados por scripts e incorporados aos recursos Android. O código Android controla interface, mídia, controles de TV/Googlebook, navegação, permissões e exportação.")
     p("O repositório contém os pacotes originais identificados pelo workflow: Bittergiggle - BITG.wad, BittergigglePSP.zip (1), bittergiggle (1).vpk e bittergigglePS3 (1).pkg. O workflow verifica os arquivos de origem antes da preparação. Limite documentado: o extrator Android não descriptografa o conteúdo interno do PKG de PS3; por isso, este PDF não afirma que todos os dados internos desse PKG foram extraídos.")
@@ -196,7 +196,7 @@ def main():
       "Tela inicial com arte principal e moldura vermelha que acompanha a área real da imagem.",
       "Seleção entre arte original, braços abertos, close-up e close-up com fundo preto; opção de espelhamento sincronizado com a faixa invertida.",
       "Controles de áudio: pausar/retomar, alternar original/invertido, velocidade e repetição configurável nas preferências.",
-      "Media Player com tempo decorrido, duração e barra de progresso; o botão só aparece quando a repetição está ativada.",
+      "Media Player sempre disponível com tempo decorrido, duração e barra de progresso; somente o contador “REPETE EM” e a explicação de loop ficam ocultos quando a repetição está desligada.",
       "Exportação de imagem atual, imagem espelhada e imagem com a moldura vermelha incorporada ao PNG.",
       "Downloads de trilhas MP3 com metadados e capa; quatro combinações MP4 e personalização de arte/áudio.",
       "Navegador incorporado, histórico/endereço e suporte a abrir páginas no navegador do sistema quando um site bloqueia iframe.",
@@ -280,7 +280,7 @@ def main():
       (idsig.name,idsig,"Sidecar de assinatura V4 correspondente ao APK")
     ]:
       d.embfile_add(name,Path(path).read_bytes(),desc=desc)
-    d.set_metadata({"title":"Bittergiggle Android 1.5.35 — documentação completa","author":"Projeto Bittergiggle Android com assistência de ChatGPT","subject":"Código-fonte, mídias, tutorial, workflow e pacote integral"})
+    d.set_metadata({"title":"Bittergiggle Android 1.5.36 — documentação completa","author":"Projeto Bittergiggle Android com assistência de ChatGPT","subject":"Código-fonte, mídias, tutorial, workflow e pacote integral"})
     d.saveIncr(); d.close()
     check=fitz.open(pdf)
     pages=len(check); attachments=check.embfile_names(); check.close()

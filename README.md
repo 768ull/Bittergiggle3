@@ -2,7 +2,7 @@
 
 ## Downloads nas versões oficiais
 
-- **Android / Google TV / Android TV / Googlebook — APK 1.5.35:** [abrir versão e baixar APK](https://github.com/768ull/Bittergiggle3/releases/tag/v1.5.35)
+- **Android / Google TV / Android TV / Googlebook — APK 1.5.36:** [abrir versão e baixar APK](https://github.com/768ull/Bittergiggle3/releases/tag/v1.5.36)
 - **Googlebook Linux — 2.1.0:** [abrir versão e baixar DEB/TAR.GZ para x86_64 e ARM64](https://github.com/768ull/Bittergiggle3/releases/tag/googlebook-linux-v2.1.0)
 - **Windows e Linux desktop — 2.1.0:** [abrir versão desktop](https://github.com/768ull/Bittergiggle3/releases/tag/desktop-v2.1.0)
 
@@ -35,7 +35,8 @@ Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e m
 - O botão `⏸️` pausa manualmente e muda para `▶️`; ao retomar, volta para `⏸️`. A pausa manual fica apenas na memória da sessão, não entra no salvamento automático, e a música inicia novamente ao abrir o aplicativo.
 - O botão independente `⏪` alterna entre a trilha normal e uma cópia realmente reproduzida de trás para frente. Ao trocar a direção, a nova faixa começa imediatamente, mesmo se a anterior estava pausada. Somente uma faixa fica ativa por vez. O áudio invertido é gerado durante a compilação pelo FFmpeg e fica dentro do APK, funcionando sem internet.
 - Em ⚙️ Configurações, `🔁 Repetição da música` liga/desliga o loop e salva a escolha no aparelho. A preferência vale para a faixa original e a invertida; quando desligada, cada faixa toca uma vez e para no fim.
-- O botão `📊 Media Player` aparece somente quando a repetição está ligada. Ao desligar, o botão e o painel de progresso desaparecem; ao reativar depois do fim da música, a faixa recomeça e volta a repetir.
+- O botão `📊 Media Player` e o painel de progresso continuam disponíveis mesmo com a repetição desligada. Nessa situação, somente o contador `REPETE EM` e a explicação de reinício automático desaparecem; a barra, o tempo decorrido e a duração permanecem. A música toca uma vez e para no fim.
+- Ao reativar a repetição depois do fim da música, a faixa recomeça e volta a repetir.
 - Ao sair do aplicativo ou enviá-lo para segundo plano, tanto a faixa normal quanto a invertida são pausadas; ao voltar, a reprodução recomeça automaticamente, a menos que o usuário tenha pausado manualmente.
 - O botão `⏪` não exibe mensagens ou notificações ao alternar: o indicador visual do botão mostra a direção selecionada.
 - Controle de velocidade do áudio entre 0,5× e 2×, com a preferência salva no aparelho.
@@ -43,13 +44,13 @@ Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e m
 
 ## Google TV e Android TV
 
-A versão Android 1.5.35 também anuncia compatibilidade com o launcher de Android TV/Google TV. Na televisão, os controles são maiores, recebem rótulos e têm foco destacado. A navegação foi preparada para o direcional (cima, baixo, esquerda e direita), OK/Enter e Voltar, sem exigir touchscreen.
+A versão Android 1.5.36 também anuncia compatibilidade com o launcher de Android TV/Google TV. Na televisão, os controles são maiores, recebem rótulos e têm foco destacado. A navegação foi preparada para o direcional (cima, baixo, esquerda e direita), OK/Enter e Voltar, sem exigir touchscreen.
 
 Para usar o telefone como controle, abra o app oficial [Google TV](https://play.google.com/store/apps/details?id=com.google.android.videos), toque em **TVs próximas** ou **Controle remoto**, selecione a televisão e informe o código exibido na tela. O telefone e a TV precisam estar na mesma rede Wi-Fi. O teclado do telefone permite digitar quando a barra de endereço do navegador do Bittergiggle estiver selecionada. Consulte a [ajuda oficial do Google](https://support.google.com/googletv/answer/11136134?hl=pt-BR).
 
 ## Googlebook
 
-O APK Android 1.5.35 também é a versão compatível com Googlebook: o sistema executa apps Android nativamente, então não existe um formato APK separado. Esta compilação adapta a janela para redimensionamento, mantém a experiência horizontal nos telefones, libera rotação e janelas grandes, aumenta as áreas clicáveis e acrescenta suporte explícito a teclado, mouse, trackpad e toque.
+O APK Android 1.5.36 também é a versão compatível com Googlebook: o sistema executa apps Android nativamente, então não existe um formato APK separado. Esta compilação adapta a janela para redimensionamento, mantém a experiência horizontal nos telefones, libera rotação e janelas grandes, aumenta as áreas clicáveis e acrescenta suporte explícito a teclado, mouse, trackpad e toque.
 
 Controles de computador:
 - **Espaço:** pausar/retomar a música.
@@ -68,7 +69,7 @@ O aplicativo mantém `minSdk 23`. A versão AndroidX WebKit 1.15.0 foi escolhida
 
 ## Compilação
 
-A compilação é iniciada automaticamente quando a branch `googlebook-support` recebe atualizações; o workflow também permanece disponível para execução manual em **Actions → Build Bittergiggle Android, TV and Googlebook 1.5.35**.
+A compilação é iniciada automaticamente quando a branch `googlebook-support` recebe atualizações; o workflow também permanece disponível para execução manual em **Actions → Build Bittergiggle Android, TV and Googlebook 1.5.36**.
 
 O workflow gera somente o APK de instalação direta. Não gera AAB e não exige credenciais da Google Play. Antes da primeira execução, configure os secrets descritos em [ACTIONS-SECRETS-SETUP.md](ACTIONS-SECRETS-SETUP.md).
 
@@ -82,9 +83,9 @@ O arquivo P12 e a senha devem permanecer fora do repositório público e ser gua
 
 ## Versão
 
-Android 1.5.35 — package name `com.bittergiggle.android`, versionCode 56.
+Android 1.5.36 — package name `com.bittergiggle.android`, versionCode 57.
 
-O workflow prioriza o espelho Google Cloud Storage do Maven Central para evitar HTTP 429, mantém Maven Central como alternativa e repete erros temporários sem forçar a atualização de todo o cache. Ele valida o APK e suas assinaturas V1/V2/V3, gera o sidecar V4 `.idsig` e checksums, e publica a Release 1.5.35 após a compilação e as validações serem concluídas com sucesso.
+O workflow prioriza o espelho Google Cloud Storage do Maven Central para evitar HTTP 429, mantém Maven Central como alternativa e repete erros temporários sem forçar a atualização de todo o cache. Ele valida o APK e suas assinaturas V1/V2/V3, gera o sidecar V4 `.idsig` e checksums, e publica a Release 1.5.36 após a compilação e as validações serem concluídas com sucesso.
 
 
 ## Versões para Windows e Linux
