@@ -24,4 +24,13 @@ target_include_directories(soundtouch PRIVATE ${ST_DIR}/include)
 target_compile_definitions(soundtouch PRIVATE SOUNDTOUCH_INTEGER_SAMPLES=1)
 target_compile_options(soundtouch PRIVATE -O3 -fexceptions -fvisibility=hidden)
 
+# NDK r27 defaults to 4 KB ELF segments. Android 15+ 16 KB devices require
+# 16 KB PT_LOAD alignment for 64-bit native libraries. These flags keep the
+# resulting arm64-v8a and x86_64 binaries compatible with both 4 KB and 16 KB devices.
+if(ANDROID_ABI STREQUAL "arm64-v8a" OR ANDROID_ABI STREQUAL "x86_64")
+    target_link_options(soundtouch PRIVATE
+            "-Wl,-z,max-page-size=16384"
+            "-Wl,-z,common-page-size=16384")
+endif()
+
 target_link_libraries(soundtouch log)

@@ -10,7 +10,7 @@ Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e m
 
 ## Recursos
 
-- A versão 1.5.40 empacota as bibliotecas nativas SoundTouch em formato legado comprimido, com extração pelo instalador Android. Isso amplia a compatibilidade com instaladores OEM e mantém as bibliotecas ARM64/ARMv7 e x86/x86_64 no APK universal; a compilação verifica arquitetura, formato ELF e compressão antes da publicação.
+- A versão 1.5.40 recompila as bibliotecas nativas SoundTouch de 64 bits com alinhamento ELF de 16 KB e mantém todas as bibliotecas JNI sem compressão, alinhadas no APK universal. Isso permite carregar a biblioteca ARM64/x86_64 tanto em dispositivos com páginas de 4 KB quanto de 16 KB; a compilação confere arquitetura, segmentos ELF e alinhamento ZIP antes da publicação.
 
 - O modo de cores DVD calcula as tonalidades no próprio APK usando `android.graphics.Color.HSVToColor(float[])`. O espaçamento pelo ângulo áureo e as variações de saturação/brilho geram uma sequência extensa de cores sem carregar um arquivo de paleta e sem conexão à internet. Como a saída é RGB digital, valores iguais podem eventualmente reaparecer, mas a animação nunca esgota uma lista de cores predefinida.
 
