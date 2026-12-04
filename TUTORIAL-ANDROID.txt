@@ -18,7 +18,7 @@ COMPORTAMENTO DOS MENUS
 Tocar no fundo escurecido ou em uma área vazia não fecha mais a janela. Para fechar um menu, use o X do cabeçalho. Quando uma opção abre um submenu, use o botão de retorno exibido nesse submenu para voltar à tela anterior.
 
 EFEITOS DE ÁUDIO
-O menu 🎭 oferece Normal, 47 efeitos de voz, oito estilos musicais e Para trás. Os 55 efeitos e estilos são arquivos de áudio individuais incluídos dentro do APK. As faixas pré-renderizadas foram convertidas para AAC-LC M4A em bitrate maior e niveladas em duas passagens para reduzir diferenças de volume entre efeitos. O ajuste de loudness usa alvo de -18 LUFS e pico verdadeiro máximo de -1,5 dBTP. O aplicativo mantém o número de canais e valida a duração durante a compilação.
+O menu 🎭 oferece Normal, 47 efeitos de voz, oito estilos musicais e Para trás. Os 55 efeitos e estilos são arquivos de áudio individuais incluídos dentro do APK. As faixas pré-renderizadas foram convertidas para AAC-LC M4A em bitrate maior e niveladas em duas passagens para reduzir diferenças de volume entre efeitos. O ajuste de loudness usa alvo de -18 LUFS, pico verdadeiro máximo de -1,5 dBTP e faixa dinâmica alvo de 11 LU para suavizar variações fortes de volume. O aplicativo mantém o número de canais e valida a duração durante a compilação.
 
 PLAYER E VELOCIDADE
 A troca entre os efeitos carregados não depende de uma conversão de áudio feita no aparelho. A velocidade escolhida continua sendo aplicada ao player ativo. A faixa Normal permanece disponível e Para trás continua usando a trilha reproduzida na direção invertida.
