@@ -299,7 +299,17 @@ jobs:
             exit 1
           fi
           echo "Release APK and V4 sidecar created explicitly."
-          test "$(stat -c '%s' "$apk")" -ge 2000000
+          apk_size=$(stat -c '%s' "$apk")
+          echo "Signed Release APK size: $apk_size bytes"
+          if (( apk_size < 2000000 )); then
+            echo "::error::Release APK is smaller than the 2,000,000-byte minimum: $apk_size bytes."
+            ls -lah "$apk" "$idsig"
+            exit 1
+          fi
+          # Trace only post-signing validation commands. No keystore passwords or
+          # secret restoration commands are exposed in this trace.
+          trap 'status=$?; if (( status != 0 )); then echo "::error::APK validation stopped at: ${BASH_COMMAND} (exit $status)"; fi' EXIT
+          set -x
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
           grep -Fq "package: name='com.bittergiggle.android' versionCode='64' versionName='1.5.43'" "$RUNNER_TEMP/badging.txt"
           grep -Fq "sdkVersion:'23'" "$RUNNER_TEMP/badging.txt"
