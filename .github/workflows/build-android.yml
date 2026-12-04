@@ -240,8 +240,8 @@ jobs:
           apk = sys.argv[1]
           expected = {
               "arm64-v8a": (2, 183, 16384),
-              "armeabi-v7a": (1, 40, 4096),
-              "x86": (1, 3, 4096),
+              "armeabi-v7a": (1, 40, 16384),
+              "x86": (1, 3, 16384),
               "x86_64": (2, 62, 16384),
           }
           def load_alignments(payload, elf_class):
