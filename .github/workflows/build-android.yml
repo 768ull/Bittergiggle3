@@ -234,7 +234,8 @@ jobs:
           grep -Fq "sdkVersion:'23'" "$RUNNER_TEMP/badging.txt"
           grep -Fq "targetSdkVersion:'36'" "$RUNNER_TEMP/badging.txt"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump xmltree "$apk" AndroidManifest.xml > "$RUNNER_TEMP/apk-manifest-tree.txt"
-          grep -Eq 'android:extractNativeLibs.*=true' "$RUNNER_TEMP/apk-manifest-tree.txt"
+          grep -Fq 'android:extractNativeLibs' "$RUNNER_TEMP/apk-manifest-tree.txt"
+          grep -Eiq 'android:extractNativeLibs.*(0xffffffff|=true)' "$RUNNER_TEMP/apk-manifest-tree.txt"
           python3 - "$apk" <<'PY'
           import sys, zipfile, struct
           apk = sys.argv[1]
