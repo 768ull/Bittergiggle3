@@ -1,8 +1,8 @@
-name: Build Bittergiggle Android and Googlebook 1.5.37
+name: Build Bittergiggle Android and Googlebook 1.5.38
 
 # Serialize Android releases so one run cannot publish stale APK files over another.
 concurrency:
-  group: bittergiggle-android-googlebook-1.5.37-${{ github.ref }}
+  group: bittergiggle-android-googlebook-1.5.38-${{ github.ref }}
   cancel-in-progress: false
 
 on:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Publish the validated 1.5.37 APK as a GitHub Release"
+        description: "Publish the validated 1.5.38 APK as a GitHub Release"
         required: true
         type: boolean
         default: true
@@ -214,7 +214,7 @@ jobs:
           test -s "$apk" && test -s "$idsig"
           test "$(stat -c '%s' "$apk")" -ge 2000000
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.bittergiggle.android' versionCode='58' versionName='1.5.37'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android' versionCode='59' versionName='1.5.38'" "$RUNNER_TEMP/badging.txt"
           grep -Fq "sdkVersion:'23'" "$RUNNER_TEMP/badging.txt"
           grep -Fq "targetSdkVersion:'36'" "$RUNNER_TEMP/badging.txt"
           if grep -Fq "application-debuggable" "$RUNNER_TEMP/badging.txt"; then
@@ -398,6 +398,11 @@ jobs:
           grep -Fq '🔴 Moldura vermelha:' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private void downloadBackgroundVideo(int action)' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private void toggleAudioDirection()' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          test "$(grep -c 'add(all,' app/src/main/java/com/bittergiggle/android/BittergiggleVoiceEffects.java)" -eq 57
+          grep -Fq 'add(all, "helium", "Hélio"' app/src/main/java/com/bittergiggle/android/BittergiggleVoiceEffects.java
+          grep -Fq 'add(all, "underwater", "Debaixo d'\''água"' app/src/main/java/com/bittergiggle/android/BittergiggleVoiceEffects.java
+          grep -Fq 'add(all, "astral_sunset_joyride", "Astral Sunset Joyride"' app/src/main/java/com/bittergiggle/android/BittergiggleVoiceEffects.java
+          grep -Fq 'add(all, "happy_dance", "Happy Dance"' app/src/main/java/com/bittergiggle/android/BittergiggleVoiceEffects.java
           ! sed -n '/private void toggleAudioDirection()/,/private boolean applyPlaybackSpeed/p' app/src/main/java/com/bittergiggle/android/MainActivity.java | grep -Fq 'Toast.makeText'
            ! grep -Fq 'Toast.makeText' app/src/main/java/com/bittergiggle/android/MainActivity.java
            grep -Fq 'artwork.setScaleX(reverseAudioEnabled && invertArtworkWithAudio ? -1f : 1f);' app/src/main/java/com/bittergiggle/android/MainActivity.java
@@ -409,7 +414,22 @@ jobs:
           grep -Fq 'if (activityResumed && !userPausedPlayback' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'pauseBundledMusicPlayers();' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'stopBundledMusicPlayers();' app/src/main/java/com/bittergiggle/android/MainActivity.java
-          grep -Fq 'reverseAudioButton = createMediaButton("⏪", "Ativar áudio invertido");' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'reverseAudioButton = createMediaButton("🎭", "Abrir efeitos de voz e áudio");' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'reverseAudioButton.setOnClickListener(view -> showVoiceEffectsMenu());' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'private void showVoiceEffectsMenu()' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'private void selectVoiceEffect(BittergiggleVoiceEffects.Preset preset)' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'private void startEffectAudioDownload(boolean intelligent)' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'private void startEffectVideoDownload(boolean intelligent)' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'ACTION_DOWNLOAD_AUDIO_WITH_EFFECT' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'ACTION_DOWNLOAD_VIDEO_WITH_EFFECT' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          test -s app/src/main/java/com/bittergiggle/android/BittergiggleVoiceEffects.java
+          grep -Fq "com.github.neboyang:VoiceChanger:2.1.0" app/build.gradle
+          grep -Fq 'import io.github.neboyang.voicechanger.SoundTouch;' app/src/main/java/com/bittergiggle/android/SmartMediaExporter.java
+          grep -Fq 'soundTouch.setPitchSemiTones' app/src/main/java/com/bittergiggle/android/SmartMediaExporter.java
+          grep -Fq 'private static void applyVoiceDsp(' app/src/main/java/com/bittergiggle/android/SmartMediaExporter.java
+          test -s THIRD-PARTY-NOTICES.md
+          test -s licenses/VoiceChanger-APACHE-2.0.txt
+          test -s licenses/SoundTouch-COPYING.TXT
           grep -Fq 'reversePlayer = createBundledMusicPlayer(R.raw.bittergiggle_theme_reverse);' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'music.setLooping(repeatAudioEnabled);' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'PREFERENCE_REPEAT_AUDIO' app/src/main/java/com/bittergiggle/android/MainActivity.java
@@ -485,22 +505,22 @@ jobs:
             --repo-root . \
             --apk "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk" \
             --idsig "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig" \
-            --output "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.37-Documentacao-Completa.pdf" \
-            --bundle "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.37-Fontes-e-Midias.zip"
-          test -s "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.37-Documentacao-Completa.pdf"
-          test -s "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.37-Fontes-e-Midias.zip"
-          ls -lh "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.37-Documentacao-Completa.pdf" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.37-Fontes-e-Midias.zip"
+            --output "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.38-Documentacao-Completa.pdf" \
+            --bundle "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.38-Fontes-e-Midias.zip"
+          test -s "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.38-Documentacao-Completa.pdf"
+          test -s "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.38-Fontes-e-Midias.zip"
+          ls -lh "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.38-Documentacao-Completa.pdf" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.38-Fontes-e-Midias.zip"
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: Bittergiggle-Android-Googlebook-1.5.37
+          name: Bittergiggle-Android-Googlebook-1.5.38
           path: |
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Googlebook-Android.apk
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig
             ${{ runner.temp }}/bittergiggle-output/SHA256SUMS.txt
-            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android-1.5.37-Documentacao-Completa.pdf
-            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android-1.5.37-Fontes-e-Midias.zip
+            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android-1.5.38-Documentacao-Completa.pdf
+            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android-1.5.38-Fontes-e-Midias.zip
           if-no-files-found: error
           retention-days: 30
 
@@ -563,22 +583,22 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Publish Release v1.5.37
+      - name: Publish Release v1.5.38
         if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/googlebook-support') || inputs.publish_release }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="v1.5.37"
+          tag="v1.5.38"
           files=(
             "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk"
             "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig"
-            "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.37-Documentacao-Completa.pdf"
-            "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.37-Fontes-e-Midias.zip"
+            "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.38-Documentacao-Completa.pdf"
+            "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.38-Fontes-e-Midias.zip"
           )
           notes="$RUNNER_TEMP/release-notes.md"
           cat > "$notes" <<'EOF'
-          ## Bittergiggle for Android, Google TV, Android TV and Googlebook — 1.5.37
+          ## Bittergiggle for Android, Google TV, Android TV and Googlebook — 1.5.38
           - Added a thin red alignment frame around the central artwork. It follows the artwork bounds across screen sizes and orientations and stays clear of the side controls.
           - ⚙️ Configurações agora permite ligar/desligar a moldura vermelha de alinhamento da tela principal; a escolha é salva no aparelho e é independente da inversão de imagem/áudio.
           - Added a separate 📷 save option, “IMAGEM ATUAL + MOLDURA VERMELHA”, which exports the currently selected artwork (respecting its mirrored state) with the red alignment border embedded in the PNG. The image tutorial now documents this option.
@@ -601,6 +621,10 @@ jobs:
           - ⚙️ Configurações agora permite ligar/desligar a repetição automática da trilha; a preferência é salva no aparelho e vale para o áudio original e invertido.
           - Com a repetição desligada, cada faixa toca uma vez e para ao terminar. O botão e o painel 📊 Media Player continuam disponíveis; somente o contador “REPETE EM” e a explicação do reinício automático ficam ocultos. A barra, o tempo decorrido e a duração continuam visíveis.
           - Ao reativar a repetição depois do fim da faixa, a música recomeça e volta a repetir.
+          - O antigo botão ⏪ virou 🎭: menu com todos os nomes de efeitos de voz do PDF, mais Normal, Para trás e oito estilos musicais.
+          - VoiceChanger 2.1.0 / SoundTouch 2.4.1 processa tom, ritmo e taxa; filtros DSP próprios do Bittergiggle complementam robô, eco, catedral, telefone, rádio, vocoder, megafone, 8-bit, água, tremolo, flanger e outros timbres.
+          - O efeito selecionado transforma a trilha original localmente, sem um arquivo de áudio pré-gravado por efeito. Para trás continua sendo a faixa invertida e pode espelhar a imagem.
+          - Downloads inteligentes e tradicionais podem gerar áudio M4A e vídeo MP4 com o efeito atual; os arquivos pré-gerados tradicionais continuam disponíveis.
           - As duas direções da trilha continuam usando a mesma velocidade selecionada no controle ⏱️.
           - A trilha sonora continua tocando ao navegar pelas páginas e abrir recursos da Web, sem pausa automática por perda de foco ou abertura do visualizador de arquivos.
           - Novo botão ⏸️/▶️ para pausar e retomar a música manualmente; o estado da pausa não é salvo e a música volta a tocar quando o aplicativo é aberto novamente.
@@ -638,9 +662,9 @@ jobs:
           EOF
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.37" --notes-file "$notes"
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.38" --notes-file "$notes"
           else
-            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.37" --notes-file "$notes"
+            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.38" --notes-file "$notes"
           fi
 
       - name: Remove temporary private source and signing files

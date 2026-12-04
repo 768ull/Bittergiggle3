@@ -25,6 +25,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
+import io.github.neboyang.voicechanger.SoundTouch;
 
 /**
  * Creates smart downloads from the live Bittergiggle settings without relying on
@@ -55,6 +56,21 @@ public final class SmartMediaExporter {
             File outputFile,
             ProgressListener listener
     ) throws Exception {
+        return createSmartAudio(context, audioResource, playbackSpeed,
+                0f, 1f, 1f, 0, outputFile, listener);
+    }
+
+    public static File createSmartAudio(
+            Context context,
+            int audioResource,
+            float playbackSpeed,
+            float pitchSemiTones,
+            float voiceTempo,
+            float voiceRate,
+            int dspMode,
+            File outputFile,
+            ProgressListener listener
+    ) throws Exception {
         File workDirectory = new File(context.getCacheDir(),
                 "bittergiggle-smart-" + System.nanoTime());
         if (!workDirectory.mkdirs() && !workDirectory.isDirectory()) {
@@ -76,12 +92,19 @@ public final class SmartMediaExporter {
             );
             originalSamples = null;
 
-            report(listener, "Criando o arquivo de áudio", 48);
-            encodePcmToAac(
+            report(listener, "Aplicando o efeito de voz", 46);
+            short[] effectedSamples = applyVoiceEffect(
                     adjustedSamples, pcmInfo.channels, pcmInfo.sampleRate,
-                    outputFile, listener
+                    pitchSemiTones, voiceTempo, voiceRate, dspMode, listener
             );
             adjustedSamples = null;
+
+            report(listener, "Criando o arquivo de áudio", 48);
+            encodePcmToAac(
+                    effectedSamples, pcmInfo.channels, pcmInfo.sampleRate,
+                    outputFile, listener
+            );
+            effectedSamples = null;
             report(listener, "Áudio inteligente pronto", 100);
             return outputFile;
         } finally {
@@ -100,6 +123,24 @@ public final class SmartMediaExporter {
             File outputFile,
             ProgressListener listener
     ) throws Exception {
+        return createSmartVideo(context, artworkResource, mirrorArtwork, showRedFrame,
+                audioResource, playbackSpeed, 0f, 1f, 1f, 0, outputFile, listener);
+    }
+
+    public static File createSmartVideo(
+            Context context,
+            int artworkResource,
+            boolean mirrorArtwork,
+            boolean showRedFrame,
+            int audioResource,
+            float playbackSpeed,
+            float pitchSemiTones,
+            float voiceTempo,
+            float voiceRate,
+            int dspMode,
+            File outputFile,
+            ProgressListener listener
+    ) throws Exception {
         File workDirectory = new File(context.getCacheDir(),
                 "bittergiggle-smart-video-" + System.nanoTime());
         if (!workDirectory.mkdirs() && !workDirectory.isDirectory()) {
@@ -111,7 +152,8 @@ public final class SmartMediaExporter {
         Bitmap artwork = null;
         try {
             report(listener, "Preparando o áudio e as configurações atuais", 3);
-            createSmartAudio(context, audioResource, playbackSpeed, audioFile,
+            createSmartAudio(context, audioResource, playbackSpeed,
+                    pitchSemiTones, voiceTempo, voiceRate, dspMode, audioFile,
                     (stage, percent) -> report(listener, stage, Math.min(55, 5 + percent / 2)));
 
             report(listener, "Preparando a imagem selecionada", 58);
@@ -132,6 +174,334 @@ public final class SmartMediaExporter {
             deleteQuietly(videoOnlyFile);
             deleteQuietly(workDirectory);
         }
+    }
+
+
+    private static final class ShortAccumulator {
+        private short[] values;
+        private int size;
+
+        ShortAccumulator(int initialCapacity) {
+            values = new short[Math.max(8192, initialCapacity)];
+        }
+
+        void append(short[] source, int count) {
+            if (count <= 0) return;
+            long required = (long) size + count;
+            if (required > Integer.MAX_VALUE - 8L) {
+                throw new IllegalArgumentException("O áudio processado excede o limite de memória do aparelho.");
+            }
+            if (required > values.length) {
+                int capacity = values.length;
+                while (capacity < required) {
+                    long next = Math.max((long) capacity + 8192L, (long) capacity * 3L / 2L);
+                    capacity = (int) Math.min(Integer.MAX_VALUE - 8L, next);
+                    if (capacity < required && capacity == Integer.MAX_VALUE - 8) {
+                        throw new IllegalArgumentException("O áudio processado é grande demais.");
+                    }
+                }
+                values = Arrays.copyOf(values, capacity);
+            }
+            System.arraycopy(source, 0, values, size, count);
+            size += count;
+        }
+
+        short[] toArray() {
+            return Arrays.copyOf(values, size);
+        }
+    }
+
+    /**
+     * Pitch/tempo/rate are provided by the open-source SoundTouch JNI engine.
+     * Extra timbral and spatial colour is applied by the app's own DSP stages.
+     */
+    private static short[] applyVoiceEffect(
+            short[] input,
+            int channels,
+            int sampleRate,
+            float pitchSemiTones,
+            float tempo,
+            float rate,
+            int dspMode,
+            ProgressListener listener
+    ) throws IOException {
+        boolean needsSoundTouch = Math.abs(pitchSemiTones) > 0.001f
+                || Math.abs(tempo - 1f) > 0.001f
+                || Math.abs(rate - 1f) > 0.001f;
+        short[] processed = input;
+
+        if (needsSoundTouch) {
+            try (SoundTouch soundTouch = new SoundTouch(sampleRate, channels)) {
+                soundTouch.setPitchSemiTones(Math.max(-24f, Math.min(24f, pitchSemiTones)));
+                soundTouch.setTempo(Math.max(0.11f, Math.min(10f, tempo)));
+                soundTouch.setRate(Math.max(0.11f, Math.min(10f, rate)));
+
+                ShortAccumulator output = new ShortAccumulator(input.length + channels * 8192);
+                short[] outputBuffer = new short[8192 * channels];
+                int inputChunkFrames = 4096;
+                int totalFrames = input.length / channels;
+                int lastProgress = -1;
+
+                for (int frameOffset = 0; frameOffset < totalFrames; frameOffset += inputChunkFrames) {
+                    int frames = Math.min(inputChunkFrames, totalFrames - frameOffset);
+                    int sampleOffset = frameOffset * channels;
+                    short[] chunk = Arrays.copyOfRange(
+                            input, sampleOffset, sampleOffset + frames * channels
+                    );
+                    soundTouch.putSamples(chunk, frames);
+                    drainSoundTouch(soundTouch, outputBuffer, output, channels);
+                    if (listener != null) {
+                        int progress = 46 + (int) Math.round(
+                                2.0 * (frameOffset + frames) / Math.max(1, totalFrames));
+                        if (progress != lastProgress) {
+                            report(listener, "Transformando tom e ritmo", progress);
+                            lastProgress = progress;
+                        }
+                    }
+                }
+
+                soundTouch.flush();
+                drainSoundTouch(soundTouch, outputBuffer, output, channels);
+                processed = output.toArray();
+            } catch (LinkageError error) {
+                throw new IOException("A biblioteca nativa SoundTouch não está disponível para a arquitetura deste aparelho.", error);
+            } catch (RuntimeException exception) {
+                throw new IOException("O motor SoundTouch não conseguiu transformar a trilha.", exception);
+            }
+        }
+
+        if (dspMode != 0) {
+            applyVoiceDsp(processed, channels, sampleRate, dspMode);
+        }
+        return processed;
+    }
+
+    private static void drainSoundTouch(
+            SoundTouch soundTouch,
+            short[] buffer,
+            ShortAccumulator output,
+            int channels
+    ) {
+        while (true) {
+            int frames = soundTouch.receiveSamples(buffer);
+            if (frames <= 0) break;
+            output.append(buffer, frames * channels);
+        }
+    }
+
+    private static void applyVoiceDsp(
+            short[] samples,
+            int channels,
+            int sampleRate,
+            int mode
+    ) {
+        if ((mode & BittergiggleVoiceEffects.DSP_ROBOT) != 0) {
+            applyRingModulation(samples, channels, sampleRate, 62f, 0.78f);
+        }
+        if ((mode & BittergiggleVoiceEffects.DSP_BAND_PASS) != 0) {
+            applyBandPass(samples, channels, sampleRate, 420f, 3100f);
+        }
+        if ((mode & BittergiggleVoiceEffects.DSP_RADIO) != 0) {
+            applyBandPass(samples, channels, sampleRate, 330f, 3400f);
+            applyBitCrush(samples, channels, 8, 2);
+        }
+        if ((mode & BittergiggleVoiceEffects.DSP_MEGAPHONE) != 0) {
+            applyBandPass(samples, channels, sampleRate, 450f, 2600f);
+            applyDistortion(samples, 2.3f);
+        }
+        if ((mode & BittergiggleVoiceEffects.DSP_LOW_PASS) != 0) {
+            applyLowPass(samples, channels, sampleRate, 1250f);
+        }
+        if ((mode & BittergiggleVoiceEffects.DSP_UNDERWATER) != 0) {
+            applyLowPass(samples, channels, sampleRate, 720f);
+            applyTremolo(samples, channels, sampleRate, 3.2f, 0.44f);
+        }
+        if ((mode & BittergiggleVoiceEffects.DSP_BITCRUSH) != 0) {
+            applyBitCrush(samples, channels, 6, 3);
+        }
+        if ((mode & BittergiggleVoiceEffects.DSP_DISTORTION) != 0) {
+            applyDistortion(samples, 2.0f);
+        }
+        if ((mode & BittergiggleVoiceEffects.DSP_ECHO) != 0) {
+            applyEcho(samples, channels, sampleRate, 0.19f, 0.36f);
+        }
+        if ((mode & BittergiggleVoiceEffects.DSP_REVERB) != 0) {
+            applyReverb(samples, channels, sampleRate);
+        }
+        if ((mode & BittergiggleVoiceEffects.DSP_FLANGER) != 0) {
+            applyFlanger(samples, channels, sampleRate, 0.006f, 0.0028f);
+        }
+        if ((mode & BittergiggleVoiceEffects.DSP_WOBBLE) != 0) {
+            applyTremolo(samples, channels, sampleRate, 5.5f, 0.56f);
+            applyFlanger(samples, channels, sampleRate, 0.004f, 0.002f);
+        }
+        if ((mode & BittergiggleVoiceEffects.DSP_TREMOLO) != 0) {
+            applyTremolo(samples, channels, sampleRate, 11f, 0.60f);
+        }
+        if ((mode & BittergiggleVoiceEffects.DSP_ROTATE) != 0 && channels == 2) {
+            applyStereoRotate(samples, sampleRate);
+        }
+    }
+
+    private static void applyRingModulation(
+            short[] samples, int channels, int sampleRate, float frequency, float depth
+    ) {
+        int frames = samples.length / channels;
+        for (int frame = 0; frame < frames; frame++) {
+            double carrier = Math.sin(2.0 * Math.PI * frequency * frame / sampleRate);
+            float gain = (float) ((1.0 - depth) + depth * carrier);
+            int base = frame * channels;
+            for (int channel = 0; channel < channels; channel++) {
+                samples[base + channel] = clampShort(samples[base + channel] * gain);
+            }
+        }
+    }
+
+    private static void applyTremolo(
+            short[] samples, int channels, int sampleRate, float frequency, float depth
+    ) {
+        int frames = samples.length / channels;
+        for (int frame = 0; frame < frames; frame++) {
+            double wave = 0.5 + 0.5 * Math.sin(2.0 * Math.PI * frequency * frame / sampleRate);
+            float gain = (float) (1.0 - depth + depth * wave);
+            int base = frame * channels;
+            for (int channel = 0; channel < channels; channel++) {
+                samples[base + channel] = clampShort(samples[base + channel] * gain);
+            }
+        }
+    }
+
+    private static void applyBandPass(
+            short[] samples, int channels, int sampleRate, float lowCut, float highCut
+    ) {
+        double hpAlpha = Math.exp(-2.0 * Math.PI * lowCut / sampleRate);
+        double lpAlpha = 1.0 - Math.exp(-2.0 * Math.PI * highCut / sampleRate);
+        double[] previousInput = new double[channels];
+        double[] previousHigh = new double[channels];
+        double[] low = new double[channels];
+        for (int frame = 0; frame < samples.length / channels; frame++) {
+            int base = frame * channels;
+            for (int channel = 0; channel < channels; channel++) {
+                double input = samples[base + channel];
+                double high = hpAlpha * (previousHigh[channel] + input - previousInput[channel]);
+                previousInput[channel] = input;
+                previousHigh[channel] = high;
+                low[channel] += lpAlpha * (high - low[channel]);
+                samples[base + channel] = clampShort(low[channel] * 1.35);
+            }
+        }
+    }
+
+    private static void applyLowPass(
+            short[] samples, int channels, int sampleRate, float cutoff
+    ) {
+        double alpha = 1.0 - Math.exp(-2.0 * Math.PI * cutoff / sampleRate);
+        double[] state = new double[channels];
+        for (int frame = 0; frame < samples.length / channels; frame++) {
+            int base = frame * channels;
+            for (int channel = 0; channel < channels; channel++) {
+                state[channel] += alpha * (samples[base + channel] - state[channel]);
+                samples[base + channel] = clampShort(state[channel]);
+            }
+        }
+    }
+
+    private static void applyBitCrush(
+            short[] samples, int channels, int bits, int holdFrames
+    ) {
+        int shift = Math.max(1, Math.min(12, 16 - bits));
+        int mask = ~((1 << shift) - 1);
+        short[] held = new short[channels];
+        int hold = Math.max(1, holdFrames);
+        for (int frame = 0; frame < samples.length / channels; frame++) {
+            if (frame % hold == 0) {
+                for (int channel = 0; channel < channels; channel++) {
+                    held[channel] = (short) (samples[frame * channels + channel] & mask);
+                }
+            }
+            for (int channel = 0; channel < channels; channel++) {
+                samples[frame * channels + channel] = held[channel];
+            }
+        }
+    }
+
+    private static void applyDistortion(short[] samples, float drive) {
+        double normalizer = Math.tanh(drive);
+        for (int i = 0; i < samples.length; i++) {
+            double value = samples[i] / 32768.0;
+            samples[i] = clampShort(Math.tanh(value * drive) / normalizer * 32767.0);
+        }
+    }
+
+    private static void applyEcho(
+            short[] samples, int channels, int sampleRate, float delaySeconds, float feedback
+    ) {
+        short[] dry = Arrays.copyOf(samples, samples.length);
+        int delayFrames = Math.max(1, Math.round(sampleRate * delaySeconds));
+        int secondDelay = delayFrames * 2;
+        for (int frame = 0; frame < samples.length / channels; frame++) {
+            int base = frame * channels;
+            for (int channel = 0; channel < channels; channel++) {
+                double value = dry[base + channel];
+                if (frame >= delayFrames) value += dry[(frame - delayFrames) * channels + channel] * feedback;
+                if (frame >= secondDelay) value += dry[(frame - secondDelay) * channels + channel] * feedback * 0.45;
+                samples[base + channel] = clampShort(value);
+            }
+        }
+    }
+
+    private static void applyReverb(short[] samples, int channels, int sampleRate) {
+        short[] dry = Arrays.copyOf(samples, samples.length);
+        int[] delays = new int[]{
+                Math.max(1, Math.round(sampleRate * 0.047f)),
+                Math.max(1, Math.round(sampleRate * 0.083f)),
+                Math.max(1, Math.round(sampleRate * 0.131f)),
+                Math.max(1, Math.round(sampleRate * 0.197f))
+        };
+        float[] gains = new float[]{0.28f, 0.19f, 0.13f, 0.085f};
+        for (int frame = 0; frame < samples.length / channels; frame++) {
+            for (int channel = 0; channel < channels; channel++) {
+                double value = dry[frame * channels + channel];
+                for (int tap = 0; tap < delays.length; tap++) {
+                    if (frame >= delays[tap]) {
+                        value += dry[(frame - delays[tap]) * channels + channel] * gains[tap];
+                    }
+                }
+                samples[frame * channels + channel] = clampShort(value);
+            }
+        }
+    }
+
+    private static void applyFlanger(
+            short[] samples, int channels, int sampleRate, float baseDelay, float depthSeconds
+    ) {
+        short[] dry = Arrays.copyOf(samples, samples.length);
+        int frames = samples.length / channels;
+        for (int frame = 0; frame < frames; frame++) {
+            double lfo = 0.5 + 0.5 * Math.sin(2.0 * Math.PI * 0.23 * frame / sampleRate);
+            int delay = Math.max(1, (int) Math.round(sampleRate * (baseDelay + depthSeconds * lfo)));
+            int delayedFrame = frame - delay;
+            for (int channel = 0; channel < channels; channel++) {
+                double value = dry[frame * channels + channel];
+                if (delayedFrame >= 0) value += dry[delayedFrame * channels + channel] * 0.48;
+                samples[frame * channels + channel] = clampShort(value * 0.72);
+            }
+        }
+    }
+
+    private static void applyStereoRotate(short[] samples, int sampleRate) {
+        int frames = samples.length / 2;
+        for (int frame = 0; frame < frames; frame++) {
+            double pan = 0.5 + 0.5 * Math.sin(2.0 * Math.PI * 0.18 * frame / sampleRate);
+            float leftGain = (float) (0.40 + 0.60 * (1.0 - pan));
+            float rightGain = (float) (0.40 + 0.60 * pan);
+            samples[frame * 2] = clampShort(samples[frame * 2] * leftGain);
+            samples[frame * 2 + 1] = clampShort(samples[frame * 2 + 1] * rightGain);
+        }
+    }
+
+    private static short clampShort(double value) {
+        return (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, Math.round(value)));
     }
 
     private static final class PcmInfo {

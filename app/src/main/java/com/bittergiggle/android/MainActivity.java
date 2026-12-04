@@ -118,6 +118,8 @@ public final class MainActivity extends Activity {
     private static final int ACTION_SMART_DOWNLOAD_IMAGE = 12;
     private static final int ACTION_SMART_DOWNLOAD_AUDIO = 13;
     private static final int ACTION_SMART_DOWNLOAD_VIDEO = 14;
+    private static final int ACTION_DOWNLOAD_AUDIO_WITH_EFFECT = 15;
+    private static final int ACTION_DOWNLOAD_VIDEO_WITH_EFFECT = 16;
     private static final int ACTION_DOWNLOAD_WEB_FILE = 3;
     private static final int MAX_TRACKED_CREATOR_DOWNLOADS = 12;
 
@@ -180,6 +182,11 @@ public final class MainActivity extends Activity {
     private Button reverseAudioButton;
     private Button musicProgressButton;
     private Button toolsButton;
+    private FrameLayout voiceEffectsOverlay;
+    private MediaPlayer voiceEffectPlayer;
+    private File voiceEffectPreviewFile;
+    private String selectedVoiceEffectId = "normal";
+    private boolean voiceEffectGenerating;
     private FrameLayout toolsMenuOverlay;
     private FrameLayout dvdScreensaverOverlay;
     private DvdBounceView dvdBounceView;
@@ -432,7 +439,7 @@ public final class MainActivity extends Activity {
         screen.addView(playPauseButton, playPauseButtonParams);
         playPauseButton.setOnClickListener(view -> toggleBackgroundMusic());
 
-        reverseAudioButton = createMediaButton("⏪", "Ativar áudio invertido");
+        reverseAudioButton = createMediaButton("🎭", "Abrir efeitos de voz e áudio");
         FrameLayout.LayoutParams reverseAudioButtonParams = new FrameLayout.LayoutParams(
                 controlButtonSize(),
                 controlButtonSize(), Gravity.TOP | Gravity.END
@@ -440,7 +447,7 @@ public final class MainActivity extends Activity {
         reverseAudioButtonParams.topMargin = controlTopOffset(5);
         reverseAudioButtonParams.setMarginEnd(controlSideMargin());
         screen.addView(reverseAudioButton, reverseAudioButtonParams);
-        reverseAudioButton.setOnClickListener(view -> toggleAudioDirection());
+        reverseAudioButton.setOnClickListener(view -> showVoiceEffectsMenu());
 
         linksButton = createMediaButton("🔗", "Abrir links do criador Fuchsia The Jellyfish");
         FrameLayout.LayoutParams linksButtonParams = new FrameLayout.LayoutParams(
@@ -871,7 +878,9 @@ public final class MainActivity extends Activity {
     }
 
     private MediaPlayer getActiveMusicPlayer() {
-        return reverseAudioEnabled && reversePlayer != null ? reversePlayer : player;
+        if (reverseAudioEnabled && reversePlayer != null) return reversePlayer;
+        if (voiceEffectPlayer != null) return voiceEffectPlayer;
+        return player;
     }
 
     private void updateMusicToggleButton() {
@@ -1433,8 +1442,12 @@ public final class MainActivity extends Activity {
 
             boolean playing = activeMusic.isPlaying() && !userPausedPlayback;
             if (musicProgressTrack != null) {
-                musicProgressTrack.setText((reverseAudioEnabled
-                        ? "ÁUDIO INVERTIDO" : "ÁUDIO ORIGINAL")
+                String trackLabel = reverseAudioEnabled
+                        ? "ÁUDIO INVERTIDO"
+                        : (voiceEffectPlayer != null
+                        ? BittergiggleVoiceEffects.get(selectedVoiceEffectId).name.toUpperCase(Locale.ROOT)
+                        : "ÁUDIO ORIGINAL");
+                musicProgressTrack.setText(trackLabel
                         + (playing ? "  •  TOCANDO" : "  •  PAUSADO"));
             }
         } catch (IllegalStateException exception) {
@@ -1444,18 +1457,22 @@ public final class MainActivity extends Activity {
 
     private void updateReverseAudioButton() {
         if (reverseAudioButton == null) return;
-        reverseAudioButton.setText("⏪");
-        reverseAudioButton.setContentDescription(reverseAudioEnabled
-                ? "Áudio invertido ativado. Tocar trilha no sentido normal."
-                : "Ativar áudio invertido");
+        boolean effectSelected = reverseAudioEnabled
+                || !"normal".equals(selectedVoiceEffectId);
+        reverseAudioButton.setText("🎭");
+        reverseAudioButton.setContentDescription(
+                "Efeitos de áudio. Selecionado: "
+                        + BittergiggleVoiceEffects.get(selectedVoiceEffectId).name
+                        + (reverseAudioEnabled ? ". Áudio invertido." : ". Abrir menu de efeitos.")
+        );
         StateListDrawable states = new StateListDrawable();
         states.addState(new int[]{android.R.attr.state_focused},
-                createControlBackground(reverseAudioEnabled
+                createControlBackground(effectSelected
                         ? Color.rgb(42, 112, 67) : Color.rgb(34, 48, 39), Color.WHITE));
         states.addState(new int[]{android.R.attr.state_pressed},
                 createControlBackground(Color.rgb(48, 88, 58), Color.WHITE));
         states.addState(new int[]{},
-                createControlBackground(reverseAudioEnabled
+                createControlBackground(effectSelected
                         ? Color.argb(205, 42, 104, 65) : Color.argb(145, 0, 0, 0),
                         Color.argb(170, 235, 235, 235)));
         reverseAudioButton.setBackground(states);
@@ -1493,6 +1510,7 @@ public final class MainActivity extends Activity {
                 .apply();
         setMusicPlayerLooping(player, repeatAudioEnabled);
         setMusicPlayerLooping(reversePlayer, repeatAudioEnabled);
+        setMusicPlayerLooping(voiceEffectPlayer, repeatAudioEnabled);
         updateMusicProgressRepeatVisibility();
         updateSettingsRepeatAudioToggleButton();
 
@@ -1520,12 +1538,252 @@ public final class MainActivity extends Activity {
         }
     }
 
+
+    private void showVoiceEffectsMenu() {
+        if (isClosing || rootLayout == null || voiceEffectsOverlay != null) return;
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.argb(210, 0, 0, 0));
+        overlay.setClickable(true);
+        overlay.setFocusable(true);
+        overlay.setOnClickListener(view -> dismissVoiceEffectsMenu());
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(14), dp(12), dp(14), dp(12));
+        GradientDrawable background = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.rgb(35, 49, 39), Color.rgb(12, 19, 14)}
+        );
+        background.setCornerRadius(dp(14));
+        background.setStroke(Math.max(1, dp(1)), Color.argb(175, 220, 235, 222));
+        panel.setBackground(background);
+        panel.setElevation(dp(16));
+        panel.setClickable(true);
+        panel.setOnClickListener(view -> { });
+
+        TextView title = new TextView(this);
+        title.setText("🎭 EFEITOS DE ÁUDIO");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setPadding(0, 0, 0, dp(5));
+        panel.addView(title);
+
+        TextView description = new TextView(this);
+        description.setText("Escolha um efeito para transformar a trilha original. O processamento é feito no aparelho; “Para trás” continua sendo o efeito especial que também espelha a imagem.");
+        description.setTextColor(Color.rgb(210, 222, 213));
+        description.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        description.setPadding(0, 0, 0, dp(8));
+        panel.addView(description);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout rows = new LinearLayout(this);
+        rows.setOrientation(LinearLayout.VERTICAL);
+
+        addDownloadSectionTitle(rows, "EFEITOS DE VOZ E ÁUDIO");
+        for (BittergiggleVoiceEffects.Preset preset : BittergiggleVoiceEffects.voice()) {
+            addVoiceEffectChoice(rows, preset);
+        }
+        addDownloadSectionTitle(rows, "ESTILOS MUSICAIS");
+        for (BittergiggleVoiceEffects.Preset preset : BittergiggleVoiceEffects.music()) {
+            addVoiceEffectChoice(rows, preset);
+        }
+
+        scroll.addView(rows);
+        panel.addView(scroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        Button close = createMediaButton("FECHAR", "Fechar o menu de efeitos de áudio");
+        close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(40));
+        closeParams.topMargin = dp(8);
+        panel.addView(close, closeParams);
+        close.setOnClickListener(view -> dismissVoiceEffectsMenu());
+
+        int width = Math.min(dp(isTelevisionDevice() ? 620 : 520),
+                getResources().getDisplayMetrics().widthPixels - dp(24));
+        int height = Math.min((int) (getResources().getDisplayMetrics().heightPixels * 0.82f),
+                dp(isTelevisionDevice() ? 720 : 690));
+        overlay.addView(panel, new FrameLayout.LayoutParams(
+                width, height, Gravity.CENTER));
+        voiceEffectsOverlay = overlay;
+        rootLayout.addView(overlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        requestTelevisionFocus(close);
+    }
+
+    private void addVoiceEffectChoice(
+            LinearLayout container,
+            BittergiggleVoiceEffects.Preset preset
+    ) {
+        String selected = selectedVoiceEffectId.equals(preset.id)
+                ? "  •  SELECIONADO"
+                : "";
+        Button choice = createMediaButton(
+                (preset.backwards ? "⏪  " : preset.musicStyle ? "♫  " : "🎭  ")
+                        + preset.name + selected,
+                preset.description()
+        );
+        choice.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        choice.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(44));
+        params.bottomMargin = dp(3);
+        container.addView(choice, params);
+        choice.setOnClickListener(view -> selectVoiceEffect(preset));
+    }
+
+    private void dismissVoiceEffectsMenu() {
+        if (voiceEffectsOverlay == null) return;
+        if (rootLayout != null && voiceEffectsOverlay.getParent() == rootLayout) {
+            rootLayout.removeView(voiceEffectsOverlay);
+        }
+        voiceEffectsOverlay = null;
+        requestTelevisionFocus(reverseAudioButton);
+    }
+
+    private BittergiggleVoiceEffects.Preset getSelectedVoiceEffect() {
+        return BittergiggleVoiceEffects.get(selectedVoiceEffectId);
+    }
+
+    private void selectVoiceEffect(BittergiggleVoiceEffects.Preset preset) {
+        if (isClosing || voiceEffectGenerating || preset == null) return;
+        if (preset.backwards) {
+            if (!reverseAudioEnabled) toggleAudioDirection();
+            selectedVoiceEffectId = "backwards";
+            updateReverseAudioButton();
+            dismissVoiceEffectsMenu();
+            return;
+        }
+
+        MediaPlayer current = getActiveMusicPlayer();
+        boolean resumePlayback = !userPausedPlayback;
+        try {
+            if (current != null && current.isPlaying()) resumePlayback = true;
+        } catch (IllegalStateException ignored) { }
+
+        pauseBundledMusicPlayers();
+        reverseAudioEnabled = false;
+        releaseVoiceEffectPlayer();
+        selectedVoiceEffectId = preset.id;
+        updateArtworkAppearance();
+        updateReverseAudioButton();
+        dismissVoiceEffectsMenu();
+
+        if ("normal".equals(preset.id)) {
+            if (resumePlayback) userPausedPlayback = false;
+            startPlayback();
+            updateMusicToggleButton();
+            return;
+        }
+
+        voiceEffectGenerating = true;
+        File output = new File(getCacheDir(),
+                "Bittergiggle-Efeito-" + preset.id + "-" + createMediaTimestamp() + ".m4a");
+        runSmartExport("APLICANDO " + preset.name.toUpperCase(Locale.ROOT),
+                "Transformando a música original com o efeito selecionado.");
+        new Thread(() -> {
+            try {
+                SmartMediaExporter.createSmartAudio(
+                        getApplicationContext(),
+                        R.raw.bittergiggle_download_original,
+                        1.0f,
+                        preset.pitchSemiTones,
+                        preset.tempo,
+                        preset.rate,
+                        preset.dspMode,
+                        output,
+                        (stage, percent) -> updateSmartExportProgress(stage, percent)
+                );
+                runOnUiThread(() -> {
+                    voiceEffectGenerating = false;
+                    if (isClosing || !output.isFile()) {
+                        //noinspection ResultOfMethodCallIgnored
+                        output.delete();
+                        return;
+                    }
+                    try {
+                        voiceEffectPreviewFile = output;
+                        voiceEffectPlayer = createVoiceEffectPlayer(output);
+                        applyPlaybackSpeed(voiceEffectPlayer, playbackSpeed);
+                        setPlayerVolume(focusVolume);
+                        userPausedPlayback = !resumePlayback;
+                        if (resumePlayback) startPlayback();
+                        else updateMusicToggleButton();
+                        updateReverseAudioButton();
+                        finishSmartExport(true,
+                                "Efeito " + preset.name + " aplicado à trilha original.");
+                    } catch (IOException | IllegalStateException exception) {
+                        android.util.Log.e("Bittergiggle",
+                                "Não foi possível iniciar a prévia do efeito " + preset.name, exception);
+                        releaseVoiceEffectPlayer();
+                        finishSmartExport(false,
+                                "O efeito foi processado, mas não pôde ser reproduzido neste aparelho.");
+                    }
+                });
+            } catch (Exception exception) {
+                android.util.Log.e("Bittergiggle",
+                        "Falha ao processar o efeito " + preset.name, exception);
+                runOnUiThread(() -> {
+                    voiceEffectGenerating = false;
+                    finishSmartExport(false,
+                            "Não foi possível aplicar " + preset.name + ": "
+                                    + safeSmartExportError(exception));
+                });
+                //noinspection ResultOfMethodCallIgnored
+                output.delete();
+            }
+        }, "Bittergiggle-Voice-Effect").start();
+    }
+
+    private MediaPlayer createVoiceEffectPlayer(File source) throws IOException {
+        MediaPlayer music = new MediaPlayer();
+        music.setAudioAttributes(new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build());
+        music.setDataSource(source.getAbsolutePath());
+        music.setLooping(repeatAudioEnabled);
+        music.setOnCompletionListener(completed -> {
+            if (completed == getActiveMusicPlayer()) {
+                soundtrackCompleted = true;
+                updateMusicToggleButton();
+            }
+        });
+        music.setOnErrorListener((mediaPlayer, what, extra) -> {
+            android.util.Log.e("Bittergiggle",
+                    "Falha no player do efeito: what=" + what + ", extra=" + extra);
+            return true;
+        });
+        music.prepare();
+        return music;
+    }
+
+    private void releaseVoiceEffectPlayer() {
+        if (voiceEffectPlayer != null) {
+            try {
+                if (voiceEffectPlayer.isPlaying()) voiceEffectPlayer.stop();
+            } catch (IllegalStateException ignored) { }
+            try { voiceEffectPlayer.release(); } catch (Exception ignored) { }
+            voiceEffectPlayer = null;
+        }
+        if (voiceEffectPreviewFile != null) {
+            //noinspection ResultOfMethodCallIgnored
+            voiceEffectPreviewFile.delete();
+            voiceEffectPreviewFile = null;
+        }
+    }
+
     private void toggleAudioDirection() {
         if (isClosing || player == null || reversePlayer == null) return;
 
         // Stop both players before changing direction. The selected direction
         // always resumes immediately, even when the previous track was paused.
         pauseBundledMusicPlayers();
+        releaseVoiceEffectPlayer();
+        selectedVoiceEffectId = "normal";
         reverseAudioEnabled = !reverseAudioEnabled;
         userPausedPlayback = false;
         updateArtworkAppearance();
@@ -1562,7 +1820,8 @@ public final class MainActivity extends Activity {
     private boolean setPlaybackSpeed(float speed) {
         float safeSpeed = normalizePlaybackSpeed(speed);
         if (!applyPlaybackSpeed(player, safeSpeed)
-                || !applyPlaybackSpeed(reversePlayer, safeSpeed)) return false;
+                || !applyPlaybackSpeed(reversePlayer, safeSpeed)
+                || (voiceEffectPlayer != null && !applyPlaybackSpeed(voiceEffectPlayer, safeSpeed))) return false;
 
         playbackSpeed = safeSpeed;
         getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
@@ -1978,6 +2237,10 @@ public final class MainActivity extends Activity {
             downloadBackgroundMusic(false);
         } else if (action == ACTION_DOWNLOAD_AUDIO_REVERSED) {
             downloadBackgroundMusic(true);
+        } else if (action == ACTION_DOWNLOAD_AUDIO_WITH_EFFECT) {
+            startTraditionalEffectAudioDownload();
+        } else if (action == ACTION_DOWNLOAD_VIDEO_WITH_EFFECT) {
+            startTraditionalEffectVideoDownload();
         } else if (action == ACTION_DOWNLOAD_VIDEO_ORIGINAL
                 || action == ACTION_DOWNLOAD_VIDEO_REVERSED
                 || action == ACTION_DOWNLOAD_VIDEO_ORIGINAL_ART_REVERSED_AUDIO
@@ -2191,6 +2454,10 @@ public final class MainActivity extends Activity {
         addDownloadSectionTitle(options, "DOWNLOAD TRADICIONAL · ARQUIVOS PRÉ-GERADOS");
         addDownloadChoice(options, "🎵 ÁUDIO ORIGINAL", "Baixar áudio original", ACTION_DOWNLOAD_AUDIO_ORIGINAL);
         addDownloadChoice(options, "⏪ ÁUDIO INVERTIDO", "Baixar áudio invertido", ACTION_DOWNLOAD_AUDIO_REVERSED);
+        addDownloadChoice(options, "🎭 ÁUDIO COM EFEITO ATUAL",
+                "Gerar um M4A com o efeito selecionado no menu 🎭", ACTION_DOWNLOAD_AUDIO_WITH_EFFECT);
+        addDownloadChoice(options, "🎬 VÍDEO COM EFEITO ATUAL",
+                "Gerar um MP4 com a arte e o efeito selecionados", ACTION_DOWNLOAD_VIDEO_WITH_EFFECT);
         addDownloadChoice(options, "🎬 VÍDEO · IMAGEM NORMAL + ÁUDIO ORIGINAL", "Baixar vídeo com imagem normal e áudio original", ACTION_DOWNLOAD_VIDEO_ORIGINAL);
         addDownloadChoice(options, "🎬 VÍDEO · IMAGEM INVERTIDA + ÁUDIO INVERTIDO", "Baixar vídeo com imagem espelhada e áudio invertido", ACTION_DOWNLOAD_VIDEO_REVERSED);
         addDownloadChoice(options, "🎬 VÍDEO · IMAGEM NORMAL + ÁUDIO INVERTIDO", "Baixar vídeo com imagem normal e áudio invertido", ACTION_DOWNLOAD_VIDEO_ORIGINAL_ART_REVERSED_AUDIO);
@@ -2395,40 +2662,65 @@ public final class MainActivity extends Activity {
     }
 
     private void startSmartAudioDownload() {
+        startEffectAudioDownload(true);
+    }
+
+    private void startTraditionalEffectAudioDownload() {
+        startEffectAudioDownload(false);
+    }
+
+    private void startEffectAudioDownload(boolean intelligent) {
         if (smartExportActive) return;
         boolean reversed = reverseAudioEnabled;
+        BittergiggleVoiceEffects.Preset voiceEffect = reversed
+                ? BittergiggleVoiceEffects.get("normal") : getSelectedVoiceEffect();
         int audioResource = reversed
                 ? R.raw.bittergiggle_download_reverse
                 : R.raw.bittergiggle_download_original;
-        String direction = reversed ? "Invertido" : "Original";
+        String effectLabel = reversed ? "Invertido" : voiceEffect.name.replace(' ', '-');
         float selectedSpeed = playbackSpeed;
         String speedLabel = String.format(Locale.US, "%.2fx", selectedSpeed).replace('.', '-');
-        String filename = "Bittergiggle-Inteligente-Audio-" + direction
+        String prefix = intelligent ? "Inteligente" : "Tradicional";
+        String filename = "Bittergiggle-" + prefix + "-Audio-" + effectLabel
                 + "-Velocidade-" + speedLabel + "-" + createMediaTimestamp() + ".m4a";
         File output = new File(getCacheDir(), "Bittergiggle-" + createMediaTimestamp() + ".m4a");
-        runSmartExport("ÁUDIO INTELIGENTE", "Gerando M4A com a direção e a velocidade atuais.");
+        runSmartExport((intelligent ? "ÁUDIO INTELIGENTE · " : "ÁUDIO TRADICIONAL · ")
+                        + effectLabel.toUpperCase(Locale.ROOT),
+                "Gerando M4A a partir da música original com o efeito selecionado.");
         new Thread(() -> {
             try {
                 SmartMediaExporter.createSmartAudio(
-                        getApplicationContext(), audioResource, selectedSpeed, output,
+                        getApplicationContext(), audioResource, selectedSpeed,
+                        voiceEffect.pitchSemiTones, voiceEffect.tempo, voiceEffect.rate,
+                        voiceEffect.dspMode, output,
                         (stage, percent) -> updateSmartExportProgress(stage, percent)
                 );
                 publishSmartDownload(output, filename, "audio/mp4");
                 runOnUiThread(() -> finishSmartExport(true,
-                        "Áudio inteligente salvo em Downloads/Bittergiggle."));
+                        "Áudio salvo em Downloads/Bittergiggle."));
             } catch (Exception exception) {
-                android.util.Log.e("Bittergiggle", "Falha no download inteligente de áudio.", exception);
+                android.util.Log.e("Bittergiggle", "Falha no download de áudio com efeito.", exception);
                 runOnUiThread(() -> finishSmartExport(false,
-                        "Não foi possível gerar o áudio inteligente: " + safeSmartExportError(exception)));
+                        "Não foi possível gerar o áudio: " + safeSmartExportError(exception)));
             } finally {
                 if (output.exists()) output.delete();
             }
-        }, "Bittergiggle-Smart-Audio").start();
+        }, "Bittergiggle-Effect-Audio-Export").start();
     }
 
     private void startSmartVideoDownload() {
+        startEffectVideoDownload(true);
+    }
+
+    private void startTraditionalEffectVideoDownload() {
+        startEffectVideoDownload(false);
+    }
+
+    private void startEffectVideoDownload(boolean intelligent) {
         if (smartExportActive) return;
         boolean reversed = reverseAudioEnabled;
+        BittergiggleVoiceEffects.Preset voiceEffect = reversed
+                ? BittergiggleVoiceEffects.get("normal") : getSelectedVoiceEffect();
         boolean mirrored = reverseAudioEnabled && invertArtworkWithAudio;
         boolean includeFrame = showRedAlignmentFrame;
         int selectedArtwork = getArtworkResource(artworkVariant);
@@ -2438,31 +2730,36 @@ public final class MainActivity extends Activity {
         float selectedSpeed = playbackSpeed;
         String imageLabel = "Arte-" + (artworkVariant + 1) + (mirrored ? "-Espelhada" : "-Normal")
                 + (includeFrame ? "-Moldura" : "");
-        String audioLabel = reversed ? "Audio-Invertido" : "Audio-Original";
+        String audioLabel = reversed ? "Invertido" : voiceEffect.name.replace(' ', '-');
         String speedLabel = String.format(Locale.US, "%.2fx", selectedSpeed).replace('.', '-');
-        String filename = "Bittergiggle-Inteligente-Video-" + imageLabel + "-"
+        String prefix = intelligent ? "Inteligente" : "Tradicional";
+        String filename = "Bittergiggle-" + prefix + "-Video-" + imageLabel + "-"
                 + audioLabel + "-Velocidade-" + speedLabel + "-"
                 + createMediaTimestamp() + ".mp4";
         File output = new File(getCacheDir(), "Bittergiggle-" + createMediaTimestamp() + ".mp4");
-        runSmartExport("VÍDEO INTELIGENTE", "Renderizando a arte atual e sincronizando o áudio selecionado.");
+        runSmartExport((intelligent ? "VÍDEO INTELIGENTE" : "VÍDEO TRADICIONAL")
+                        + " · " + audioLabel.toUpperCase(Locale.ROOT),
+                "Renderizando a imagem atual e sincronizando o áudio com o efeito selecionado.");
         new Thread(() -> {
             try {
                 SmartMediaExporter.createSmartVideo(
                         getApplicationContext(), selectedArtwork, mirrored, includeFrame,
-                        selectedAudio, selectedSpeed, output,
+                        selectedAudio, selectedSpeed,
+                        voiceEffect.pitchSemiTones, voiceEffect.tempo, voiceEffect.rate,
+                        voiceEffect.dspMode, output,
                         (stage, percent) -> updateSmartExportProgress(stage, percent)
                 );
                 publishSmartDownload(output, filename, "video/mp4");
                 runOnUiThread(() -> finishSmartExport(true,
-                        "Vídeo inteligente salvo em Downloads/Bittergiggle."));
+                        "Vídeo salvo em Downloads/Bittergiggle."));
             } catch (Exception exception) {
-                android.util.Log.e("Bittergiggle", "Falha no download inteligente de vídeo.", exception);
+                android.util.Log.e("Bittergiggle", "Falha no download de vídeo com efeito.", exception);
                 runOnUiThread(() -> finishSmartExport(false,
-                        "Não foi possível gerar o vídeo inteligente: " + safeSmartExportError(exception)));
+                        "Não foi possível gerar o vídeo: " + safeSmartExportError(exception)));
             } finally {
                 if (output.exists()) output.delete();
             }
-        }, "Bittergiggle-Smart-Video").start();
+        }, "Bittergiggle-Effect-Video-Export").start();
     }
 
     private void runSmartExport(String titleText, String initialMessage) {
@@ -3381,17 +3678,17 @@ public final class MainActivity extends Activity {
         switch (section) {
             case 1:
                 return "⏸️ Pausar ou retomar a trilha.\n"
-                        + "⏪ Alternar entre áudio original e áudio invertido (reproduzido de trás para frente).\n"
+                        + "🎭 O botão de efeitos abre Normal, todos os efeitos de voz do catálogo, os estilos musicais e Para trás. Para trás reproduz a música invertida e, quando a configuração de espelhamento está ligada, também espelha a imagem; os demais efeitos transformam o áudio original sem espelhar a arte.\n"
                         + "⏱️ Abrir as velocidades disponíveis e escolher a velocidade da reprodução.\n"
-                        + "🔁 Em ⚙️ Configurações, a repetição pode ser ligada ou desligada. Ligada, a faixa repete e o 📊 Media Player mostra o progresso e o tempo até a próxima repetição. Desligada, a faixa toca uma vez e o botão/painel do Media Player fica oculto. Se a música já terminou, ligar a repetição inicia a faixa novamente.";
+                        + "🔁 Em ⚙️ Configurações, a repetição pode ser ligada ou desligada. Com o loop desligado, a faixa toca uma vez e para, mas o 📊 Media Player continua disponível; somente o contador REPETE EM e a explicação do loop ficam ocultos.";
             case 2:
                 return "📷 Na tela inicial, toque no botão de câmera para abrir SALVAR IMAGEM. As duas primeiras opções salvam a arte original ou invertida sem moldura. A nova opção 🟥 IMAGEM ATUAL + MOLDURA VERMELHA salva a arte que está selecionada na tela, com a borda vermelha de alinhamento incluída no próprio PNG. Se o áudio invertido também estiver espelhando a arte, a imagem exportada respeita essa orientação.\\n"
                         + "Os arquivos são salvos em Pictures/Bittergiggle. Segurar a foto principal não abre o menu de salvar; use sempre o botão 📷.\\n"
                         + "Para trocar a arte que aparece na tela inicial, abra 🧰 Ferramentas e escolha 🖼️ Trocar imagem. Há quatro opções: arte original com os dois rostos divididos, braços abertos, close-up com fundo original e close-up com fundo preto. A escolha fica salva para a próxima abertura do aplicativo.";
             case 3:
-                return "⬇️ Na tela inicial, o botão de download oferece primeiro o 🧠 DOWNLOAD INTELIGENTE. Ele cria PNG da arte atualmente escolhida, com o espelhamento e a moldura conforme Configurações; M4A com o áudio original ou invertido na velocidade selecionada; e MP4 renderizado com a arte, a orientação, a moldura, a direção do áudio e a velocidade atuais.\n"
-                        + "Os arquivos inteligentes são gerados no próprio aparelho e salvos em Pictures/Bittergiggle (imagem) ou Downloads/Bittergiggle (áudio e vídeo).\n"
-                        + "A seção DOWNLOAD TRADICIONAL continua disponível abaixo com os arquivos pré-gerados e o menu 🎛️ PERSONALIZAR VÍDEO.";
+                return "⬇️ Na tela inicial, o botão de download oferece o 🧠 DOWNLOAD INTELIGENTE, que gera PNG, M4A e MP4 usando a arte, a direção e o efeito de voz selecionados, a velocidade atual, o espelhamento e a moldura configurados.\n"
+                        + "🎭 O áudio inteligente e o vídeo inteligente aplicam o efeito de voz ou estilo musical escolhido no menu de efeitos. O Para trás usa a faixa invertida e pode espelhar a imagem.\n"
+                        + "O DOWNLOAD TRADICIONAL mantém os MP3 e MP4 pré-gerados e também inclui ÁUDIO COM EFEITO ATUAL e VÍDEO COM EFEITO ATUAL. Os arquivos gerados são salvos em Downloads/Bittergiggle; a imagem fica em Pictures/Bittergiggle.";
             case 4:
                 return "🧰 O botão Ferramentas reúne recursos extras. O 📊 Media Player aparece como botão próprio na tela inicial somente quando a repetição da música está ligada em ⚙️ Configurações.\n"
                         + "🖼️ TROCAR IMAGEM abre a seleção das quatro artes da tela inicial. 📀 BITTER GIGGLE DVD abre o protetor de tela: o letreiro começa branco e, a cada colisão, gera uma nova tonalidade com Color.HSVToColor, conversor de cores nativo do Android. Não há arquivo de paleta nem conexão com a internet; a sequência passa de 100 cores e não tem uma lista fixa. Como telas digitais usam RGB finito, tons iguais podem eventualmente se repetir.";
@@ -5371,6 +5668,7 @@ public final class MainActivity extends Activity {
     private void pauseBundledMusicPlayers() {
         pauseMusicPlayer(player);
         pauseMusicPlayer(reversePlayer);
+        pauseMusicPlayer(voiceEffectPlayer);
     }
 
     private void stopMusicPlayer(MediaPlayer music) {
@@ -5385,6 +5683,7 @@ public final class MainActivity extends Activity {
     private void stopBundledMusicPlayers() {
         stopMusicPlayer(player);
         stopMusicPlayer(reversePlayer);
+        stopMusicPlayer(voiceEffectPlayer);
     }
 
     private MediaPlayer createBundledMusicPlayer(int audioResource) throws IOException {
@@ -5753,6 +6052,7 @@ public final class MainActivity extends Activity {
         dismissCreatorDownloadPanel();
         dismissCreatorMediaViewer(false);
         dismissAudioDownloadMenu();
+        dismissVoiceEffectsMenu();
         dismissSmartExportOverlay();
         dismissPlaybackSpeedMenu();
         dismissCreatorLinksMenu();
@@ -5765,6 +6065,7 @@ public final class MainActivity extends Activity {
         }
         abandonAudioFocus();
         stopBundledMusicPlayers();
+        releaseVoiceEffectPlayer();
         if (player != null) {
             player.release();
             player = null;

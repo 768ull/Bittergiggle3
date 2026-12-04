@@ -2,7 +2,7 @@
 
 ## Downloads nas versões oficiais
 
-- **Android / Google TV / Android TV / Googlebook — APK 1.5.37:** [abrir versão e baixar APK](https://github.com/768ull/Bittergiggle3/releases/tag/v1.5.37)
+- **Android / Google TV / Android TV / Googlebook — APK 1.5.38:** [abrir versão e baixar APK](https://github.com/768ull/Bittergiggle3/releases/tag/v1.5.38)
 - **Googlebook Linux — 2.1.0:** [abrir versão e baixar DEB/TAR.GZ para x86_64 e ARM64](https://github.com/768ull/Bittergiggle3/releases/tag/googlebook-linux-v2.1.0)
 - **Windows e Linux desktop — 2.1.0:** [abrir versão desktop](https://github.com/768ull/Bittergiggle3/releases/tag/desktop-v2.1.0)
 
@@ -33,11 +33,14 @@ Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e m
 - As páginas do navegador interno abrem com Android WebView e AndroidX WebKit 1.15.0. Endereços HTTP/HTTPS podem ser digitados; texto sem aparência de domínio é pesquisado pelo Google. Arquivos iniciados por links de download são enviados ao Gerenciador de Downloads do Android.
 - A trilha sonora continua tocando ao navegar pelos recursos da Web e ao abrir arquivos no visualizador interno; a perda de foco não causa pausa automática.
 - O botão `⏸️` pausa manualmente e muda para `▶️`; ao retomar, volta para `⏸️`. A pausa manual fica apenas na memória da sessão, não entra no salvamento automático, e a música inicia novamente ao abrir o aplicativo.
-- O botão independente `⏪` alterna entre a trilha normal e uma cópia realmente reproduzida de trás para frente. Ao trocar a direção, a nova faixa começa imediatamente, mesmo se a anterior estava pausada. Somente uma faixa fica ativa por vez. O áudio invertido é gerado durante a compilação pelo FFmpeg e fica dentro do APK, funcionando sem internet.
+- O antigo botão `⏪` agora é o menu `🎭 Efeitos de áudio`. Ele contém os efeitos do PDF: 47 efeitos de voz, além de `Normal` e `Para trás`, e oito estilos musicais em seção separada.
+- Os perfis são processados a partir da trilha original no próprio aparelho, sem incluir uma gravação diferente por efeito no APK. O motor aberto VoiceChanger 2.1.0/SoundTouch 2.4.1 realiza alterações de tom, tempo e taxa; filtros DSP próprios do Bittergiggle complementam robô, eco, telefone, rádio, megafone, vocoder, 8-bit, água, tremolo, flanger, distorção e outros timbres.
+- A prévia do efeito selecionado substitui a reprodução normal e também é usada nos downloads inteligentes e nas opções tradicionais de exportação com efeito. `Para trás` permanece como opção especial: reproduz o áudio invertido e é a única que também pode espelhar a imagem.
 - O botão `⬇️` agora separa `🧠 DOWNLOAD INTELIGENTE` dos downloads tradicionais. Os tradicionais continuam usando os arquivos pré-gerados e permanecem disponíveis sem alterações.
 - A imagem inteligente exporta a arte atualmente selecionada em 🧰 Ferramentas, aplica o espelhamento que está ativo e inclui a moldura vermelha somente quando ela está ligada em ⚙️ Configurações. O PNG é salvo em `Pictures/Bittergiggle`.
-- O áudio inteligente usa a direção atualmente selecionada (original ou invertida) e a velocidade atual de 0,5× a 2×. O app processa a trilha no próprio aparelho e salva um M4A em `Downloads/Bittergiggle`.
-- O vídeo inteligente renderiza um MP4 com a arte selecionada, o espelhamento atual, a moldura configurada, a direção atual do áudio e a velocidade escolhida. O processamento ocorre localmente; os quatro MP4 tradicionais continuam disponíveis no mesmo menu.
+- O áudio inteligente usa o efeito selecionado no menu `🎭` (ou `Para trás`) e a velocidade atual de 0,5× a 2×. O app processa a trilha no próprio aparelho e salva um M4A em `Downloads/Bittergiggle`.
+- O vídeo inteligente renderiza um MP4 com a arte selecionada, a moldura, o espelhamento quando `Para trás` está ativo, o efeito de voz/estilo musical selecionado e a velocidade escolhida. O processamento ocorre localmente.
+- Os downloads tradicionais continuam preservando os arquivos pré-gerados originais e os quatro MP4; também incluem `ÁUDIO COM EFEITO ATUAL` e `VÍDEO COM EFEITO ATUAL`, que geram M4A/MP4 com o perfil escolhido.
 - Em ⚙️ Configurações, `🔁 Repetição da música` liga/desliga o loop e salva a escolha no aparelho. A preferência vale para a faixa original e a invertida; quando desligada, cada faixa toca uma vez e para no fim.
 - O botão `📊 Media Player` e o painel de progresso continuam disponíveis mesmo com a repetição desligada. Nessa situação, somente o contador `REPETE EM` e a explicação de reinício automático desaparecem; a barra, o tempo decorrido e a duração permanecem. A música toca uma vez e para no fim.
 - Ao reativar a repetição depois do fim da música, a faixa recomeça e volta a repetir.
@@ -48,13 +51,13 @@ Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e m
 
 ## Google TV e Android TV
 
-A versão Android 1.5.37 também anuncia compatibilidade com o launcher de Android TV/Google TV. Na televisão, os controles são maiores, recebem rótulos e têm foco destacado. A navegação foi preparada para o direcional (cima, baixo, esquerda e direita), OK/Enter e Voltar, sem exigir touchscreen.
+A versão Android 1.5.38 também anuncia compatibilidade com o launcher de Android TV/Google TV. Na televisão, os controles são maiores, recebem rótulos e têm foco destacado. A navegação foi preparada para o direcional (cima, baixo, esquerda e direita), OK/Enter e Voltar, sem exigir touchscreen.
 
 Para usar o telefone como controle, abra o app oficial [Google TV](https://play.google.com/store/apps/details?id=com.google.android.videos), toque em **TVs próximas** ou **Controle remoto**, selecione a televisão e informe o código exibido na tela. O telefone e a TV precisam estar na mesma rede Wi-Fi. O teclado do telefone permite digitar quando a barra de endereço do navegador do Bittergiggle estiver selecionada. Consulte a [ajuda oficial do Google](https://support.google.com/googletv/answer/11136134?hl=pt-BR).
 
 ## Googlebook
 
-O APK Android 1.5.37 também é a versão compatível com Googlebook: o sistema executa apps Android nativamente, então não existe um formato APK separado. Esta compilação adapta a janela para redimensionamento, mantém a experiência horizontal nos telefones, libera rotação e janelas grandes, aumenta as áreas clicáveis e acrescenta suporte explícito a teclado, mouse, trackpad e toque.
+O APK Android 1.5.38 também é a versão compatível com Googlebook: o sistema executa apps Android nativamente, então não existe um formato APK separado. Esta compilação adapta a janela para redimensionamento, mantém a experiência horizontal nos telefones, libera rotação e janelas grandes, aumenta as áreas clicáveis e acrescenta suporte explícito a teclado, mouse, trackpad e toque.
 
 Controles de computador:
 - **Espaço:** pausar/retomar a música.
@@ -67,13 +70,15 @@ Controles de computador:
 
 O mesmo APK continua sendo o pacote Android para telefones e tablets. Não há uma segunda chave de assinatura nem uma variante duplicada para Googlebook.
 
+A camada de processamento usa [VoiceChanger 2.1.0](https://github.com/neboyang/VoiceChanger) sob Apache 2.0 e SoundTouch 2.4.1 sob LGPL 2.1. Os avisos e textos das licenças estão em `THIRD-PARTY-NOTICES.md` e `licenses/`.
+
 ## Compatibilidade
 
 O aplicativo mantém `minSdk 23`. A versão AndroidX WebKit 1.15.0 foi escolhida porque suporta API 23; a linha 1.16.0 e posteriores exige API 24.
 
 ## Compilação
 
-A compilação é iniciada automaticamente quando a branch `googlebook-support` recebe atualizações; o workflow também permanece disponível para execução manual em **Actions → Build Bittergiggle Android, TV and Googlebook 1.5.37**.
+A compilação é iniciada automaticamente quando a branch `googlebook-support` recebe atualizações; o workflow também permanece disponível para execução manual em **Actions → Build Bittergiggle Android, TV and Googlebook 1.5.38**.
 
 O workflow gera somente o APK de instalação direta. Não gera AAB e não exige credenciais da Google Play. Antes da primeira execução, configure os secrets descritos em [ACTIONS-SECRETS-SETUP.md](ACTIONS-SECRETS-SETUP.md).
 
@@ -87,9 +92,9 @@ O arquivo P12 e a senha devem permanecer fora do repositório público e ser gua
 
 ## Versão
 
-Android 1.5.37 — package name `com.bittergiggle.android`, versionCode 58.
+Android 1.5.38 — package name `com.bittergiggle.android`, versionCode 59.
 
-O workflow prioriza o espelho Google Cloud Storage do Maven Central para evitar HTTP 429, mantém Maven Central como alternativa e repete erros temporários sem forçar a atualização de todo o cache. Ele valida o APK e suas assinaturas V1/V2/V3, gera o sidecar V4 `.idsig` e checksums, e publica a Release 1.5.37 após a compilação e as validações serem concluídas com sucesso.
+O workflow prioriza o espelho Google Cloud Storage do Maven Central para evitar HTTP 429, mantém Maven Central como alternativa e repete erros temporários sem forçar a atualização de todo o cache. Ele valida o APK e suas assinaturas V1/V2/V3, gera o sidecar V4 `.idsig` e checksums, e publica a Release 1.5.38 após a compilação e as validações serem concluídas com sucesso.
 
 
 ## Versões para Windows e Linux

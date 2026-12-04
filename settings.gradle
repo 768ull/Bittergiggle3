@@ -21,6 +21,8 @@ dependencyResolutionManagement {
             url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
         }
         mavenCentral()
+        // Public JitPack artifact for the Apache-2.0 VoiceChanger Android wrapper.
+        maven { url = uri("https://jitpack.io") }
     }
 }
 

@@ -31,9 +31,9 @@ CREATOR_LINKS = [
 ]
 TUTORIAL = [
 ("Início","Abertura do aplicativo, imagem principal, moldura vermelha de alinhamento e barra de controles."),
-("Música","Pausar/retomar, alternar áudio original/invertido, velocidade e repetição configurável; o Media Player permanece disponível e oculta apenas o contador de repetição quando o loop está desligado."),
+("Música","Pausar/retomar, velocidade e repetição configurável; catálogo 🎭 de efeitos de voz e estilos musicais; Para trás continua sendo a direção invertida especial."),
 ("Imagens","Salvar a arte atual, espelhada, original, negativa e com a moldura vermelha incorporada."),
-("Downloads","Download inteligente de PNG/M4A/MP4 a partir da arte, direção de áudio e velocidade atuais; downloads tradicionais pré-gerados preservados."),
+("Downloads","Download inteligente e tradicional de PNG/M4A/MP4; ambos podem gerar o efeito de voz/estilo musical selecionado, mantendo os arquivos pré-gerados."),
 ("Ferramentas","O modo BITTER GIGGLE DVD começa branco e calcula novas tonalidades a cada colisão usando Color.HSVToColor nativo do Android; funciona offline e não usa arquivo de paleta nem lista fixa de cores."),
 ("Navegador","Abrir páginas no navegador incorporado, endereço/pesquisa, navegação e limitações de login em iframe."),
 ("TV","Uso em Google TV/Android TV/Googlebook: foco, setas, OK/Enter e Voltar."),
@@ -68,7 +68,7 @@ def add_page(canvas, doc):
     canvas.line(18*mm, h-15*mm, w-18*mm, h-15*mm)
     canvas.setFont("Helvetica",7)
     canvas.setFillColor(colors.HexColor("#566174"))
-    canvas.drawString(18*mm, h-11.5*mm, "BITTERGIGGLE ANDROID 1.5.37  |  DOCUMENTAÇÃO TÉCNICA")
+    canvas.drawString(18*mm, h-11.5*mm, "BITTERGIGGLE ANDROID 1.5.38  |  DOCUMENTAÇÃO TÉCNICA")
     canvas.drawRightString(w-18*mm, 10*mm, f"Página {doc.page}")
     canvas.restoreState()
 
@@ -115,7 +115,7 @@ def main():
             index.append(("release/"+p.name,p.stat().st_size,sha(p)))
         z.writestr("DOCUMENTATION-METADATA.json",json.dumps({
             "application":"Bittergiggle Android / Googlebook",
-            "version":"1.5.37","versionCode":56,"applicationId":"com.bittergiggle.android",
+            "version":"1.5.38","versionCode":59,"applicationId":"com.bittergiggle.android",
             "sourceCommit":run(["git","rev-parse","HEAD"],cwd=root),
             "workflowRun":os.environ.get("BITTERGIGGLE_RUN_URL",""),
             "generatedUtc":datetime.now(timezone.utc).isoformat(),
@@ -166,14 +166,14 @@ def main():
     styles.add(ParagraphStyle(name="Small",parent=styles["BodyText"],fontSize=7.5,leading=10))
     styles.add(ParagraphStyle(name="CodeX",fontName="Courier",fontSize=5.3,leading=6.3,leftIndent=3,spaceAfter=2))
     styles.add(ParagraphStyle(name="Tiny",parent=styles["BodyText"],fontSize=6.5,leading=8))
-    doc=SimpleDocTemplate(str(pdf),pagesize=A4,rightMargin=16*mm,leftMargin=16*mm,topMargin=21*mm,bottomMargin=17*mm,title="Bittergiggle Android 1.5.37 — documentação completa",author="Projeto Bittergiggle Android com assistência de ChatGPT",subject="Código, recursos, mídia, tutorial, workflow e pacote integral da versão nativa")
+    doc=SimpleDocTemplate(str(pdf),pagesize=A4,rightMargin=16*mm,leftMargin=16*mm,topMargin=21*mm,bottomMargin=17*mm,title="Bittergiggle Android 1.5.38 — documentação completa",author="Projeto Bittergiggle Android com assistência de ChatGPT",subject="Código, recursos, mídia, tutorial, workflow e pacote integral da versão nativa")
     story=[]
-    story += [Spacer(1,35*mm),Paragraph("BITTERGIGGLE",styles["CoverTitle"]),Paragraph("ANDROID NATIVO  |  GOOGLEBOOK  |  VERSÃO 1.5.37",styles["Sub"]),Spacer(1,12*mm)]
+    story += [Spacer(1,35*mm),Paragraph("BITTERGIGGLE",styles["CoverTitle"]),Paragraph("ANDROID NATIVO  |  GOOGLEBOOK  |  VERSÃO 1.5.38",styles["Sub"]),Spacer(1,12*mm)]
     story += [Paragraph("DOCUMENTAÇÃO TÉCNICA COMPLETA",styles["CoverTitle"]),Paragraph("Código-fonte • estrutura do repositório • imagens e ícones • tutorial • áudio e vídeo • origem dos recursos • workflow de compilação • assinatura • hashes",styles["Sub"]),Spacer(1,30*mm)]
     cover_rows=[
       ["Aplicativo", "Bittergiggle for Android / Googlebook"],
       ["Package ID", app_id.group(1) if app_id else "com.bittergiggle.android"],
-      ["Versão", (vn.group(1) if vn else "1.5.37")+"  |  versionCode "+(vc.group(1) if vc else "56")],
+      ["Versão", (vn.group(1) if vn else "1.5.38")+"  |  versionCode "+(vc.group(1) if vc else "59")],
       ["Commit fonte", commit],
       ["APK", apk.name+"  |  "+fmt_bytes(apk.stat().st_size)],
       ["SHA-256 APK", sha(apk)],
@@ -184,8 +184,8 @@ def main():
     def h(title): story.append(Paragraph(escape(title),styles["H1x"]))
     def p(txt): story.append(Paragraph(safe_para(txt),styles["BodyText"]));story.append(Spacer(1,4))
     h("1. Escopo, versão e identidade do aplicativo")
-    p("Este documento descreve a edição Android nativa Bittergiggle 1.5.37, construída no repositório Bittergiggle3 a partir dos recursos de distribuição para consoles preservados pelo projeto. Não é a documentação do Web App nem do contêiner PWA. O APK e o sidecar .idsig anexados são os artefatos exatos da execução que chamou este gerador.")
-    p(f"Identidade: {app_id.group(1) if app_id else 'com.bittergiggle.android'}; versionName {vn.group(1) if vn else '1.5.37'}; versionCode {vc.group(1) if vc else '55'}. A árvore do projeto contém Activity Android, recursos res/, scripts de extração/geração, arquivos de workflow, mídia e os pacotes de console que alimentam a conversão.")
+    p("Este documento descreve a edição Android nativa Bittergiggle 1.5.38, construída no repositório Bittergiggle3 a partir dos recursos de distribuição para consoles preservados pelo projeto. Não é a documentação do Web App nem do contêiner PWA. O APK e o sidecar .idsig anexados são os artefatos exatos da execução que chamou este gerador.")
+    p(f"Identidade: {app_id.group(1) if app_id else 'com.bittergiggle.android'}; versionName {vn.group(1) if vn else '1.5.38'}; versionCode {vc.group(1) if vc else '59'}. A árvore do projeto contém Activity Android, recursos res/, scripts de extração/geração, arquivos de workflow, mídia e os pacotes de console que alimentam a conversão.")
     h("2. Origem e método de construção")
     p("A base do projeto é o material de Bittergiggle distribuído pelo criador Fuchsia The Jellyfish em suas páginas e devlogs do itch.io, junto dos pacotes de console preservados no repositório. O trabalho de portabilidade transforma e organiza recursos destinados a diferentes plataformas para uso em uma aplicação Android própria: imagens, ícones, música, faixas invertidas e vídeos são extraídos/gerados por scripts e incorporados aos recursos Android. O código Android controla interface, mídia, controles de TV/Googlebook, navegação, permissões e exportação.")
     p("O repositório contém os pacotes originais identificados pelo workflow: Bittergiggle - BITG.wad, BittergigglePSP.zip (1), bittergiggle (1).vpk e bittergigglePS3 (1).pkg. O workflow verifica os arquivos de origem antes da preparação. Limite documentado: o extrator Android não descriptografa o conteúdo interno do PKG de PS3; por isso, este PDF não afirma que todos os dados internos desse PKG foram extraídos.")
@@ -200,6 +200,9 @@ def main():
       "Exportação de imagem atual, imagem espelhada e imagem com a moldura vermelha incorporada ao PNG.",
       "Download inteligente local: PNG com arte, espelhamento e moldura atuais; M4A com direção de áudio e velocidade atuais; MP4 renderizado com arte e áudio atuais.",
       "Downloads tradicionais pré-gerados de áudio original/invertido e quatro combinações de vídeo continuam disponíveis no mesmo botão.",
+      "Catálogo de áudio do PDF: Normal, Para trás, 47 efeitos de voz e oito estilos musicais; os perfis são calculados a partir da trilha original, sem um áudio pré-gravado por efeito.",
+      "Processamento de tom/tempo/taxa por VoiceChanger 2.1.0 / SoundTouch 2.4.1 e filtros DSP originais do Bittergiggle para robô, eco, rádio, vocoder, megafone, 8-bit, água, tremolo, flanger e outros timbres.",
+      "Downloads inteligentes e tradicionais exportam o efeito atual em M4A e MP4; as opções tradicionais pré-geradas continuam preservadas.",
       "Downloads de trilhas MP3 com metadados e capa; quatro combinações MP4 e personalização de arte/áudio.",
       "Navegador incorporado, histórico/endereço e suporte a abrir páginas no navegador do sistema quando um site bloqueia iframe.",
       "Interface para Android TV/Google TV/Googlebook, navegação por teclado/controle e tutorial guiado.",
@@ -207,7 +210,10 @@ def main():
       "Compartilhamento, manipulação de mídia e diálogos do aplicativo descritos no código-fonte."
     ]
     for x in features: story.append(Paragraph("• "+safe_para(x),styles["BodyText"]))
-    h("4. Recurso extra — protetor de tela Bittergiggle DVD")
+    h("4. Efeitos de voz e estilos musicais")
+    p("O botão 🎭 reúne os nomes mostrados no PDF de referência: Normal, Para trás e os efeitos de voz listados nas páginas 1 a 8, além dos oito estilos musicais exibidos nas páginas 8 a 10. Os perfis são implementações independentes: a biblioteca aberta VoiceChanger 2.1.0 usa SoundTouch 2.4.1 para pitch/tempo/rate, e filtros DSP próprios do Bittergiggle acrescentam modulação, eco, reverberação, filtragem, redução de bits, flanger e distorção. O áudio de entrada é sempre a trilha original incluída no APK; não são empacotadas dezenas de faixas diferentes por efeito. Para trás permanece distinto, usando a trilha invertida e o espelhamento configurado da imagem.")
+    p("Os estilos musicais são processamentos de timbre/ritmo da trilha existente, não músicas externas ou cópias de faixas do aplicativo proprietário.")
+    h("5. Recurso extra — protetor de tela Bittergiggle DVD")
     p("Dentro do baú Recursos/Ferramentas há o botão 📀 BITTER GIGGLE DVD. Ele abre uma tela preta em tela cheia com somente as letras BITTER GIGGLE reconstruídas como um VectorDrawable Android branco, com contracantos transparentes. A animação move o letreiro continuamente e reflete sua direção ao tocar em qualquer borda. O letreiro começa branco; na primeira colisão e nas seguintes, o app calcula novas tonalidades com Color.HSVToColor, API nativa do Android disponível desde API 1. O gerador usa espaçamento de matiz pelo ângulo áureo e variações independentes de saturação e brilho. Não existe array de paleta, arquivo externo, biblioteca extra ou acesso à internet: os cálculos acontecem no próprio APK e funcionam completamente offline. O modo passa de 100 cores sem parar em uma lista predefinida. Limite técnico: telas RGB usam um conjunto finito de valores digitais, então a sequência pode eventualmente repetir algum valor, mas não há limite de colisões nem uma paleta fixa que se esgote. O botão de fechar e a tecla Voltar retornam ao aplicativo. A animação usa o agendamento de quadros do Android.")
     h("4. Tutorial do aplicativo — oito seções")
     for i,(name,desc) in enumerate(TUTORIAL,1):
@@ -282,7 +288,7 @@ def main():
       (idsig.name,idsig,"Sidecar de assinatura V4 correspondente ao APK")
     ]:
       d.embfile_add(name,Path(path).read_bytes(),desc=desc)
-    d.set_metadata({"title":"Bittergiggle Android 1.5.37 — documentação completa","author":"Projeto Bittergiggle Android com assistência de ChatGPT","subject":"Código-fonte, mídias, tutorial, workflow e pacote integral"})
+    d.set_metadata({"title":"Bittergiggle Android 1.5.38 — documentação completa","author":"Projeto Bittergiggle Android com assistência de ChatGPT","subject":"Código-fonte, mídias, tutorial, workflow e pacote integral"})
     d.saveIncr(); d.close()
     check=fitz.open(pdf)
     pages=len(check); attachments=check.embfile_names(); check.close()
