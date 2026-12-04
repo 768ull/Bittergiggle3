@@ -115,6 +115,9 @@ public final class MainActivity extends Activity {
     private static final int ACTION_DOWNLOAD_VIDEO_ORIGINAL_ART_REVERSED_AUDIO = 8;
     private static final int ACTION_DOWNLOAD_VIDEO_INVERTED_ART_ORIGINAL_AUDIO = 9;
     private static final int ACTION_OPEN_VIDEO_CUSTOMIZATION = 10;
+    private static final int ACTION_SMART_DOWNLOAD_IMAGE = 12;
+    private static final int ACTION_SMART_DOWNLOAD_AUDIO = 13;
+    private static final int ACTION_SMART_DOWNLOAD_VIDEO = 14;
     private static final int ACTION_DOWNLOAD_WEB_FILE = 3;
     private static final int MAX_TRACKED_CREATOR_DOWNLOADS = 12;
 
@@ -221,6 +224,11 @@ public final class MainActivity extends Activity {
     private ProgressBar creatorWebProgress;
     private FrameLayout audioDownloadMenuOverlay;
     private FrameLayout videoCustomizationOverlay;
+    private FrameLayout smartExportOverlay;
+    private TextView smartExportStatus;
+    private ProgressBar smartExportProgress;
+    private Button smartExportCloseButton;
+    private boolean smartExportActive;
     private boolean customVideoArtworkInverted;
     private boolean customVideoAudioReversed;
     private TextView creatorWebTitle;
@@ -403,7 +411,7 @@ public final class MainActivity extends Activity {
         screen.addView(photoButton, photoButtonParams);
         photoButton.setOnClickListener(view -> showArtworkDownloadMenu());
 
-        downloadButton = createMediaButton("⬇️", "Baixar áudios e vídeos de Bittergiggle");
+        downloadButton = createMediaButton("⬇️", "Abrir downloads inteligentes e tradicionais de áudio, vídeo e imagem");
         FrameLayout.LayoutParams downloadButtonParams = new FrameLayout.LayoutParams(
                 controlButtonSize(),
                 controlButtonSize(),
@@ -1853,7 +1861,8 @@ public final class MainActivity extends Activity {
         if (action == ACTION_DOWNLOAD_WEB_FILE) {
             destination = "Downloads/BG Download";
         } else if (action == ACTION_SAVE_ARTWORK || action == ACTION_SAVE_ARTWORK_REVERSED
-                || action == ACTION_SAVE_ARTWORK_WITH_FRAME) {
+                || action == ACTION_SAVE_ARTWORK_WITH_FRAME
+                || action == ACTION_SMART_DOWNLOAD_IMAGE) {
             destination = "Pictures/Bittergiggle";
         } else {
             destination = "Downloads/Bittergiggle";
@@ -1959,6 +1968,12 @@ public final class MainActivity extends Activity {
             saveStaticArtwork(true);
         } else if (action == ACTION_SAVE_ARTWORK_WITH_FRAME) {
             saveStaticArtworkWithAlignmentFrame();
+        } else if (action == ACTION_SMART_DOWNLOAD_IMAGE) {
+            saveSmartCurrentArtwork();
+        } else if (action == ACTION_SMART_DOWNLOAD_AUDIO) {
+            startSmartAudioDownload();
+        } else if (action == ACTION_SMART_DOWNLOAD_VIDEO) {
+            startSmartVideoDownload();
         } else if (action == ACTION_DOWNLOAD_AUDIO_ORIGINAL) {
             downloadBackgroundMusic(false);
         } else if (action == ACTION_DOWNLOAD_AUDIO_REVERSED) {
@@ -1986,8 +2001,21 @@ public final class MainActivity extends Activity {
         saveStaticArtwork(inverted, true, true);
     }
 
+    private void saveSmartCurrentArtwork() {
+        // Match the selected home artwork, its current mirror state and the frame setting.
+        boolean inverted = reverseAudioEnabled && invertArtworkWithAudio;
+        saveStaticArtwork(inverted, showRedAlignmentFrame, true, true);
+    }
+
     private void saveStaticArtwork(
             boolean inverted, boolean withAlignmentFrame, boolean currentArtwork
+    ) {
+        saveStaticArtwork(inverted, withAlignmentFrame, currentArtwork, false);
+    }
+
+    private void saveStaticArtwork(
+            boolean inverted, boolean withAlignmentFrame, boolean currentArtwork,
+            boolean intelligentDownload
     ) {
         // Export only the artwork, never the screen or its controls.
         int artworkResource = currentArtwork
@@ -2001,9 +2029,15 @@ public final class MainActivity extends Activity {
 
         Bitmap exportBitmap = null;
         Uri insertedUri = null;
-        String imageLabel = withAlignmentFrame
-                ? "Com-Moldura-Vermelha" + (inverted ? "-Invertida" : "")
-                : (inverted ? "Invertida" : "Original");
+        String imageLabel;
+        if (intelligentDownload) {
+            imageLabel = "Inteligente-" + (inverted ? "Espelhada" : "Normal")
+                    + (withAlignmentFrame ? "-Moldura-Vermelha" : "");
+        } else {
+            imageLabel = withAlignmentFrame
+                    ? "Com-Moldura-Vermelha" + (inverted ? "-Invertida" : "")
+                    : (inverted ? "Invertida" : "Original");
+        }
         String filename = "Bittergiggle-Imagem-" + imageLabel + "-"
                 + createMediaTimestamp() + ".png";
         try {
@@ -2133,7 +2167,7 @@ public final class MainActivity extends Activity {
         panel.addView(header);
 
         TextView description = new TextView(this);
-        description.setText("Os arquivos serão salvos em Downloads/Bittergiggle. Escolha uma das combinações:");
+        description.setText("O Download inteligente monta os arquivos com as configurações atuais da tela. Os downloads tradicionais continuam disponíveis logo abaixo.");
         description.setTextColor(Color.rgb(210, 222, 213));
         description.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         description.setPadding(0, dp(2), 0, dp(8));
@@ -2144,6 +2178,17 @@ public final class MainActivity extends Activity {
         scroll.setVerticalScrollBarEnabled(false);
         LinearLayout options = new LinearLayout(this);
         options.setOrientation(LinearLayout.VERTICAL);
+        addDownloadSectionTitle(options, "🧠 DOWNLOAD INTELIGENTE · CONFIGURAÇÃO ATUAL");
+        addDownloadChoice(options, "🖼️ IMAGEM INTELIGENTE",
+                "PNG da arte escolhida, espelhamento atual e moldura conforme Configurações",
+                ACTION_SMART_DOWNLOAD_IMAGE);
+        addDownloadChoice(options, "🎵 ÁUDIO INTELIGENTE",
+                "M4A com o áudio original/invertido e a velocidade atualmente selecionada",
+                ACTION_SMART_DOWNLOAD_AUDIO);
+        addDownloadChoice(options, "🎬 VÍDEO INTELIGENTE",
+                "MP4 com a arte atual, espelhamento, moldura, direção do áudio e velocidade",
+                ACTION_SMART_DOWNLOAD_VIDEO);
+        addDownloadSectionTitle(options, "DOWNLOAD TRADICIONAL · ARQUIVOS PRÉ-GERADOS");
         addDownloadChoice(options, "🎵 ÁUDIO ORIGINAL", "Baixar áudio original", ACTION_DOWNLOAD_AUDIO_ORIGINAL);
         addDownloadChoice(options, "⏪ ÁUDIO INVERTIDO", "Baixar áudio invertido", ACTION_DOWNLOAD_AUDIO_REVERSED);
         addDownloadChoice(options, "🎬 VÍDEO · IMAGEM NORMAL + ÁUDIO ORIGINAL", "Baixar vídeo com imagem normal e áudio original", ACTION_DOWNLOAD_VIDEO_ORIGINAL);
@@ -2175,6 +2220,17 @@ public final class MainActivity extends Activity {
         rootLayout.addView(overlay, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         requestTelevisionFocus(findFirstFocusable(options));
+    }
+
+    private void addDownloadSectionTitle(LinearLayout container, String titleText) {
+        TextView heading = new TextView(this);
+        heading.setText(titleText);
+        heading.setTextColor(Color.rgb(165, 220, 174));
+        heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        heading.setTypeface(Typeface.DEFAULT_BOLD);
+        heading.setPadding(dp(2), dp(9), dp(2), dp(3));
+        container.addView(heading, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
     }
 
     private void addDownloadChoice(
@@ -2336,6 +2392,233 @@ public final class MainActivity extends Activity {
         }
         audioDownloadMenuOverlay = null;
         requestTelevisionFocus(downloadButton);
+    }
+
+    private void startSmartAudioDownload() {
+        if (smartExportActive) return;
+        boolean reversed = reverseAudioEnabled;
+        int audioResource = reversed
+                ? R.raw.bittergiggle_download_reverse
+                : R.raw.bittergiggle_download_original;
+        String direction = reversed ? "Invertido" : "Original";
+        float selectedSpeed = playbackSpeed;
+        String speedLabel = String.format(Locale.US, "%.2fx", selectedSpeed).replace('.', '-');
+        String filename = "Bittergiggle-Inteligente-Audio-" + direction
+                + "-Velocidade-" + speedLabel + "-" + createMediaTimestamp() + ".m4a";
+        File output = new File(getCacheDir(), "Bittergiggle-" + createMediaTimestamp() + ".m4a");
+        runSmartExport("ÁUDIO INTELIGENTE", "Gerando M4A com a direção e a velocidade atuais.");
+        new Thread(() -> {
+            try {
+                SmartMediaExporter.createSmartAudio(
+                        getApplicationContext(), audioResource, selectedSpeed, output,
+                        (stage, percent) -> updateSmartExportProgress(stage, percent)
+                );
+                publishSmartDownload(output, filename, "audio/mp4");
+                runOnUiThread(() -> finishSmartExport(true,
+                        "Áudio inteligente salvo em Downloads/Bittergiggle."));
+            } catch (Exception exception) {
+                android.util.Log.e("Bittergiggle", "Falha no download inteligente de áudio.", exception);
+                runOnUiThread(() -> finishSmartExport(false,
+                        "Não foi possível gerar o áudio inteligente: " + safeSmartExportError(exception)));
+            } finally {
+                if (output.exists()) output.delete();
+            }
+        }, "Bittergiggle-Smart-Audio").start();
+    }
+
+    private void startSmartVideoDownload() {
+        if (smartExportActive) return;
+        boolean reversed = reverseAudioEnabled;
+        boolean mirrored = reverseAudioEnabled && invertArtworkWithAudio;
+        boolean includeFrame = showRedAlignmentFrame;
+        int selectedArtwork = getArtworkResource(artworkVariant);
+        int selectedAudio = reversed
+                ? R.raw.bittergiggle_download_reverse
+                : R.raw.bittergiggle_download_original;
+        float selectedSpeed = playbackSpeed;
+        String imageLabel = "Arte-" + (artworkVariant + 1) + (mirrored ? "-Espelhada" : "-Normal")
+                + (includeFrame ? "-Moldura" : "");
+        String audioLabel = reversed ? "Audio-Invertido" : "Audio-Original";
+        String speedLabel = String.format(Locale.US, "%.2fx", selectedSpeed).replace('.', '-');
+        String filename = "Bittergiggle-Inteligente-Video-" + imageLabel + "-"
+                + audioLabel + "-Velocidade-" + speedLabel + "-"
+                + createMediaTimestamp() + ".mp4";
+        File output = new File(getCacheDir(), "Bittergiggle-" + createMediaTimestamp() + ".mp4");
+        runSmartExport("VÍDEO INTELIGENTE", "Renderizando a arte atual e sincronizando o áudio selecionado.");
+        new Thread(() -> {
+            try {
+                SmartMediaExporter.createSmartVideo(
+                        getApplicationContext(), selectedArtwork, mirrored, includeFrame,
+                        selectedAudio, selectedSpeed, output,
+                        (stage, percent) -> updateSmartExportProgress(stage, percent)
+                );
+                publishSmartDownload(output, filename, "video/mp4");
+                runOnUiThread(() -> finishSmartExport(true,
+                        "Vídeo inteligente salvo em Downloads/Bittergiggle."));
+            } catch (Exception exception) {
+                android.util.Log.e("Bittergiggle", "Falha no download inteligente de vídeo.", exception);
+                runOnUiThread(() -> finishSmartExport(false,
+                        "Não foi possível gerar o vídeo inteligente: " + safeSmartExportError(exception)));
+            } finally {
+                if (output.exists()) output.delete();
+            }
+        }, "Bittergiggle-Smart-Video").start();
+    }
+
+    private void runSmartExport(String titleText, String initialMessage) {
+        if (smartExportActive || rootLayout == null || isClosing) return;
+        smartExportActive = true;
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.argb(215, 0, 0, 0));
+        overlay.setClickable(true);
+        overlay.setFocusable(true);
+        overlay.setOnClickListener(view -> { });
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(18), dp(16), dp(18), dp(16));
+        GradientDrawable background = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.rgb(35, 49, 39), Color.rgb(12, 19, 14)}
+        );
+        background.setCornerRadius(dp(14));
+        background.setStroke(Math.max(1, dp(1)), Color.argb(175, 220, 235, 222));
+        panel.setBackground(background);
+        panel.setElevation(dp(16));
+        panel.setClickable(true);
+        panel.setOnClickListener(view -> { });
+
+        TextView title = new TextView(this);
+        title.setText("🧠 " + titleText);
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        panel.addView(title);
+
+        smartExportStatus = new TextView(this);
+        smartExportStatus.setText(initialMessage);
+        smartExportStatus.setTextColor(Color.rgb(220, 229, 221));
+        smartExportStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        smartExportStatus.setPadding(0, dp(12), 0, dp(10));
+        panel.addView(smartExportStatus);
+
+        smartExportProgress = new ProgressBar(this, null,
+                android.R.attr.progressBarStyleHorizontal);
+        smartExportProgress.setIndeterminate(true);
+        smartExportProgress.setMax(100);
+        smartExportProgress.setProgress(0);
+        panel.addView(smartExportProgress, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(8)));
+
+        int width = Math.min(dp(440), Math.max(dp(270),
+                getResources().getDisplayMetrics().widthPixels - dp(32)));
+        overlay.addView(panel, new FrameLayout.LayoutParams(
+                width, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        smartExportOverlay = overlay;
+        rootLayout.addView(overlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    private void updateSmartExportProgress(String stage, int percent) {
+        runOnUiThread(() -> {
+            if (smartExportOverlay == null || smartExportStatus == null) return;
+            smartExportStatus.setText(stage + " · " + percent + "%");
+            if (smartExportProgress != null) {
+                smartExportProgress.setIndeterminate(false);
+                smartExportProgress.setProgress(percent);
+            }
+        });
+    }
+
+    private void finishSmartExport(boolean success, String message) {
+        if (smartExportOverlay == null || rootLayout == null) {
+            smartExportActive = false;
+            return;
+        }
+        smartExportActive = false;
+        if (smartExportStatus != null) smartExportStatus.setText(message);
+        if (smartExportProgress != null) {
+            smartExportProgress.setIndeterminate(false);
+            smartExportProgress.setProgress(success ? 100 : smartExportProgress.getProgress());
+        }
+        if (smartExportCloseButton == null) {
+            smartExportCloseButton = createMediaButton("FECHAR", "Fechar o resultado do download inteligente");
+            smartExportCloseButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            LinearLayout panel = (LinearLayout) smartExportOverlay.getChildAt(0);
+            LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(42));
+            closeParams.topMargin = dp(12);
+            panel.addView(smartExportCloseButton, closeParams);
+            smartExportCloseButton.setOnClickListener(view -> dismissSmartExportOverlay());
+        }
+    }
+
+    private void dismissSmartExportOverlay() {
+        if (smartExportOverlay != null) {
+            if (rootLayout != null && smartExportOverlay.getParent() == rootLayout) {
+                rootLayout.removeView(smartExportOverlay);
+            }
+            smartExportOverlay = null;
+        }
+        smartExportStatus = null;
+        smartExportProgress = null;
+        smartExportCloseButton = null;
+        requestTelevisionFocus(downloadButton);
+    }
+
+    private String safeSmartExportError(Exception exception) {
+        String message = exception.getMessage();
+        if (message == null || message.trim().isEmpty()) return "verifique o espaço livre e a compatibilidade de mídia do aparelho";
+        return message.length() > 180 ? message.substring(0, 180) : message;
+    }
+
+    private void publishSmartDownload(File source, String filename, String mimeType)
+            throws IOException {
+        if (source == null || !source.isFile() || source.length() <= 0) {
+            throw new IOException("O arquivo inteligente não foi criado.");
+        }
+        Uri insertedUri = null;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
+                values.put(MediaStore.MediaColumns.MIME_TYPE, mimeType);
+                values.put(MediaStore.MediaColumns.RELATIVE_PATH,
+                        Environment.DIRECTORY_DOWNLOADS + "/Bittergiggle");
+                values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                insertedUri = getContentResolver().insert(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                if (insertedUri == null) {
+                    throw new IOException("Não foi possível criar o destino em Downloads/Bittergiggle.");
+                }
+                try (InputStream input = new java.io.FileInputStream(source);
+                     OutputStream output = getContentResolver().openOutputStream(insertedUri)) {
+                    if (output == null) throw new IOException("Não foi possível abrir o arquivo de destino.");
+                    copyMediaStream(input, output);
+                }
+                ContentValues completed = new ContentValues();
+                completed.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                getContentResolver().update(insertedUri, completed, null, null);
+            } else {
+                File directory = new File(
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                        "Bittergiggle");
+                if (!directory.exists() && !directory.mkdirs()) {
+                    throw new IOException("Não foi possível criar Downloads/Bittergiggle.");
+                }
+                File destination = new File(directory, filename);
+                try (InputStream input = new java.io.FileInputStream(source);
+                     OutputStream output = new FileOutputStream(destination)) {
+                    copyMediaStream(input, output);
+                }
+                MediaScannerConnection.scanFile(this,
+                        new String[]{destination.getAbsolutePath()}, new String[]{mimeType}, null);
+            }
+        } catch (Exception exception) {
+            if (insertedUri != null) getContentResolver().delete(insertedUri, null, null);
+            if (exception instanceof IOException) throw (IOException) exception;
+            throw new IOException("Falha ao copiar o arquivo inteligente para Downloads.", exception);
+        }
     }
 
     private void downloadBackgroundMusic(boolean reversed) {
@@ -3106,8 +3389,9 @@ public final class MainActivity extends Activity {
                         + "Os arquivos são salvos em Pictures/Bittergiggle. Segurar a foto principal não abre o menu de salvar; use sempre o botão 📷.\\n"
                         + "Para trocar a arte que aparece na tela inicial, abra 🧰 Ferramentas e escolha 🖼️ Trocar imagem. Há quatro opções: arte original com os dois rostos divididos, braços abertos, close-up com fundo original e close-up com fundo preto. A escolha fica salva para a próxima abertura do aplicativo.";
             case 3:
-                return "⬇️ Na tela inicial, o botão de download abre as opções de mídia incluídas no aplicativo. Há áudio original, áudio invertido e quatro combinações de vídeo: imagem normal/áudio original, imagem espelhada/áudio invertido, imagem normal/áudio invertido e imagem espelhada/áudio original.\n"
-                        + "🎛️ PERSONALIZAR VÍDEO permite escolher a imagem e o áudio separadamente antes de salvar. Os arquivos de mídia são guardados em Downloads/Bittergiggle.";
+                return "⬇️ Na tela inicial, o botão de download oferece primeiro o 🧠 DOWNLOAD INTELIGENTE. Ele cria PNG da arte atualmente escolhida, com o espelhamento e a moldura conforme Configurações; M4A com o áudio original ou invertido na velocidade selecionada; e MP4 renderizado com a arte, a orientação, a moldura, a direção do áudio e a velocidade atuais.\n"
+                        + "Os arquivos inteligentes são gerados no próprio aparelho e salvos em Pictures/Bittergiggle (imagem) ou Downloads/Bittergiggle (áudio e vídeo).\n"
+                        + "A seção DOWNLOAD TRADICIONAL continua disponível abaixo com os arquivos pré-gerados e o menu 🎛️ PERSONALIZAR VÍDEO.";
             case 4:
                 return "🧰 O botão Ferramentas reúne recursos extras. O 📊 Media Player aparece como botão próprio na tela inicial somente quando a repetição da música está ligada em ⚙️ Configurações.\n"
                         + "🖼️ TROCAR IMAGEM abre a seleção das quatro artes da tela inicial. 📀 BITTER GIGGLE DVD abre o protetor de tela: o letreiro começa branco e, a cada colisão, gera uma nova tonalidade com Color.HSVToColor, conversor de cores nativo do Android. Não há arquivo de paleta nem conexão com a internet; a sequência passa de 100 cores e não tem uma lista fixa. Como telas digitais usam RGB finito, tons iguais podem eventualmente se repetir.";
@@ -3375,9 +3659,10 @@ public final class MainActivity extends Activity {
             card(canvas, 75, 15, 408, 176, Color.rgb(20, 29, 23), Color.rgb(96, 126, 101));
             text(canvas, "⬇ BAIXAR ÁUDIO E VÍDEO", 94, 38, 14f, Color.WHITE, true);
             String[] rows = {
-                    "🎵 ÁUDIO ORIGINAL",
-                    "⏪ ÁUDIO INVERTIDO",
-                    "🎬 4 COMBINAÇÕES DE VÍDEO",
+                    "🧠 DOWNLOAD INTELIGENTE",
+                    "🖼️ IMAGEM · ÁUDIO · VÍDEO ATUAIS",
+                    "🎵 ÁUDIO ORIGINAL / INVERTIDO",
+                    "🎬 4 VÍDEOS TRADICIONAIS",
                     "🎛️ PERSONALIZAR VÍDEO"
             };
             for (int i = 0; i < rows.length; i++) {
@@ -5468,6 +5753,7 @@ public final class MainActivity extends Activity {
         dismissCreatorDownloadPanel();
         dismissCreatorMediaViewer(false);
         dismissAudioDownloadMenu();
+        dismissSmartExportOverlay();
         dismissPlaybackSpeedMenu();
         dismissCreatorLinksMenu();
         closeCreatorBrowser();
