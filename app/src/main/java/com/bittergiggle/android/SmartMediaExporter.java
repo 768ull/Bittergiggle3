@@ -31,8 +31,8 @@ import io.github.neboyang.voicechanger.SoundTouch;
  * Creates smart downloads from the live Bittergiggle settings without relying on
  * the four pre-rendered video variants bundled for the traditional download menu.
  *
- * Audio is decoded from the selected soundtrack, time-stretched to the current
- * playback speed, and encoded as AAC. A still-image AVC video track is generated
+ * The already-rendered MP3 selected by the user is decoded and encoded as AAC
+ * only when a video container needs it; no effect processing is repeated. A still-image AVC video track is generated
  * from the selected artwork, mirroring and red alignment frame, then muxed with
  * that AAC track. All processing happens locally on the Android device.
  */
@@ -60,6 +60,33 @@ public final class SmartMediaExporter {
                 0f, 1f, 1f, 0, outputFile, listener);
     }
 
+    public static File copyRawResourceToFile(
+            Context context,
+            int audioResource,
+            File outputFile,
+            ProgressListener listener
+    ) throws IOException {
+        File parent = outputFile.getParentFile();
+        if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
+            throw new IOException("Não foi possível criar a pasta de destino do MP3.");
+        }
+        report(listener, "Copiando o MP3 original do efeito selecionado", 10);
+        try (java.io.InputStream input = context.getResources().openRawResource(audioResource);
+             FileOutputStream output = new FileOutputStream(outputFile)) {
+            byte[] buffer = new byte[64 * 1024];
+            long copied = 0L;
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                output.write(buffer, 0, count);
+                copied += count;
+            }
+            output.getFD().sync();
+            if (copied <= 0) throw new IOException("O MP3 selecionado está vazio.");
+        }
+        report(listener, "MP3 pronto, sem recodificação", 100);
+        return outputFile;
+    }
+
     public static File createSmartAudio(
             Context context,
             int audioResource,
@@ -72,40 +99,24 @@ public final class SmartMediaExporter {
             ProgressListener listener
     ) throws Exception {
         File workDirectory = new File(context.getCacheDir(),
-                "bittergiggle-smart-" + System.nanoTime());
+                "bittergiggle-aac-" + System.nanoTime());
         if (!workDirectory.mkdirs() && !workDirectory.isDirectory()) {
-            throw new IOException("Não foi possível criar a pasta temporária do download inteligente.");
+            throw new IOException("Não foi possível criar a pasta temporária do vídeo.");
         }
-        File pcmFile = new File(workDirectory, "decoded-audio.pcm");
+        File pcmFile = new File(workDirectory, "selected-effect.pcm");
         try {
-            report(listener, "Lendo a trilha selecionada", 5);
+            report(listener, "Lendo o MP3 pré-renderizado", 8);
             PcmInfo pcmInfo = decodeResourceToPcm(context, audioResource, pcmFile, listener);
             if (pcmInfo.frames <= 0 || pcmInfo.channels <= 0 || pcmInfo.sampleRate <= 0) {
-                throw new IOException("A trilha não contém amostras de áudio válidas.");
+                throw new IOException("O MP3 do efeito selecionado não contém áudio válido.");
             }
-
-            report(listener, "Aplicando a velocidade atual", 28);
-            short[] originalSamples = readPcmSamples(pcmFile);
-            short[] adjustedSamples = stretchPcm(
-                    originalSamples, pcmInfo.channels, pcmInfo.sampleRate,
-                    playbackSpeed, listener
-            );
-            originalSamples = null;
-
-            report(listener, "Aplicando o efeito de voz", 46);
-            short[] effectedSamples = applyVoiceEffect(
-                    adjustedSamples, pcmInfo.channels, pcmInfo.sampleRate,
-                    pitchSemiTones, voiceTempo, voiceRate, dspMode, listener
-            );
-            adjustedSamples = null;
-
-            report(listener, "Criando o arquivo de áudio", 48);
-            encodePcmToAac(
-                    effectedSamples, pcmInfo.channels, pcmInfo.sampleRate,
-                    outputFile, listener
-            );
-            effectedSamples = null;
-            report(listener, "Áudio inteligente pronto", 100);
+            short[] samples = readPcmSamples(pcmFile);
+            report(listener, "Preparando o áudio AAC para o vídeo", 58);
+            // The selected effect is already rendered in its MP3. This conversion
+            // only changes the container codec needed for MP4; it does not add DSP,
+            // alter pitch, apply SoundTouch, or generate a different effect.
+            encodePcmToAac(samples, pcmInfo.channels, pcmInfo.sampleRate, outputFile, listener);
+            report(listener, "Áudio do vídeo pronto", 100);
             return outputFile;
         } finally {
             deleteQuietly(pcmFile);

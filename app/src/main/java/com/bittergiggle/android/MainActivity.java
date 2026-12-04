@@ -41,11 +41,6 @@ import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.media.PlaybackParams;
-import android.media.audiofx.BassBoost;
-import android.media.audiofx.Equalizer;
-import android.media.audiofx.LoudnessEnhancer;
-import android.media.audiofx.PresetReverb;
-import android.media.audiofx.Virtualizer;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -172,6 +167,8 @@ public final class MainActivity extends Activity {
     private AudioFocusRequest audioFocusRequest;
     private MediaPlayer player;
     private MediaPlayer reversePlayer;
+    // One pre-rendered MP3 is loaded at a time; each preset has its own APK resource.
+    private MediaPlayer voiceEffectPlayer;
     private View exitFadeOverlay;
     private ImageView artwork;
     private View artworkFrame;
@@ -189,11 +186,6 @@ public final class MainActivity extends Activity {
     private Button musicProgressButton;
     private Button toolsButton;
     private FrameLayout voiceEffectsOverlay;
-    private Equalizer liveEqualizer;
-    private BassBoost liveBassBoost;
-    private PresetReverb livePresetReverb;
-    private Virtualizer liveVirtualizer;
-    private LoudnessEnhancer liveLoudnessEnhancer;
     private String selectedVoiceEffectId = "normal";
     private FrameLayout toolsMenuOverlay;
     private FrameLayout dvdScreensaverOverlay;
@@ -890,6 +882,9 @@ public final class MainActivity extends Activity {
 
     private MediaPlayer getActiveMusicPlayer() {
         if (reverseAudioEnabled && reversePlayer != null) return reversePlayer;
+        if (!"normal".equals(selectedVoiceEffectId) && voiceEffectPlayer != null) {
+            return voiceEffectPlayer;
+        }
         return player;
     }
 
@@ -1594,6 +1589,7 @@ public final class MainActivity extends Activity {
                 .apply();
         setMusicPlayerLooping(player, repeatAudioEnabled);
         setMusicPlayerLooping(reversePlayer, repeatAudioEnabled);
+        setMusicPlayerLooping(voiceEffectPlayer, repeatAudioEnabled);
         updateMusicProgressRepeatVisibility();
         updateSettingsRepeatAudioToggleButton();
 
@@ -1743,225 +1739,98 @@ public final class MainActivity extends Activity {
 
         MediaPlayer previous = getActiveMusicPlayer();
         boolean wasPlaying = false;
-        int previousPosition = 0;
+        float progress = 0f;
         try {
             wasPlaying = previous != null && previous.isPlaying();
-            if (previous != null) previousPosition = Math.max(0, previous.getCurrentPosition());
+            if (previous != null) {
+                int duration = previous.getDuration();
+                int position = Math.max(0, previous.getCurrentPosition());
+                if (duration > 0) progress = Math.max(0f, Math.min(1f, position / (float) duration));
+            }
         } catch (IllegalStateException ignored) { }
         boolean shouldResume = wasPlaying || (!userPausedPlayback && activityResumed);
-        boolean switchingFromReverse = reverseAudioEnabled;
 
-        // Stop the audible track before changing its profile. Restarting the same
-        // prepared MediaPlayer makes the new PlaybackParams effective immediately.
+        // The effect is already rendered in its own MP3. There is no encoding,
+        // SoundTouch pass, or DSP work when the user changes the selected preset.
         pauseBundledMusicPlayers();
-        if (switchingFromReverse && player != null) {
-            try {
-                player.seekTo(Math.min(previousPosition, Math.max(0, player.getDuration() - 1)));
-            } catch (IllegalStateException ignored) { }
-        }
 
-        reverseAudioEnabled = false;
-        selectedVoiceEffectId = preset.id;
-        if (soundtrackCompleted && player != null) {
-            try {
-                player.seekTo(0);
-                soundtrackCompleted = false;
-            } catch (IllegalStateException ignored) { }
-        }
-
-        releaseLiveAudioEffects();
-        if (!applyLiveVoiceEffect(preset)) {
-            // Never leave the clean original playing while the UI claims an effect
-            // is selected. Stop and restore Normal instead of silently lying.
+        if ("normal".equals(preset.id)) {
+            MediaPlayer oldEffect = voiceEffectPlayer;
+            voiceEffectPlayer = null;
+            reverseAudioEnabled = false;
             selectedVoiceEffectId = "normal";
-            releaseLiveAudioEffects();
+            if (oldEffect != null) {
+                try { oldEffect.release(); } catch (RuntimeException ignored) { }
+            }
+            if (player != null) {
+                try {
+                    int duration = player.getDuration();
+                    if (duration > 0) player.seekTo(Math.min(duration - 1, (int) (duration * progress)));
+                    else player.seekTo(0);
+                } catch (IllegalStateException ignored) { }
+            }
+            soundtrackCompleted = false;
             applyPlaybackSpeed(player, playbackSpeed);
-            userPausedPlayback = true;
-            pauseBundledMusicPlayers();
-            android.util.Log.e("Bittergiggle",
-                    "O aparelho recusou os parâmetros do efeito; reprodução interrompida para não tocar o áudio original sem aviso.");
             updateArtworkAppearance();
             updateReverseAudioButton();
             dismissVoiceEffectsMenu();
+            userPausedPlayback = !shouldResume;
+            if (shouldResume) startPlayback();
+            else pauseBundledMusicPlayers();
             updateMusicToggleButton();
             if (musicProgressOverlay != null) updateMusicProgressDisplay();
             return;
         }
 
+        int audioResource = getResources().getIdentifier(
+                "voice_" + preset.id, "raw", getPackageName());
+        if (audioResource == 0) {
+            android.util.Log.e("Bittergiggle",
+                    "MP3 pré-renderizado não encontrado para o efeito: " + preset.id);
+            if (shouldResume) startPlayback();
+            updateMusicToggleButton();
+            return;
+        }
+
+        MediaPlayer nextEffect;
+        try {
+            nextEffect = createBundledMusicPlayer(audioResource);
+            int duration = nextEffect.getDuration();
+            if (duration > 0) {
+                nextEffect.seekTo(Math.min(duration - 1, (int) (duration * progress)));
+            }
+            if (!applyPlaybackSpeed(nextEffect, playbackSpeed)) {
+                nextEffect.release();
+                if (shouldResume) startPlayback();
+                return;
+            }
+        } catch (IOException | IllegalStateException exception) {
+            android.util.Log.e("Bittergiggle",
+                    "Não foi possível abrir o MP3 do efeito " + preset.id, exception);
+            if (shouldResume) startPlayback();
+            return;
+        }
+
+        MediaPlayer oldEffect = voiceEffectPlayer;
+        voiceEffectPlayer = nextEffect;
+        reverseAudioEnabled = false;
+        selectedVoiceEffectId = preset.id;
+        soundtrackCompleted = false;
+        if (oldEffect != null && oldEffect != nextEffect) {
+            try { oldEffect.release(); } catch (RuntimeException ignored) { }
+        }
+
         updateArtworkAppearance();
         updateReverseAudioButton();
         dismissVoiceEffectsMenu();
-
         userPausedPlayback = !shouldResume;
+        setPlayerVolume(focusVolume);
         if (shouldResume) startPlayback();
         else pauseBundledMusicPlayers();
         updateMusicToggleButton();
         if (musicProgressOverlay != null) updateMusicProgressDisplay();
     }
 
-    /**
-     * Aplica os perfis em tempo real ao player da trilha que já está aberto.
-     * PlaybackParams altera tom/ritmo sem recodificação; os processadores
-     * AudioEffect do Android fornecem EQ, reforço, espacialização e reverberação.
-     */
-    private boolean applyLiveVoiceEffect(BittergiggleVoiceEffects.Preset preset) {
-        if (player == null || preset == null) return false;
-
-        // PlaybackParams are the cross-device fallback: every effect profile has
-        // its own pitch/rate even when an OEM omits one of its optional AudioFX.
-        if (!applyPlaybackSpeed(player, playbackSpeed)) return false;
-        int mode = preset.dspMode;
-        if (mode == 0) return true;
-
-        int sessionId;
-        try {
-            sessionId = player.getAudioSessionId();
-        } catch (IllegalStateException exception) {
-            android.util.Log.w("Bittergiggle", "Sessão de áudio indisponível para o efeito.", exception);
-            return true;
-        }
-
-        try {
-            liveEqualizer = new Equalizer(0, sessionId);
-            short[] range = liveEqualizer.getBandLevelRange();
-            short bands = liveEqualizer.getNumberOfBands();
-            for (short band = 0; band < bands; band++) {
-                int frequencyHz = liveEqualizer.getCenterFreq(band) / 1000;
-                int level = getLiveEqualizerLevel(frequencyHz, mode, preset);
-                level = Math.max(range[0], Math.min(range[1], level));
-                liveEqualizer.setBandLevel(band, (short) level);
-            }
-            liveEqualizer.setEnabled(true);
-        } catch (RuntimeException exception) {
-            android.util.Log.w("Bittergiggle", "Equalizador em tempo real indisponível.", exception);
-            releaseEffect(liveEqualizer);
-            liveEqualizer = null;
-        }
-
-        if ((mode & (BittergiggleVoiceEffects.DSP_REVERB
-                | BittergiggleVoiceEffects.DSP_ECHO)) != 0) {
-            try {
-                livePresetReverb = new PresetReverb(0, sessionId);
-                short room = (short) (((mode & BittergiggleVoiceEffects.DSP_REVERB) != 0)
-                        ? PresetReverb.PRESET_LARGEHALL : PresetReverb.PRESET_MEDIUMHALL);
-                livePresetReverb.setPreset(room);
-                livePresetReverb.setEnabled(true);
-            } catch (RuntimeException exception) {
-                android.util.Log.w("Bittergiggle", "Reverberação em tempo real indisponível.", exception);
-                releaseEffect(livePresetReverb);
-                livePresetReverb = null;
-            }
-        }
-
-        if ((mode & (BittergiggleVoiceEffects.DSP_LOW_PASS
-                | BittergiggleVoiceEffects.DSP_DISTORTION
-                | BittergiggleVoiceEffects.DSP_UNDERWATER)) != 0) {
-            try {
-                liveBassBoost = new BassBoost(0, sessionId);
-                liveBassBoost.setStrength((short) ((mode & BittergiggleVoiceEffects.DSP_DISTORTION) != 0
-                        ? 650 : 380));
-                liveBassBoost.setEnabled(true);
-            } catch (RuntimeException exception) {
-                android.util.Log.w("Bittergiggle", "Reforço de graves indisponível.", exception);
-                releaseEffect(liveBassBoost);
-                liveBassBoost = null;
-            }
-        }
-
-        if ((mode & (BittergiggleVoiceEffects.DSP_FLANGER
-                | BittergiggleVoiceEffects.DSP_ROTATE
-                | BittergiggleVoiceEffects.DSP_WOBBLE
-                | BittergiggleVoiceEffects.DSP_UNDERWATER)) != 0) {
-            try {
-                liveVirtualizer = new Virtualizer(0, sessionId);
-                liveVirtualizer.setStrength((short) 550);
-                liveVirtualizer.setEnabled(true);
-            } catch (RuntimeException exception) {
-                android.util.Log.w("Bittergiggle", "Espacialização em tempo real indisponível.", exception);
-                releaseEffect(liveVirtualizer);
-                liveVirtualizer = null;
-            }
-        }
-
-        if ((mode & (BittergiggleVoiceEffects.DSP_DISTORTION
-                | BittergiggleVoiceEffects.DSP_BITCRUSH
-                | BittergiggleVoiceEffects.DSP_ROBOT)) != 0) {
-            try {
-                liveLoudnessEnhancer = new LoudnessEnhancer(sessionId);
-                liveLoudnessEnhancer.setTargetGain(
-                        (mode & BittergiggleVoiceEffects.DSP_DISTORTION) != 0 ? 900 : 450);
-                liveLoudnessEnhancer.setEnabled(true);
-            } catch (RuntimeException exception) {
-                android.util.Log.w("Bittergiggle", "Realce de áudio indisponível.", exception);
-                releaseEffect(liveLoudnessEnhancer);
-                liveLoudnessEnhancer = null;
-            }
-        }
-        return true;
-    }
-
-    private int getLiveEqualizerLevel(
-            int frequencyHz, int mode, BittergiggleVoiceEffects.Preset preset
-    ) {
-        int level = 0;
-        if ((mode & (BittergiggleVoiceEffects.DSP_RADIO
-                | BittergiggleVoiceEffects.DSP_MEGAPHONE)) != 0) {
-            level += frequencyHz < 350 || frequencyHz > 3600 ? -1250 : 850;
-        } else if ((mode & BittergiggleVoiceEffects.DSP_BAND_PASS) != 0) {
-            level += frequencyHz < 250 || frequencyHz > 5000 ? -1050 : 650;
-        } else if ((mode & (BittergiggleVoiceEffects.DSP_LOW_PASS
-                | BittergiggleVoiceEffects.DSP_UNDERWATER)) != 0) {
-            level += frequencyHz > 2400 ? -1450 : (frequencyHz < 180 ? 300 : 80);
-        } else if ((mode & BittergiggleVoiceEffects.DSP_ROBOT) != 0) {
-            level += frequencyHz < 250 ? -1000
-                    : (frequencyHz < 5000 ? 950 : -350);
-        } else if ((mode & BittergiggleVoiceEffects.DSP_BITCRUSH) != 0) {
-            level += frequencyHz > 900 && frequencyHz < 7000 ? 700 : -260;
-        } else if ((mode & BittergiggleVoiceEffects.DSP_DISTORTION) != 0) {
-            level += frequencyHz < 700 ? 850 : 350;
-        } else if ((mode & BittergiggleVoiceEffects.DSP_TREMOLO) != 0) {
-            level += frequencyHz < 260 ? -450 : (frequencyHz > 2200 ? 700 : 220);
-        }
-
-        // Additive curves distinguish combinations such as Synthwave, Canyon
-        // and Infinite Party; the old else-if chain silently ignored these flags.
-        if ((mode & BittergiggleVoiceEffects.DSP_REVERB) != 0) {
-            level += frequencyHz < 220 ? -180 : (frequencyHz > 3200 ? 420 : 160);
-        }
-        if ((mode & BittergiggleVoiceEffects.DSP_ECHO) != 0) {
-            level += frequencyHz < 300 ? -220 : (frequencyHz < 2600 ? 280 : -80);
-        }
-        if ((mode & BittergiggleVoiceEffects.DSP_FLANGER) != 0) {
-            level += frequencyHz < 250 ? 180 : (frequencyHz > 1800 ? 420 : -100);
-        }
-        if ((mode & BittergiggleVoiceEffects.DSP_ROTATE) != 0) {
-            level += frequencyHz < 500 ? -260 : (frequencyHz > 1800 ? 520 : 120);
-        }
-        if ((mode & BittergiggleVoiceEffects.DSP_WOBBLE) != 0) {
-            level += frequencyHz < 400 ? 260 : (frequencyHz > 2600 ? -220 : 180);
-        }
-        if (preset.musicStyle) level = (int) Math.round(level * 1.18d);
-        return Math.max(-1500, Math.min(1500, level));
-    }
-
-    private void releaseLiveAudioEffects() {
-        releaseEffect(liveEqualizer);
-        releaseEffect(liveBassBoost);
-        releaseEffect(livePresetReverb);
-        releaseEffect(liveVirtualizer);
-        releaseEffect(liveLoudnessEnhancer);
-        liveEqualizer = null;
-        liveBassBoost = null;
-        livePresetReverb = null;
-        liveVirtualizer = null;
-        liveLoudnessEnhancer = null;
-    }
-
-    private void releaseEffect(android.media.audiofx.AudioEffect effect) {
-        if (effect == null) return;
-        try { effect.setEnabled(false); } catch (RuntimeException ignored) { }
-        try { effect.release(); } catch (RuntimeException ignored) { }
-    }
 
     private void toggleAudioDirection() {
         if (isClosing || player == null || reversePlayer == null) return;
@@ -1969,7 +1838,10 @@ public final class MainActivity extends Activity {
         // Stop both players before changing direction. The selected direction
         // always resumes immediately, even when the previous track was paused.
         pauseBundledMusicPlayers();
-        releaseLiveAudioEffects();
+        if (voiceEffectPlayer != null) {
+            try { voiceEffectPlayer.release(); } catch (RuntimeException ignored) { }
+            voiceEffectPlayer = null;
+        }
         selectedVoiceEffectId = "normal";
         reverseAudioEnabled = !reverseAudioEnabled;
         userPausedPlayback = false;
@@ -1988,33 +1860,26 @@ public final class MainActivity extends Activity {
     private boolean applyPlaybackSpeed(MediaPlayer target, float speed) {
         if (target == null) return false;
         try {
-            BittergiggleVoiceEffects.Preset preset = (target == player && !reverseAudioEnabled)
-                    ? getSelectedVoiceEffect() : BittergiggleVoiceEffects.get("normal");
-            float effectRate = preset.tempo * preset.rate;
-            float targetSpeed = Math.max(0.25f, Math.min(4.0f, speed * effectRate));
-            float pitch = (float) Math.pow(2.0d, preset.pitchSemiTones / 12.0d);
-
-            // Use fresh parameters instead of inheriting stale OEM defaults.
-            // PlaybackParams is supported from minSdk 23.
+            // The selected effect is already baked into its MP3. Only the user's
+            // playback-speed control is applied here; pitch/effect are not layered twice.
             PlaybackParams parameters = new PlaybackParams();
-            parameters.setSpeed(targetSpeed);
-            parameters.setPitch(Math.max(0.5f, Math.min(2.0f, pitch)));
+            parameters.setSpeed(Math.max(0.25f, Math.min(4.0f, speed)));
+            parameters.setPitch(1.0f);
             target.setPlaybackParams(parameters);
             return true;
         } catch (IllegalStateException | IllegalArgumentException exception) {
-            android.util.Log.e(
-                    "Bittergiggle",
-                    "Não foi possível aplicar tom/ritmo ao áudio; a faixa não será reproduzida sem o efeito selecionado.",
-                    exception
-            );
+            android.util.Log.e("Bittergiggle",
+                    "Não foi possível alterar a velocidade da faixa selecionada.", exception);
             return false;
         }
     }
 
+
     private boolean setPlaybackSpeed(float speed) {
         float safeSpeed = normalizePlaybackSpeed(speed);
         if (!applyPlaybackSpeed(player, safeSpeed)
-                || !applyPlaybackSpeed(reversePlayer, safeSpeed)) return false;
+                || !applyPlaybackSpeed(reversePlayer, safeSpeed)
+                || (voiceEffectPlayer != null && !applyPlaybackSpeed(voiceEffectPlayer, safeSpeed))) return false;
 
         playbackSpeed = safeSpeed;
         getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
@@ -2894,39 +2759,45 @@ public final class MainActivity extends Activity {
         startEffectAudioDownload(false);
     }
 
+    private int getSelectedAudioResource() {
+        if (reverseAudioEnabled) return R.raw.bittergiggle_download_reverse;
+        if ("normal".equals(selectedVoiceEffectId)) return R.raw.bittergiggle_download_original;
+        return getResources().getIdentifier(
+                "voice_" + selectedVoiceEffectId, "raw", getPackageName());
+    }
+
     private void startEffectAudioDownload(boolean intelligent) {
         if (smartExportActive) return;
         boolean reversed = reverseAudioEnabled;
         BittergiggleVoiceEffects.Preset voiceEffect = reversed
                 ? BittergiggleVoiceEffects.get("normal") : getSelectedVoiceEffect();
-        int audioResource = reversed
-                ? R.raw.bittergiggle_download_reverse
-                : R.raw.bittergiggle_download_original;
-        String effectLabel = reversed ? "Invertido" : voiceEffect.name.replace(' ', '-');
-        float selectedSpeed = playbackSpeed;
-        String speedLabel = String.format(Locale.US, "%.2fx", selectedSpeed).replace('.', '-');
+        int audioResource = getSelectedAudioResource();
+        if (audioResource == 0) {
+            android.util.Log.e("Bittergiggle", "O MP3 selecionado não está incluído no APK.");
+            return;
+        }
+        String effectLabel = reversed ? "Invertido"
+                : ("normal".equals(selectedVoiceEffectId) ? "Normal" : voiceEffect.name.replace(' ', '-'));
         String prefix = intelligent ? "Inteligente" : "Tradicional";
         String filename = "Bittergiggle-" + prefix + "-Audio-" + effectLabel
-                + "-Velocidade-" + speedLabel + "-" + createMediaTimestamp() + ".m4a";
-        File output = new File(getCacheDir(), "Bittergiggle-" + createMediaTimestamp() + ".m4a");
+                + "-" + createMediaTimestamp() + ".mp3";
+        File output = new File(getCacheDir(), "Bittergiggle-" + createMediaTimestamp() + ".mp3");
         runSmartExport((intelligent ? "ÁUDIO INTELIGENTE · " : "ÁUDIO TRADICIONAL · ")
                         + effectLabel.toUpperCase(Locale.ROOT),
-                "Gerando M4A a partir da música original com o efeito selecionado.");
+                "Copiando o MP3 pronto selecionado, sem recalcular nem recodificar o efeito.");
         new Thread(() -> {
             try {
-                SmartMediaExporter.createSmartAudio(
-                        getApplicationContext(), audioResource, selectedSpeed,
-                        voiceEffect.pitchSemiTones, voiceEffect.tempo, voiceEffect.rate,
-                        voiceEffect.dspMode, output,
+                SmartMediaExporter.copyRawResourceToFile(
+                        getApplicationContext(), audioResource, output,
                         (stage, percent) -> updateSmartExportProgress(stage, percent)
                 );
-                publishSmartDownload(output, filename, "audio/mp4");
+                publishSmartDownload(output, filename, "audio/mpeg");
                 runOnUiThread(() -> finishSmartExport(true,
-                        "Áudio salvo em Downloads/Bittergiggle."));
+                        "MP3 salvo em Downloads/Bittergiggle."));
             } catch (Exception exception) {
-                android.util.Log.e("Bittergiggle", "Falha no download de áudio com efeito.", exception);
+                android.util.Log.e("Bittergiggle", "Falha ao copiar o MP3 selecionado.", exception);
                 runOnUiThread(() -> finishSmartExport(false,
-                        "Não foi possível gerar o áudio: " + safeSmartExportError(exception)));
+                        "Não foi possível salvar o MP3: " + safeSmartExportError(exception)));
             } finally {
                 if (output.exists()) output.delete();
             }
@@ -2950,9 +2821,11 @@ public final class MainActivity extends Activity {
         boolean includeFrame = showRedAlignmentFrame;
         int selectedFrameColor = alignmentFrameColor;
         int selectedArtwork = getArtworkResource(artworkVariant);
-        int selectedAudio = reversed
-                ? R.raw.bittergiggle_download_reverse
-                : R.raw.bittergiggle_download_original;
+        int selectedAudio = getSelectedAudioResource();
+        if (selectedAudio == 0) {
+            android.util.Log.e("Bittergiggle", "O MP3 selecionado para o vídeo não está incluído no APK.");
+            return;
+        }
         float selectedSpeed = playbackSpeed;
         String imageLabel = "Arte-" + (artworkVariant + 1) + (mirrored ? "-Espelhada" : "-Normal")
                 + (includeFrame ? "-Moldura" : "");
@@ -5862,20 +5735,16 @@ public final class MainActivity extends Activity {
     private void setPlayerVolume(float volume) {
         float safeVolume = Math.max(0f, Math.min(1f, volume));
         MediaPlayer activeMusic = getActiveMusicPlayer();
-        MediaPlayer inactiveMusic = reverseAudioEnabled ? player : reversePlayer;
-
-        // The inactive direction must never keep playing or remain audible.
-        if (inactiveMusic != null) {
+        MediaPlayer[] allPlayers = {player, reversePlayer, voiceEffectPlayer};
+        for (MediaPlayer candidate : allPlayers) {
+            if (candidate == null) continue;
             try {
-                if (inactiveMusic.isPlaying()) inactiveMusic.pause();
-                inactiveMusic.setVolume(0f, 0f);
-            } catch (IllegalStateException ignored) {
-                // Ignore a late callback after a player has been released.
-            }
-        }
-        if (activeMusic != null) {
-            try {
-                activeMusic.setVolume(safeVolume, safeVolume);
+                if (candidate != activeMusic) {
+                    if (candidate.isPlaying()) candidate.pause();
+                    candidate.setVolume(0f, 0f);
+                } else {
+                    candidate.setVolume(safeVolume, safeVolume);
+                }
             } catch (IllegalStateException ignored) {
                 // Ignore a late callback after a player has been released.
             }
@@ -5894,6 +5763,7 @@ public final class MainActivity extends Activity {
     private void pauseBundledMusicPlayers() {
         pauseMusicPlayer(player);
         pauseMusicPlayer(reversePlayer);
+        pauseMusicPlayer(voiceEffectPlayer);
     }
 
     private void stopMusicPlayer(MediaPlayer music) {
@@ -5908,6 +5778,7 @@ public final class MainActivity extends Activity {
     private void stopBundledMusicPlayers() {
         stopMusicPlayer(player);
         stopMusicPlayer(reversePlayer);
+        stopMusicPlayer(voiceEffectPlayer);
     }
 
     private MediaPlayer createBundledMusicPlayer(int audioResource) throws IOException {
@@ -6289,7 +6160,6 @@ public final class MainActivity extends Activity {
         }
         abandonAudioFocus();
         stopBundledMusicPlayers();
-        releaseLiveAudioEffects();
         if (player != null) {
             player.release();
             player = null;
@@ -6297,6 +6167,10 @@ public final class MainActivity extends Activity {
         if (reversePlayer != null) {
             reversePlayer.release();
             reversePlayer = null;
+        }
+        if (voiceEffectPlayer != null) {
+            voiceEffectPlayer.release();
+            voiceEffectPlayer = null;
         }
         super.onDestroy();
     }

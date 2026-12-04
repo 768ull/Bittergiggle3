@@ -1,8 +1,8 @@
-name: Build Bittergiggle Android and Googlebook 1.5.41
+name: Build Bittergiggle Android and Googlebook 1.5.42
 
 # Serialize Android releases so one run cannot publish stale APK files over another.
 concurrency:
-  group: bittergiggle-android-googlebook-1.5.41-${{ github.ref }}
+  group: bittergiggle-android-googlebook-1.5.42-${{ github.ref }}
   cancel-in-progress: false
 
 on:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Publish the validated 1.5.41 APK as a GitHub Release"
+        description: "Publish the validated 1.5.42 APK as a GitHub Release"
         required: true
         type: boolean
         default: true
@@ -96,12 +96,14 @@ jobs:
           set -euo pipefail
           main="app/src/main/java/com/bittergiggle/android/MainActivity.java"
           exporter="app/src/main/java/com/bittergiggle/android/SmartMediaExporter.java"
-          grep -Fq "private boolean applyLiveVoiceEffect(" "$main"
-          grep -Fq "if (!applyLiveVoiceEffect(preset))" "$main"
+          grep -Fq "private MediaPlayer voiceEffectPlayer;" "$main"
+          grep -Fq 'getIdentifier(' "$main"
+          grep -Fq '"voice_" + preset.id' "$main"
+          grep -Fq "copyRawResourceToFile" "$main"
           grep -Fq "PlaybackParams parameters = new PlaybackParams();" "$main"
           grep -Fq "target.setPlaybackParams(parameters);" "$main"
+          ! grep -Fq "applyLiveVoiceEffect" "$main"
           ! grep -Fq "runSmartExport(\"APLICANDO " "$main"
-          ! grep -Fq "voiceEffectPlayer" "$main"
           grep -Fq "REINICIAR ÁUDIO" "$main"
           grep -Fq "PREFERENCE_ALIGNMENT_FRAME_COLOR" "$main"
           grep -Fq "framePaint.setColor(alignmentFrameColor)" "$exporter"
@@ -158,6 +160,21 @@ jobs:
           grep -Fq 'bittergiggle_audio_mime_type' app/src/main/res/values/bittergiggle_media.xml
           test -s app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
 
+      - name: Download and import 55 pre-rendered VoiceChanger MP3 files
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/VoiceChanger.zip"
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/v1.5.41/VoiceChanger.zip"
+          echo "Downloading the original pre-rendered audio archive from the v1.5.41 Release asset..."
+          curl --fail --location --retry 4 --retry-all-errors --retry-delay 3 "$url" --output "$archive"
+          size="$(stat -c '%s' "$archive")"
+          [[ "$size" -gt 400000000 ]] || { echo "::error::VoiceChanger.zip download is incomplete ($size bytes)."; exit 1; }
+          python3 scripts/import_voice_effects.py --zip "$archive" --output app/src/main/res/raw
+          count="$(find app/src/main/res/raw -maxdepth 1 -type f -name 'voice_*.mp3' | wc -l)"
+          [[ "$count" -eq 55 ]] || { echo "::error::Expected 55 imported MP3 resources, got $count."; exit 1; }
+          echo "Verified $count independent pre-rendered MP3 resources."
+          
       - name: Restore new Bittergiggle3 APK signing key from repository Actions secrets
         shell: bash
         env:
@@ -234,7 +251,7 @@ jobs:
           test -s "$apk" && test -s "$idsig"
           test "$(stat -c '%s' "$apk")" -ge 2000000
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.bittergiggle.android' versionCode='62' versionName='1.5.41'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android' versionCode='62' versionName='1.5.42'" "$RUNNER_TEMP/badging.txt"
           grep -Fq "sdkVersion:'23'" "$RUNNER_TEMP/badging.txt"
           grep -Fq "targetSdkVersion:'36'" "$RUNNER_TEMP/badging.txt"
           python3 - "$apk" <<'PY'
@@ -601,22 +618,22 @@ jobs:
             --repo-root . \
             --apk "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk" \
             --idsig "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig" \
-            --output "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.41-Documentacao-Completa.pdf" \
-            --bundle "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.41-Fontes-e-Midias.zip"
-          test -s "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.41-Documentacao-Completa.pdf"
-          test -s "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.41-Fontes-e-Midias.zip"
-          ls -lh "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.41-Documentacao-Completa.pdf" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.41-Fontes-e-Midias.zip"
+            --output "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.42-Documentacao-Completa.pdf" \
+            --bundle "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.42-Fontes-e-Midias.zip"
+          test -s "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.42-Documentacao-Completa.pdf"
+          test -s "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.42-Fontes-e-Midias.zip"
+          ls -lh "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.42-Documentacao-Completa.pdf" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.42-Fontes-e-Midias.zip"
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: Bittergiggle-Android-Googlebook-1.5.41
+          name: Bittergiggle-Android-Googlebook-1.5.42
           path: |
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Googlebook-Android.apk
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig
             ${{ runner.temp }}/bittergiggle-output/SHA256SUMS.txt
-            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android-1.5.41-Documentacao-Completa.pdf
-            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android-1.5.41-Fontes-e-Midias.zip
+            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android-1.5.42-Documentacao-Completa.pdf
+            ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android-1.5.42-Fontes-e-Midias.zip
           if-no-files-found: error
           retention-days: 30
 
@@ -679,21 +696,21 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Publish Release v1.5.41
+      - name: Publish Release v1.5.42
         if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/googlebook-support') || inputs.publish_release }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="v1.5.41"
+          tag="v1.5.42"
           files=(
             "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk"
-            "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.41-Documentacao-Completa.pdf"
-            "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.41-Fontes-e-Midias.zip"
+            "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.42-Documentacao-Completa.pdf"
+            "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.42-Fontes-e-Midias.zip"
           )
           notes="$RUNNER_TEMP/release-notes.md"
           cat > "$notes" <<'EOF'
-          ## Bittergiggle for Android, Google TV, Android TV and Googlebook — 1.5.41
+          ## Bittergiggle for Android, Google TV, Android TV and Googlebook — 1.5.42
           - Live voice-effect switching now pauses the active track before applying the new profile, then restarts that same track; if Android rejects the playback parameters, the app stops rather than falsely playing the clean original under an effect label.
           - Strengthened the pitch/rate signatures for all eight music styles and made their combined equalizer curves additive, so flags such as reverb, flanger, echo and wobble are no longer dropped by the previous exclusive branch logic.
           - Every non-Normal voice preset now has a detectable pitch or rate change in addition to the optional Android audio effects.
@@ -768,9 +785,9 @@ jobs:
             if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fxq "Bittergiggle-Googlebook-Android.apk.idsig"; then
               gh release delete-asset "$tag" "Bittergiggle-Googlebook-Android.apk.idsig" --yes --repo "$GITHUB_REPOSITORY"
             fi
-            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.41" --notes-file "$notes"
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.42" --notes-file "$notes"
           else
-            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.41" --notes-file "$notes"
+            gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.42" --notes-file "$notes"
           fi
 
       - name: Remove temporary private source and signing files
