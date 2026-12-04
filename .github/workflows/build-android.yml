@@ -760,6 +760,9 @@ jobs:
           EOF
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fxq "Bittergiggle-Googlebook-Android.apk.idsig"; then
+              gh release delete-asset "$tag" "Bittergiggle-Googlebook-Android.apk.idsig" --yes --repo "$GITHUB_REPOSITORY"
+            fi
             gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.40" --notes-file "$notes"
           else
             gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.40" --notes-file "$notes"
