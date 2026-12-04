@@ -34,7 +34,7 @@ Aplicativo Android nativo do Bittergiggle, com arte estática, trilha sonora e m
 - A trilha sonora continua tocando ao navegar pelos recursos da Web e ao abrir arquivos no visualizador interno; a perda de foco não causa pausa automática.
 - O botão `⏸️` pausa manualmente e muda para `▶️`; ao retomar, volta para `⏸️`. A pausa manual fica apenas na memória da sessão, não entra no salvamento automático, e a música inicia novamente ao abrir o aplicativo.
 - O antigo botão `⏪` agora é o menu `🎭 Efeitos de áudio`. Ele contém os efeitos do PDF: 47 efeitos de voz, além de `Normal` e `Para trás`, e oito estilos musicais em seção separada.
-- Os perfis são processados a partir da trilha original no próprio aparelho, sem incluir uma gravação diferente por efeito no APK. O motor aberto VoiceChanger 2.1.0/SoundTouch 2.4.1 realiza alterações de tom, tempo e taxa; filtros DSP próprios do Bittergiggle complementam robô, eco, telefone, rádio, megafone, vocoder, 8-bit, água, tremolo, flanger, distorção e outros timbres.
+- Os perfis são processados a partir da trilha original no próprio aparelho, sem incluir uma gravação diferente por efeito no APK. O código JNI e o motor SoundTouch 2.4.1 ficam incorporados em `app/src/main/cpp` e são compilados localmente pelo NDK/CMake para ARM64, ARMv7 e x86; a compilação não depende de baixar o AAR pelo JitPack. Filtros DSP próprios do Bittergiggle complementam robô, eco, telefone, rádio, megafone, vocoder, 8-bit, água, tremolo, flanger, distorção e outros timbres.
 - A prévia do efeito selecionado substitui a reprodução normal e também é usada nos downloads inteligentes e nas opções tradicionais de exportação com efeito. `Para trás` permanece como opção especial: reproduz o áudio invertido e é a única que também pode espelhar a imagem.
 - O botão `⬇️` agora separa `🧠 DOWNLOAD INTELIGENTE` dos downloads tradicionais. Os tradicionais continuam usando os arquivos pré-gerados e permanecem disponíveis sem alterações.
 - A imagem inteligente exporta a arte atualmente selecionada em 🧰 Ferramentas, aplica o espelhamento que está ativo e inclui a moldura vermelha somente quando ela está ligada em ⚙️ Configurações. O PNG é salvo em `Pictures/Bittergiggle`.
@@ -70,7 +70,7 @@ Controles de computador:
 
 O mesmo APK continua sendo o pacote Android para telefones e tablets. Não há uma segunda chave de assinatura nem uma variante duplicada para Googlebook.
 
-A camada de processamento usa [VoiceChanger 2.1.0](https://github.com/neboyang/VoiceChanger) sob Apache 2.0 e SoundTouch 2.4.1 sob LGPL 2.1. Os avisos e textos das licenças estão em `THIRD-PARTY-NOTICES.md` e `licenses/`.
+O projeto inclui a ponte JNI baseada no código aberto VoiceChanger (Apache 2.0) e os fontes do SoundTouch 2.4.1 (LGPL 2.1); ambos são compilados localmente com NDK/CMake. Os avisos e textos das licenças estão em `THIRD-PARTY-NOTICES.md` e `licenses/`.
 
 ## Compatibilidade
 

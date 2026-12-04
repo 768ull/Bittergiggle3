@@ -62,7 +62,7 @@ jobs:
       - name: Install Android SDK 36
         run: |
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" platform-tools
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" platform-tools "ndk;27.0.12077973" "cmake;3.22.1"
 
       - name: Verify original console packages included in this repository
         shell: bash
@@ -423,7 +423,20 @@ jobs:
           grep -Fq 'ACTION_DOWNLOAD_AUDIO_WITH_EFFECT' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'ACTION_DOWNLOAD_VIDEO_WITH_EFFECT' app/src/main/java/com/bittergiggle/android/MainActivity.java
           test -s app/src/main/java/com/bittergiggle/android/BittergiggleVoiceEffects.java
-          grep -Fq "com.github.neboyang:VoiceChanger:2.1.0" app/build.gradle
+          ! grep -Fq "com.github.neboyang:VoiceChanger:2.1.0" app/build.gradle
+          ! grep -Fq "https://jitpack.io" settings.gradle
+          grep -Fq "ndkVersion '27.0.12077973'" app/build.gradle
+          grep -Fq "path file('src/main/cpp/CMakeLists.txt')" app/build.gradle
+          grep -Fq 'System.loadLibrary("soundtouch");' app/src/main/java/io/github/neboyang/voicechanger/SoundTouch.java
+          grep -Fq 'target_compile_definitions(soundtouch PRIVATE SOUNDTOUCH_INTEGER_SAMPLES=1)' app/src/main/cpp/CMakeLists.txt
+          grep -Fq 'Java_io_github_neboyang_voicechanger_SoundTouch_nativeNew' app/src/main/cpp/soundtouch-jni.cpp
+          test -s app/src/main/cpp/soundtouch/SoundTouch/SoundTouch.cpp
+          test -s app/src/main/cpp/soundtouch/SoundTouch/AAFilter.cpp
+          test -s app/src/main/cpp/soundtouch/SoundTouch/TDStretch.cpp
+          test -s app/src/main/cpp/soundtouch/include/SoundTouch.h
+          test -s app/src/main/cpp/soundtouch/include/STTypes.h
+          test -s app/src/main/cpp/soundtouch/COPYING.TXT
+          test -s licenses/NOTICE-SoundTouch.txt
           grep -Fq 'import io.github.neboyang.voicechanger.SoundTouch;' app/src/main/java/com/bittergiggle/android/SmartMediaExporter.java
           grep -Fq 'soundTouch.setPitchSemiTones' app/src/main/java/com/bittergiggle/android/SmartMediaExporter.java
           grep -Fq 'private static void applyVoiceDsp(' app/src/main/java/com/bittergiggle/android/SmartMediaExporter.java
