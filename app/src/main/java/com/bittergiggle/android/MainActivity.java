@@ -1659,10 +1659,11 @@ public final class MainActivity extends Activity {
         }
 
         MediaPlayer current = getActiveMusicPlayer();
-        boolean resumePlayback = !userPausedPlayback;
+        boolean shouldResumePlayback = !userPausedPlayback;
         try {
-            if (current != null && current.isPlaying()) resumePlayback = true;
+            if (current != null && current.isPlaying()) shouldResumePlayback = true;
         } catch (IllegalStateException ignored) { }
+        final boolean resumePlayback = shouldResumePlayback;
 
         pauseBundledMusicPlayers();
         reverseAudioEnabled = false;
