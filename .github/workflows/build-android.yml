@@ -759,15 +759,12 @@ jobs:
           - Tapping outside a menu no longer dismisses it. The X in the menu header closes the window; the image selector also has a direct VOLTAR PARA FERRAMENTAS action.
           - Added TUTORIAL-ANDROID.txt as the versioned source of the in-app “Atualizações” tutorial page. The workflow copies it into app/src/main/assets on every build and verifies the exact embedded bytes before publishing.
           - Re-encoded all 55 pre-rendered voice/music tracks using higher AAC-LC bitrates and two-pass loudness normalization (-18 LUFS, -1.5 dBTP) to reduce track-to-track volume jumps and encoding artefacts while keeping the source channel count and duration.
-          - Live voice-effect switching now pauses the active track before applying the new profile, then restarts that same track; if Android rejects the playback parameters, the app stops rather than falsely playing the clean original under an effect label.
-          - Strengthened the pitch/rate signatures for all eight music styles and made their combined equalizer curves additive, so flags such as reverb, flanger, echo and wobble are no longer dropped by the previous exclusive branch logic.
-          - Every non-Normal voice preset now has a detectable pitch or rate change in addition to the optional Android audio effects.
-          - The 55 ready-made VoiceChanger tracks are transcoded at build time to AAC-LC M4A at reduced bitrates, preserving the original channel count and duration to cut APK size; Normal and reverse soundtrack files stay as MP3.
-          - Voice-effect preview now applies immediately to the already loaded MediaPlayer; switching profiles no longer waits for AAC encoding or starts a second preview track.
+          - The 55 independent voice/music tracks are transcoded to higher-bitrate AAC-LC M4A with two-pass loudness normalization; source channel count and duration are checked during import. Normal and reverse soundtrack files stay as MP3.
+          - Voice-effect preview loads the selected pre-rendered M4A directly into the app player; changing presets does not run an encoder on the phone.
           - Rebuilt 64-bit SoundTouch native libraries with 16 KB ELF segment alignment and kept them uncompressed/page-aligned in the APK for compatibility with both 4 KB and 16 KB Android devices.
           - The public release contains the installable APK only; the V4 .idsig sidecar is retained in build artifacts/documentation and is not an app package to install separately.
           - The Media Player panel now includes REINICIAR ÁUDIO, which seeks the current soundtrack to the beginning.
-          - The 🧰 Ferramentas menu now offers ten saved alignment-frame colors: the rainbow sequence plus cyan, pink and white; image and smart-video exports use the selected color.
+          - The 🧰 Ferramentas menu opens a dedicated color submenu with ten saved alignment-frame colors; image and smart-video exports use the selected color.
           - Added a thin red alignment frame around the central artwork. It follows the artwork bounds across screen sizes and orientations and stays clear of the side controls.
           - ⚙️ Configurações agora permite ligar/desligar a moldura vermelha de alinhamento da tela principal; a escolha é salva no aparelho e é independente da inversão de imagem/áudio.
           - Added a separate 📷 save option, “IMAGEM ATUAL + MOLDURA VERMELHA”, which exports the currently selected artwork (respecting its mirrored state) with the red alignment border embedded in the PNG. The image tutorial now documents this option.
@@ -790,7 +787,7 @@ jobs:
           - ⚙️ Configurações agora permite ligar/desligar a repetição automática da trilha; a preferência é salva no aparelho e vale para o áudio original e invertido.
           - Com a repetição desligada, cada faixa toca uma vez e para ao terminar. O botão e o painel 📊 Media Player continuam disponíveis; somente o contador “REPETE EM” e a explicação do reinício automático ficam ocultos. A barra, o tempo decorrido e a duração continuam visíveis.
           - Ao reativar a repetição depois do fim da faixa, a música recomeça e volta a repetir.
-          - O antigo botão ⏪ virou 🎭: menu com todos os nomes de efeitos de voz do PDF, mais Normal, Para trás e oito estilos musicais.
+          - O antigo botão ⏪ virou 🎭: menu com 47 efeitos de voz individuais pré-renderizados, Normal, Para trás e oito estilos musicais.
           - Os 55 efeitos e estilos musicais são arquivos AAC-LC M4A pré-renderizados e individuais dentro do APK; o usuário troca de faixa imediatamente, sem processamento SoundTouch em tempo real. SoundTouch/JNI permanece no projeto para compatibilidade com os componentes nativos.
           - Cada efeito selecionado reproduz seu próprio arquivo pré-renderizado; Normal usa a trilha principal e Para trás continua sendo a trilha invertida, podendo espelhar a imagem.
           - Downloads inteligentes e tradicionais podem gerar áudio M4A e vídeo MP4 com o efeito atual; os arquivos pré-gerados tradicionais continuam disponíveis.
@@ -847,7 +844,7 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$roundtrip/Bittergiggle-Googlebook-Android.apk" > "$RUNNER_TEMP/release-roundtrip-signature.txt" 2>&1
           grep -Fq "Signer #1 certificate SHA-256 digest: cc1b9802d33f350af2944b151a1f2dfd7f82064fb872bb5d9d6a01b4d25e7a06" "$RUNNER_TEMP/release-roundtrip-signature.txt"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$roundtrip/Bittergiggle-Googlebook-Android.apk" > "$RUNNER_TEMP/release-roundtrip-badging.txt"
-          grep -Fq "package: name='com.bittergiggle.android' versionCode='63' versionName='1.5.43'" "$RUNNER_TEMP/release-roundtrip-badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android' versionCode='64' versionName='1.5.43'" "$RUNNER_TEMP/release-roundtrip-badging.txt"
           echo "RELEASE_APK_ROUNDTRIP_INTEGRITY_OK"
 
       - name: Remove temporary private source and signing files
