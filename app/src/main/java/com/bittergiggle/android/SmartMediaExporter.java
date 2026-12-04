@@ -31,7 +31,7 @@ import io.github.neboyang.voicechanger.SoundTouch;
  * Creates smart downloads from the live Bittergiggle settings without relying on
  * the four pre-rendered video variants bundled for the traditional download menu.
  *
- * The already-rendered MP3 selected by the user is decoded and encoded as AAC
+ * The already-rendered AAC/M4A selected by the user is decoded and encoded as AAC
  * only when a video container needs it; no effect processing is repeated. A still-image AVC video track is generated
  * from the selected artwork, mirroring and red alignment frame, then muxed with
  * that AAC track. All processing happens locally on the Android device.
@@ -68,9 +68,9 @@ public final class SmartMediaExporter {
     ) throws IOException {
         File parent = outputFile.getParentFile();
         if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
-            throw new IOException("Não foi possível criar a pasta de destino do MP3.");
+            throw new IOException("Não foi possível criar a pasta de destino do áudio.");
         }
-        report(listener, "Copiando o MP3 original do efeito selecionado", 10);
+        report(listener, "Copiando o áudio original do efeito selecionado", 10);
         try (java.io.InputStream input = context.getResources().openRawResource(audioResource);
              FileOutputStream output = new FileOutputStream(outputFile)) {
             byte[] buffer = new byte[64 * 1024];
@@ -81,9 +81,9 @@ public final class SmartMediaExporter {
                 copied += count;
             }
             output.getFD().sync();
-            if (copied <= 0) throw new IOException("O MP3 selecionado está vazio.");
+            if (copied <= 0) throw new IOException("O áudio selecionado está vazio.");
         }
-        report(listener, "MP3 pronto, sem recodificação", 100);
+        report(listener, "Áudio pronto, sem recodificação", 100);
         return outputFile;
     }
 
@@ -105,14 +105,14 @@ public final class SmartMediaExporter {
         }
         File pcmFile = new File(workDirectory, "selected-effect.pcm");
         try {
-            report(listener, "Lendo o MP3 pré-renderizado", 8);
+            report(listener, "Lendo o AAC/M4A pré-renderizado", 8);
             PcmInfo pcmInfo = decodeResourceToPcm(context, audioResource, pcmFile, listener);
             if (pcmInfo.frames <= 0 || pcmInfo.channels <= 0 || pcmInfo.sampleRate <= 0) {
-                throw new IOException("O MP3 do efeito selecionado não contém áudio válido.");
+                throw new IOException("O AAC/M4A do efeito selecionado não contém áudio válido.");
             }
             short[] samples = readPcmSamples(pcmFile);
             report(listener, "Preparando o áudio AAC para o vídeo", 58);
-            // The selected effect is already rendered in its MP3. This conversion
+            // The selected effect is already rendered in its AAC/M4A. This conversion
             // only changes the container codec needed for MP4; it does not add DSP,
             // alter pitch, apply SoundTouch, or generate a different effect.
             encodePcmToAac(samples, pcmInfo.channels, pcmInfo.sampleRate, outputFile, listener);

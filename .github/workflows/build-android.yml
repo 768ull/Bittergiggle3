@@ -160,7 +160,7 @@ jobs:
           grep -Fq 'bittergiggle_audio_mime_type' app/src/main/res/values/bittergiggle_media.xml
           test -s app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
 
-      - name: Download and import 55 pre-rendered VoiceChanger MP3 files
+      - name: Download, compress and import 55 pre-rendered VoiceChanger AAC files
         shell: bash
         run: |
           set -euo pipefail
@@ -185,9 +185,9 @@ jobs:
           size="$(stat -c '%s' "$archive")"
           [[ "$size" -gt 400000000 ]] || { echo "::error::VoiceChanger.zip download is incomplete ($size bytes)."; exit 1; }
           python3 scripts/import_voice_effects.py --zip "$archive" --output app/src/main/res/raw
-          count="$(find app/src/main/res/raw -maxdepth 1 -type f -name 'voice_*.mp3' | wc -l)"
-          [[ "$count" -eq 55 ]] || { echo "::error::Expected 55 imported MP3 resources, got $count."; exit 1; }
-          echo "Verified $count independent pre-rendered MP3 resources."
+          count="$(find app/src/main/res/raw -maxdepth 1 -type f -name 'voice_*.m4a' | wc -l)"
+          [[ "$count" -eq 55 ]] || { echo "::error::Expected 55 compressed AAC/M4A resources, got $count."; exit 1; }
+          echo "Verified $count independent pre-rendered AAC-LC M4A resources."
           
       - name: Restore new Bittergiggle3 APK signing key from repository Actions secrets
         shell: bash
@@ -329,7 +329,7 @@ jobs:
                      if f"voice_{resource_id}" not in resources]
           if missing:
               raise SystemExit("APK missing pre-rendered voice resources: " + ", ".join(missing))
-          print(f"Verified all {len(catalog)} pre-rendered MP3 resources are inside the APK.")
+          print(f"Verified all {len(catalog)} compressed AAC-LC M4A resources are inside the APK.")
           PY
           grep -Fq "bittergiggle_background" "$RUNNER_TEMP/resources.txt"
           grep -Fq "bittergiggle_alt_arms_open" "$RUNNER_TEMP/resources.txt"
@@ -740,6 +740,7 @@ jobs:
           - Live voice-effect switching now pauses the active track before applying the new profile, then restarts that same track; if Android rejects the playback parameters, the app stops rather than falsely playing the clean original under an effect label.
           - Strengthened the pitch/rate signatures for all eight music styles and made their combined equalizer curves additive, so flags such as reverb, flanger, echo and wobble are no longer dropped by the previous exclusive branch logic.
           - Every non-Normal voice preset now has a detectable pitch or rate change in addition to the optional Android audio effects.
+          - The 55 ready-made VoiceChanger tracks are transcoded at build time to AAC-LC M4A at reduced bitrates, preserving the original channel count and duration to cut APK size; Normal and reverse soundtrack files stay as MP3.
           - Voice-effect preview now applies immediately to the already loaded MediaPlayer; switching profiles no longer waits for AAC encoding or starts a second preview track.
           - Rebuilt 64-bit SoundTouch native libraries with 16 KB ELF segment alignment and kept them uncompressed/page-aligned in the APK for compatibility with both 4 KB and 16 KB Android devices.
           - The public release contains the installable APK only; the V4 .idsig sidecar is retained in build artifacts/documentation and is not an app package to install separately.

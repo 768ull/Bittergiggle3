@@ -167,7 +167,7 @@ public final class MainActivity extends Activity {
     private AudioFocusRequest audioFocusRequest;
     private MediaPlayer player;
     private MediaPlayer reversePlayer;
-    // One pre-rendered MP3 is loaded at a time; each preset has its own APK resource.
+    // One pre-rendered AAC/M4A is loaded at a time; each preset has its own APK resource.
     private MediaPlayer voiceEffectPlayer;
     private View exitFadeOverlay;
     private ImageView artwork;
@@ -1750,7 +1750,7 @@ public final class MainActivity extends Activity {
         } catch (IllegalStateException ignored) { }
         boolean shouldResume = wasPlaying || (!userPausedPlayback && activityResumed);
 
-        // The effect is already rendered in its own MP3. There is no encoding,
+        // The effect is already rendered in its own compact AAC/M4A. There is no encoding,
         // SoundTouch pass, or DSP work when the user changes the selected preset.
         pauseBundledMusicPlayers();
 
@@ -1786,7 +1786,7 @@ public final class MainActivity extends Activity {
                 "voice_" + preset.id, "raw", getPackageName());
         if (audioResource == 0) {
             android.util.Log.e("Bittergiggle",
-                    "MP3 pré-renderizado não encontrado para o efeito: " + preset.id);
+                    "Áudio AAC pré-renderizado não encontrado para o efeito: " + preset.id);
             if (shouldResume) startPlayback();
             updateMusicToggleButton();
             return;
@@ -1806,7 +1806,7 @@ public final class MainActivity extends Activity {
             }
         } catch (IOException | IllegalStateException exception) {
             android.util.Log.e("Bittergiggle",
-                    "Não foi possível abrir o MP3 do efeito " + preset.id, exception);
+                    "Não foi possível abrir o M4A do efeito " + preset.id, exception);
             if (shouldResume) startPlayback();
             return;
         }
@@ -1860,7 +1860,7 @@ public final class MainActivity extends Activity {
     private boolean applyPlaybackSpeed(MediaPlayer target, float speed) {
         if (target == null) return false;
         try {
-            // The selected effect is already baked into its MP3. Only the user's
+            // The selected effect is already baked into its AAC/M4A. Only the user's
             // playback-speed control is applied here; pitch/effect are not layered twice.
             PlaybackParams parameters = new PlaybackParams();
             parameters.setSpeed(Math.max(0.25f, Math.min(4.0f, speed)));
@@ -2773,31 +2773,34 @@ public final class MainActivity extends Activity {
                 ? BittergiggleVoiceEffects.get("normal") : getSelectedVoiceEffect();
         int audioResource = getSelectedAudioResource();
         if (audioResource == 0) {
-            android.util.Log.e("Bittergiggle", "O MP3 selecionado não está incluído no APK.");
+            android.util.Log.e("Bittergiggle", "O áudio selecionado não está incluído no APK.");
             return;
         }
         String effectLabel = reversed ? "Invertido"
                 : ("normal".equals(selectedVoiceEffectId) ? "Normal" : voiceEffect.name.replace(' ', '-'));
         String prefix = intelligent ? "Inteligente" : "Tradicional";
+        boolean useOriginalMp3 = reversed || "normal".equals(selectedVoiceEffectId);
+        String audioExtension = useOriginalMp3 ? ".mp3" : ".m4a";
+        String audioMimeType = useOriginalMp3 ? "audio/mpeg" : "audio/mp4";
         String filename = "Bittergiggle-" + prefix + "-Audio-" + effectLabel
-                + "-" + createMediaTimestamp() + ".mp3";
-        File output = new File(getCacheDir(), "Bittergiggle-" + createMediaTimestamp() + ".mp3");
+                + "-" + createMediaTimestamp() + audioExtension;
+        File output = new File(getCacheDir(), "Bittergiggle-" + createMediaTimestamp() + audioExtension);
         runSmartExport((intelligent ? "ÁUDIO INTELIGENTE · " : "ÁUDIO TRADICIONAL · ")
                         + effectLabel.toUpperCase(Locale.ROOT),
-                "Copiando o MP3 pronto selecionado, sem recalcular nem recodificar o efeito.");
+                "Copiando a faixa pronta selecionada, sem recalcular nem recodificar o efeito.");
         new Thread(() -> {
             try {
                 SmartMediaExporter.copyRawResourceToFile(
                         getApplicationContext(), audioResource, output,
                         (stage, percent) -> updateSmartExportProgress(stage, percent)
                 );
-                publishSmartDownload(output, filename, "audio/mpeg");
+                publishSmartDownload(output, filename, audioMimeType);
                 runOnUiThread(() -> finishSmartExport(true,
-                        "MP3 salvo em Downloads/Bittergiggle."));
+                        "Áudio salvo em Downloads/Bittergiggle."));
             } catch (Exception exception) {
-                android.util.Log.e("Bittergiggle", "Falha ao copiar o MP3 selecionado.", exception);
+                android.util.Log.e("Bittergiggle", "Falha ao copiar o áudio selecionado.", exception);
                 runOnUiThread(() -> finishSmartExport(false,
-                        "Não foi possível salvar o MP3: " + safeSmartExportError(exception)));
+                        "Não foi possível salvar o áudio: " + safeSmartExportError(exception)));
             } finally {
                 if (output.exists()) output.delete();
             }
@@ -2823,7 +2826,7 @@ public final class MainActivity extends Activity {
         int selectedArtwork = getArtworkResource(artworkVariant);
         int selectedAudio = getSelectedAudioResource();
         if (selectedAudio == 0) {
-            android.util.Log.e("Bittergiggle", "O MP3 selecionado para o vídeo não está incluído no APK.");
+            android.util.Log.e("Bittergiggle", "O áudio selecionado para o vídeo não está incluído no APK.");
             return;
         }
         float selectedSpeed = playbackSpeed;
