@@ -194,10 +194,7 @@ public final class MainActivity extends Activity {
     private PresetReverb livePresetReverb;
     private Virtualizer liveVirtualizer;
     private LoudnessEnhancer liveLoudnessEnhancer;
-    private MediaPlayer voiceEffectPlayer;
-    private File voiceEffectPreviewFile;
     private String selectedVoiceEffectId = "normal";
-    private boolean voiceEffectGenerating;
     private FrameLayout toolsMenuOverlay;
     private FrameLayout dvdScreensaverOverlay;
     private DvdBounceView dvdBounceView;
@@ -1597,7 +1594,6 @@ public final class MainActivity extends Activity {
                 .apply();
         setMusicPlayerLooping(player, repeatAudioEnabled);
         setMusicPlayerLooping(reversePlayer, repeatAudioEnabled);
-        setMusicPlayerLooping(voiceEffectPlayer, repeatAudioEnabled);
         updateMusicProgressRepeatVisibility();
         updateSettingsRepeatAudioToggleButton();
 
@@ -1657,7 +1653,7 @@ public final class MainActivity extends Activity {
         panel.addView(title);
 
         TextView description = new TextView(this);
-        description.setText("Escolha um efeito para transformar a trilha original. O processamento é feito no aparelho; “Para trás” continua sendo o efeito especial que também espelha a imagem.");
+        description.setText("Escolha um efeito e ouça a mudança imediatamente, sem gerar um arquivo de prévia. “Para trás” continua sendo o modo especial que também pode espelhar a imagem.");
         description.setTextColor(Color.rgb(210, 222, 213));
         description.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         description.setPadding(0, 0, 0, dp(8));
@@ -1765,7 +1761,6 @@ public final class MainActivity extends Activity {
                 } catch (IllegalStateException ignored) { }
             }
         }
-        releaseVoiceEffectPlayer();
         reverseAudioEnabled = false;
         selectedVoiceEffectId = preset.id;
         if (soundtrackCompleted && player != null) {
@@ -1909,6 +1904,9 @@ public final class MainActivity extends Activity {
             level = frequencyHz > 900 && frequencyHz < 7000 ? 550 : -150;
         } else if ((mode & BittergiggleVoiceEffects.DSP_DISTORTION) != 0) {
             level = frequencyHz < 700 ? 700 : 250;
+        } else if ((mode & BittergiggleVoiceEffects.DSP_TREMOLO) != 0) {
+            // A distinct airy tone when a platform has no native tremolo unit.
+            level = frequencyHz < 260 ? -300 : (frequencyHz > 2200 ? 550 : 120);
         }
         if (preset.musicStyle) level = (int) Math.round(level * 0.72d);
         return level;
@@ -1933,51 +1931,12 @@ public final class MainActivity extends Activity {
         try { effect.release(); } catch (RuntimeException ignored) { }
     }
 
-    private MediaPlayer createVoiceEffectPlayer(File source) throws IOException {
-        MediaPlayer music = new MediaPlayer();
-        music.setAudioAttributes(new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                .build());
-        music.setDataSource(source.getAbsolutePath());
-        music.setLooping(repeatAudioEnabled);
-        music.setOnCompletionListener(completed -> {
-            if (completed == getActiveMusicPlayer()) {
-                soundtrackCompleted = true;
-                updateMusicToggleButton();
-            }
-        });
-        music.setOnErrorListener((mediaPlayer, what, extra) -> {
-            android.util.Log.e("Bittergiggle",
-                    "Falha no player do efeito: what=" + what + ", extra=" + extra);
-            return true;
-        });
-        music.prepare();
-        return music;
-    }
-
-    private void releaseVoiceEffectPlayer() {
-        if (voiceEffectPlayer != null) {
-            try {
-                if (voiceEffectPlayer.isPlaying()) voiceEffectPlayer.stop();
-            } catch (IllegalStateException ignored) { }
-            try { voiceEffectPlayer.release(); } catch (Exception ignored) { }
-            voiceEffectPlayer = null;
-        }
-        if (voiceEffectPreviewFile != null) {
-            //noinspection ResultOfMethodCallIgnored
-            voiceEffectPreviewFile.delete();
-            voiceEffectPreviewFile = null;
-        }
-    }
-
     private void toggleAudioDirection() {
         if (isClosing || player == null || reversePlayer == null) return;
 
         // Stop both players before changing direction. The selected direction
         // always resumes immediately, even when the previous track was paused.
         pauseBundledMusicPlayers();
-        releaseVoiceEffectPlayer();
         releaseLiveAudioEffects();
         selectedVoiceEffectId = "normal";
         reverseAudioEnabled = !reverseAudioEnabled;
@@ -5899,7 +5858,6 @@ public final class MainActivity extends Activity {
     private void pauseBundledMusicPlayers() {
         pauseMusicPlayer(player);
         pauseMusicPlayer(reversePlayer);
-        pauseMusicPlayer(voiceEffectPlayer);
     }
 
     private void stopMusicPlayer(MediaPlayer music) {
@@ -5914,7 +5872,6 @@ public final class MainActivity extends Activity {
     private void stopBundledMusicPlayers() {
         stopMusicPlayer(player);
         stopMusicPlayer(reversePlayer);
-        stopMusicPlayer(voiceEffectPlayer);
     }
 
     private MediaPlayer createBundledMusicPlayer(int audioResource) throws IOException {
@@ -6296,7 +6253,6 @@ public final class MainActivity extends Activity {
         }
         abandonAudioFocus();
         stopBundledMusicPlayers();
-        releaseVoiceEffectPlayer();
         releaseLiveAudioEffects();
         if (player != null) {
             player.release();

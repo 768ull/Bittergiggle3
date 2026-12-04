@@ -90,6 +90,21 @@ jobs:
             echo "Optional BITTERGIGGLE.zip is absent; continuing with the four packages included in this repository."
           fi
 
+      - name: Verify instant audio effects and media controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          main="app/src/main/java/com/bittergiggle/android/MainActivity.java"
+          exporter="app/src/main/java/com/bittergiggle/android/SmartMediaExporter.java"
+          grep -Fq "private void applyLiveVoiceEffect(" "$main"
+          grep -Fq "applyLiveVoiceEffect(preset);" "$main"
+          ! grep -Fq "runSmartExport(\"APLICANDO " "$main"
+          ! grep -Fq "voiceEffectPlayer" "$main"
+          grep -Fq "REINICIAR ÁUDIO" "$main"
+          grep -Fq "PREFERENCE_ALIGNMENT_FRAME_COLOR" "$main"
+          grep -Fq "framePaint.setColor(alignmentFrameColor)" "$exporter"
+          echo "Verified immediate live effects, single-player playback, restart control and selectable frame color."
+
       - name: Prepare artwork, soundtrack and launcher icons
         run: |
           set -euo pipefail
@@ -612,6 +627,9 @@ jobs:
           notes="$RUNNER_TEMP/release-notes.md"
           cat > "$notes" <<'EOF'
           ## Bittergiggle for Android, Google TV, Android TV and Googlebook — 1.5.39
+          - Voice-effect preview now applies immediately to the already loaded MediaPlayer; switching profiles no longer waits for AAC encoding or starts a second preview track.
+          - The Media Player panel now includes REINICIAR ÁUDIO, which seeks the current soundtrack to the beginning.
+          - The 🧰 Ferramentas menu now offers ten saved alignment-frame colors: the rainbow sequence plus cyan, pink and white; image and smart-video exports use the selected color.
           - Added a thin red alignment frame around the central artwork. It follows the artwork bounds across screen sizes and orientations and stays clear of the side controls.
           - ⚙️ Configurações agora permite ligar/desligar a moldura vermelha de alinhamento da tela principal; a escolha é salva no aparelho e é independente da inversão de imagem/áudio.
           - Added a separate 📷 save option, “IMAGEM ATUAL + MOLDURA VERMELHA”, which exports the currently selected artwork (respecting its mirrored state) with the red alignment border embedded in the PNG. The image tutorial now documents this option.
