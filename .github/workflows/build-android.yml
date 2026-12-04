@@ -294,7 +294,7 @@ jobs:
           grep -Fq '🟥  IMAGEM ATUAL + MOLDURA VERMELHA' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'saveStaticArtworkWithAlignmentFrame();' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'saveStaticArtwork(inverted, true, true);' app/src/main/java/com/bittergiggle/android/MainActivity.java
-          grep -Fq 'alignmentPaint.setColor(Color.RED);' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'alignmentPaint.setColor(alignmentFrameColor);' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'Math.max(4f, framedBitmap.getWidth() * 0.005f)' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'MOLDURA VERMELHA salva a arte que está selecionada na tela' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'OPÇÃO EXTRA: SALVAR COM MOLDURA VERMELHA' app/src/main/java/com/bittergiggle/android/MainActivity.java
@@ -304,7 +304,7 @@ jobs:
           grep -Fq 'android.R.attr.state_hovered' app/src/main/java/com/bittergiggle/android/MainActivity.java
           ! grep -Fq 'artwork.setOnContextClickListener' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'updateResponsiveArtworkBounds()' app/src/main/java/com/bittergiggle/android/MainActivity.java
-          grep -Fq 'artworkBorder.setStroke(dp(4), Color.RED);' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'artworkBorder.setStroke(dp(4), alignmentFrameColor);' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'artworkFrame.setLayoutParams(new FrameLayout.LayoutParams(' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'artworkFrame.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'android:resizeableActivity="true"' app/src/main/AndroidManifest.xml
