@@ -102,6 +102,7 @@ public final class MainActivity extends Activity {
     private static final String PREFERENCE_AUDIO_SPEED = "audio_speed";
     private static final String PREFERENCE_INVERT_ARTWORK_WITH_AUDIO = "invert_artwork_with_audio";
     private static final String PREFERENCE_SHOW_ALIGNMENT_FRAME = "show_red_alignment_frame";
+    private static final String PREFERENCE_REPEAT_AUDIO = "repeat_audio_enabled";
     private static final String PREFERENCE_ARTWORK_VARIANT = "home_artwork_variant";
     private static final int ACTION_SAVE_ARTWORK = 1;
     private static final int ACTION_SAVE_ARTWORK_REVERSED = 2;
@@ -200,6 +201,8 @@ public final class MainActivity extends Activity {
     private Button tutorialButton;
     private Button settingsArtworkToggleButton;
     private Button settingsAlignmentFrameToggleButton;
+    private Button settingsRepeatAudioToggleButton;
+    private TextView musicProgressLabel;
     private FrameLayout creatorLinksMenuOverlay;
     private FrameLayout creatorBrowserOverlay;
     private FrameLayout creatorTutorialOverlay;
@@ -283,6 +286,8 @@ public final class MainActivity extends Activity {
     private boolean activityResumed;
     private boolean isClosing;
     private boolean userPausedPlayback;
+    private boolean repeatAudioEnabled = true;
+    private boolean soundtrackCompleted;
     private boolean reverseAudioEnabled;
     private boolean invertArtworkWithAudio = true;
     private boolean showRedAlignmentFrame = true;
@@ -296,7 +301,7 @@ public final class MainActivity extends Activity {
             focusVolume = 1f;
             setPlayerVolume(focusVolume);
             MediaPlayer activeMusic = getActiveMusicPlayer();
-            if (activityResumed && !userPausedPlayback
+            if (activityResumed && !userPausedPlayback && !soundtrackCompleted
                     && activeMusic != null && !activeMusic.isPlaying()) {
                 try {
                     activeMusic.start();
@@ -484,7 +489,7 @@ public final class MainActivity extends Activity {
         settingsButton.setOnClickListener(view -> showSettingsMenu());
 
         musicProgressButton = createMediaButton("📊",
-                "Mostrar progresso e tempo até repetir a música");
+                "Abrir o Media Player e mostrar o progresso da música");
         FrameLayout.LayoutParams musicProgressButtonParams = new FrameLayout.LayoutParams(
                 controlButtonSize(), controlButtonSize(), Gravity.TOP | Gravity.START
         );
@@ -519,7 +524,8 @@ public final class MainActivity extends Activity {
             addTelevisionControlLabel(screen, browserButton, "NAVEGADOR", true, 1);
             addTelevisionControlLabel(screen, tutorialButton, "TUTORIAL", true, 2);
             addTelevisionControlLabel(screen, settingsButton, "CONFIGURAÇÕES", true, 3);
-            addTelevisionControlLabel(screen, musicProgressButton, "TEMPO DA MÚSICA", true, 4);
+            musicProgressLabel = addTelevisionControlLabel(
+                    screen, musicProgressButton, "MEDIA PLAYER", true, 4);
             addTelevisionControlLabel(screen, toolsButton, "FERRAMENTAS", true, 5);
             configureTelevisionFocusNavigation();
         }
@@ -541,7 +547,9 @@ public final class MainActivity extends Activity {
         showRedAlignmentFrame = preferences.getBoolean(
                 PREFERENCE_SHOW_ALIGNMENT_FRAME, true
         );
+        repeatAudioEnabled = preferences.getBoolean(PREFERENCE_REPEAT_AUDIO, true);
         updateAlignmentFrameVisibility();
+        updateMediaPlayerVisibility();
         artworkVariant = normalizeArtworkVariant(
                 preferences.getInt(PREFERENCE_ARTWORK_VARIANT, 0)
         );
@@ -1243,7 +1251,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showMusicProgressOverlay() {
-        if (isClosing || rootLayout == null || musicProgressOverlay != null) return;
+        if (!repeatAudioEnabled || isClosing || rootLayout == null || musicProgressOverlay != null) return;
 
         FrameLayout overlay = new FrameLayout(this);
         overlay.setBackgroundColor(Color.argb(185, 0, 0, 0));
@@ -1363,7 +1371,7 @@ public final class MainActivity extends Activity {
         musicProgressTrack = null;
         musicProgressElapsed = null;
         musicProgressRemaining = null;
-        requestTelevisionFocus(toolsButton);
+        if (settingsOverlay == null) requestTelevisionFocus(toolsButton);
     }
 
     private void updateMusicProgressDisplay() {
@@ -1445,11 +1453,56 @@ public final class MainActivity extends Activity {
 
         if (userPausedPlayback || !activeMusic.isPlaying()) {
             userPausedPlayback = false;
+            if (soundtrackCompleted) {
+                try {
+                    activeMusic.seekTo(0);
+                    soundtrackCompleted = false;
+                } catch (IllegalStateException exception) {
+                    android.util.Log.e("Bittergiggle",
+                            "Não foi possível voltar a música ao início.", exception);
+                }
+            }
             startPlayback();
         } else {
             userPausedPlayback = true;
             pauseBundledMusicPlayers();
             updateMusicToggleButton();
+        }
+    }
+
+    private void setRepeatAudioEnabled(boolean enabled) {
+        if (repeatAudioEnabled == enabled) return;
+        repeatAudioEnabled = enabled;
+        getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(PREFERENCE_REPEAT_AUDIO, repeatAudioEnabled)
+                .apply();
+        setMusicPlayerLooping(player, repeatAudioEnabled);
+        setMusicPlayerLooping(reversePlayer, repeatAudioEnabled);
+        updateMediaPlayerVisibility();
+        updateSettingsRepeatAudioToggleButton();
+
+        if (repeatAudioEnabled && soundtrackCompleted && !userPausedPlayback && !isClosing) {
+            MediaPlayer activeMusic = getActiveMusicPlayer();
+            try {
+                if (activeMusic != null) activeMusic.seekTo(0);
+                soundtrackCompleted = false;
+                startPlayback();
+            } catch (IllegalStateException exception) {
+                android.util.Log.e("Bittergiggle",
+                        "Não foi possível reiniciar a música ao ativar a repetição.", exception);
+            }
+        }
+        updateMusicToggleButton();
+    }
+
+    private void setMusicPlayerLooping(MediaPlayer music, boolean looping) {
+        if (music == null) return;
+        try {
+            music.setLooping(looping);
+        } catch (IllegalStateException exception) {
+            android.util.Log.e("Bittergiggle",
+                    "Não foi possível alterar a repetição da música.", exception);
         }
     }
 
@@ -1638,6 +1691,26 @@ public final class MainActivity extends Activity {
         );
     }
 
+    private void updateSettingsRepeatAudioToggleButton() {
+        if (settingsRepeatAudioToggleButton == null) return;
+        settingsRepeatAudioToggleButton.setText(
+                "🔁 Repetição da música: " + (repeatAudioEnabled ? "LIGADA" : "DESLIGADA")
+        );
+        settingsRepeatAudioToggleButton.setContentDescription(
+                "Alternar repetição automática da música"
+        );
+    }
+
+    private void updateMediaPlayerVisibility() {
+        int visibility = repeatAudioEnabled ? View.VISIBLE : View.GONE;
+        if (musicProgressButton != null) musicProgressButton.setVisibility(visibility);
+        if (musicProgressLabel != null) musicProgressLabel.setVisibility(visibility);
+        if (!repeatAudioEnabled && musicProgressOverlay != null) {
+            dismissMusicProgressOverlay();
+        }
+        configureTelevisionFocusNavigation();
+    }
+
     private void showSettingsMenu() {
         if (isClosing || rootLayout == null || settingsOverlay != null) return;
         FrameLayout overlay = new FrameLayout(this);
@@ -1668,7 +1741,7 @@ public final class MainActivity extends Activity {
         panel.addView(title);
 
         TextView description = new TextView(this);
-        description.setText("Personalize a tela principal: escolha se a imagem acompanha o áudio invertido e se a moldura vermelha de alinhamento fica visível.");
+        description.setText("Personalize a tela principal: controle a repetição da música e a exibição do Media Player, a inversão da imagem junto com o áudio e a moldura vermelha de alinhamento.");
         description.setTextColor(Color.rgb(220, 229, 221));
         description.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         description.setLineSpacing(dp(3), 1f);
@@ -1677,6 +1750,15 @@ public final class MainActivity extends Activity {
         descriptionParams.topMargin = dp(8);
         descriptionParams.bottomMargin = dp(12);
         panel.addView(description, descriptionParams);
+
+        settingsRepeatAudioToggleButton = createMediaButton(
+                "", "Alternar repetição automática da música");
+        settingsRepeatAudioToggleButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        panel.addView(settingsRepeatAudioToggleButton, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
+        updateSettingsRepeatAudioToggleButton();
+        settingsRepeatAudioToggleButton.setOnClickListener(view ->
+                setRepeatAudioEnabled(!repeatAudioEnabled));
 
         settingsArtworkToggleButton = createMediaButton("", "Alternar inversão da imagem junto com o áudio");
         settingsArtworkToggleButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
@@ -1745,6 +1827,7 @@ public final class MainActivity extends Activity {
         }
         settingsArtworkToggleButton = null;
         settingsAlignmentFrameToggleButton = null;
+        settingsRepeatAudioToggleButton = null;
         requestTelevisionFocus(settingsButton);
     }
 
@@ -3021,7 +3104,7 @@ public final class MainActivity extends Activity {
                 return "⏸️ Pausar ou retomar a trilha.\n"
                         + "⏪ Alternar entre áudio original e áudio invertido (reproduzido de trás para frente).\n"
                         + "⏱️ Abrir as velocidades disponíveis e escolher a velocidade da reprodução.\n"
-                        + "📊 Abrir o progresso em tempo real: tempo decorrido, duração, tempo que falta para repetir e barra que reinicia quando a trilha entra em loop. O painel acompanha o player original ou invertido e considera a velocidade escolhida.";
+                        + "🔁 Em ⚙️ Configurações, a repetição pode ser ligada ou desligada. Ligada, a faixa repete e o 📊 Media Player mostra o progresso e o tempo até a próxima repetição. Desligada, a faixa toca uma vez e o botão/painel do Media Player fica oculto. Se a música já terminou, ligar a repetição inicia a faixa novamente.";
             case 2:
                 return "📷 Na tela inicial, toque no botão de câmera para abrir SALVAR IMAGEM. As duas primeiras opções salvam a arte original ou invertida sem moldura. A nova opção 🟥 IMAGEM ATUAL + MOLDURA VERMELHA salva a arte que está selecionada na tela, com a borda vermelha de alinhamento incluída no próprio PNG. Se o áudio invertido também estiver espelhando a arte, a imagem exportada respeita essa orientação.\\n"
                         + "Os arquivos são salvos em Pictures/Bittergiggle. Segurar a foto principal não abre o menu de salvar; use sempre o botão 📷.\\n"
@@ -3030,7 +3113,7 @@ public final class MainActivity extends Activity {
                 return "⬇️ Na tela inicial, o botão de download abre as opções de mídia incluídas no aplicativo. Há áudio original, áudio invertido e quatro combinações de vídeo: imagem normal/áudio original, imagem espelhada/áudio invertido, imagem normal/áudio invertido e imagem espelhada/áudio original.\n"
                         + "🎛️ PERSONALIZAR VÍDEO permite escolher a imagem e o áudio separadamente antes de salvar. Os arquivos de mídia são guardados em Downloads/Bittergiggle.";
             case 4:
-                return "🧰 O botão Ferramentas reúne recursos extras e não substitui o 📊 Media Player: o progresso da música continua como botão próprio na tela inicial.\n"
+                return "🧰 O botão Ferramentas reúne recursos extras. O 📊 Media Player aparece como botão próprio na tela inicial somente quando a repetição da música está ligada em ⚙️ Configurações.\n"
                         + "🖼️ TROCAR IMAGEM abre a seleção das quatro artes da tela inicial. 📀 BITTER GIGGLE DVD abre o protetor de tela: o letreiro começa branco e, a cada colisão, gera uma nova tonalidade com Color.HSVToColor, conversor de cores nativo do Android. Não há arquivo de paleta nem conexão com a internet; a sequência passa de 100 cores e não tem uma lista fixa. Como telas digitais usam RGB finito, tons iguais podem eventualmente se repetir.";
             case 5:
                 return "🌐 Toque no botão do navegador para abrir páginas dentro do Bittergiggle. Digite um endereço ou uma pesquisa na barra e confirme em IR/GO.\n"
@@ -3044,13 +3127,14 @@ public final class MainActivity extends Activity {
                         + "⌨️ TECLADO E MOUSE\\n"
                         + "Ctrl+L seleciona a barra de endereço; Ctrl+D abre os downloads do navegador; Espaço alterna tocar/pausar quando nenhum campo de texto ou botão está em foco; R alterna o áudio quando nenhum campo de texto ou botão está em foco; Esc executa Voltar. Com mouse, clique nos botões; o destaque aparece ao passar o ponteiro sobre os controles.";
             case 7:
-                return "⚙️ Configurações controla se a imagem principal também deve espelhar horizontalmente quando você ativa ⏪. Se desligar essa opção, o áudio ainda pode ser invertido, mas a imagem permanece no sentido normal.\n"
+                return "🔁 REPETIÇÃO DA MÚSICA: ligada, a faixa recomeça automaticamente quando termina e o 📊 Media Player aparece. Desligada, a música toca uma vez e o Media Player desaparece. A escolha fica salva no aparelho.\n"
+                        + "🪞 A imagem principal também pode espelhar horizontalmente quando você ativa ⏪. Se desligar essa opção, o áudio ainda pode ser invertido, mas a imagem permanece no sentido normal.\n"
                         + "🔴 MOLDURA VERMELHA liga ou desliga a borda de alinhamento ao redor da arte principal; a escolha fica guardada no aparelho.\\n"
                         + "A velocidade da música é escolhida separadamente no botão ⏱️. A escolha da arte da tela inicial é feita em 🧰 Ferramentas → 🖼️ Trocar imagem.";
             case 0:
             default:
                 return "A imagem principal fica no centro. Os controles ficam organizados em duas colunas laterais.\n"
-                        + "Coluna esquerda: 🔗 links do criador, 🌐 navegador, 📘 tutorial, ⚙️ configurações, 📊 progresso da música e 🧰 ferramentas.\n"
+                        + "Coluna esquerda: 🔗 links do criador, 🌐 navegador, 📘 tutorial, ⚙️ configurações, 📊 Media Player (quando a repetição está ligada) e 🧰 ferramentas.\n"
                         + "Coluna direita: ❌ sair, ⏱️ velocidade, 📷 salvar imagem, ⬇️ baixar áudio/vídeo, ⏸️ pausar/retomar e ⏪ inverter o áudio. Toque em cada botão para abrir sua função.";
         }
     }
@@ -4876,7 +4960,7 @@ public final class MainActivity extends Activity {
                 + index * (isLargeScreenFormFactor() ? 58 : 52));
     }
 
-    private void addTelevisionControlLabel(
+    private TextView addTelevisionControlLabel(
             FrameLayout screen, View anchor, String labelText, boolean leftColumn, int index
     ) {
         TextView label = new TextView(this);
@@ -4900,12 +4984,21 @@ public final class MainActivity extends Activity {
             params.setMarginEnd(controlSideMargin() + controlButtonSize() + dp(12));
         }
         screen.addView(label, params);
+        return label;
     }
 
     private void configureTelevisionFocusNavigation() {
         if (!isTelevisionDevice()) return;
-        Button[] left = {linksButton, browserButton, tutorialButton, settingsButton,
-                musicProgressButton, toolsButton};
+        ArrayList<Button> leftButtons = new ArrayList<>();
+        leftButtons.add(linksButton);
+        leftButtons.add(browserButton);
+        leftButtons.add(tutorialButton);
+        leftButtons.add(settingsButton);
+        if (musicProgressButton != null && musicProgressButton.getVisibility() == View.VISIBLE) {
+            leftButtons.add(musicProgressButton);
+        }
+        leftButtons.add(toolsButton);
+        Button[] left = leftButtons.toArray(new Button[0]);
         Button[] right = {exitButton, speedButton, photoButton, downloadButton,
                 playPauseButton, reverseAudioButton};
         for (Button button : left) {
@@ -5035,7 +5128,13 @@ public final class MainActivity extends Activity {
                     descriptor.getStartOffset(),
                     descriptor.getLength()
             );
-            music.setLooping(true);
+            music.setLooping(repeatAudioEnabled);
+            music.setOnCompletionListener(completed -> {
+                if (completed == getActiveMusicPlayer()) {
+                    soundtrackCompleted = true;
+                    updateMusicToggleButton();
+                }
+            });
             music.setOnErrorListener((mediaPlayer, what, extra) -> {
                 android.util.Log.e("Bittergiggle",
                         "Falha no MediaPlayer: what=" + what + ", extra=" + extra);
@@ -5239,7 +5338,7 @@ public final class MainActivity extends Activity {
                 resumeDownloadedMediaAfterPause = false;
             }
         }
-        if (!isClosing && !userPausedPlayback) startPlayback();
+        if (!isClosing && !userPausedPlayback && !soundtrackCompleted) startPlayback();
     }
 
     @Override
@@ -5366,6 +5465,7 @@ public final class MainActivity extends Activity {
         if (audioManager != null) requestAudioFocus();
         try {
             if (!activeMusic.isPlaying()) activeMusic.start();
+            soundtrackCompleted = false;
         } catch (IllegalStateException exception) {
             android.util.Log.e("Bittergiggle", "Não foi possível iniciar a trilha sonora.", exception);
         }

@@ -17,8 +17,8 @@ android {
         applicationId 'com.bittergiggle.android'
         minSdk 23
         targetSdk 36
-        versionCode 55
-        versionName '1.5.34'
+        versionCode 56
+        versionName '1.5.35'
     }
 
     signingConfigs {
