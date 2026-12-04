@@ -147,7 +147,7 @@ def measure_loudness(path: Path, ffmpeg: str) -> dict[str, float] | None:
     result = subprocess.run([
         ffmpeg, "-hide_banner", "-nostats", "-i", str(path),
         "-map", "0:a:0", "-af",
-        "loudnorm=I=-18:TP=-1.5:LRA=50:print_format=json",
+        "loudnorm=I=-18:TP=-1.5:LRA=11:print_format=json",
         "-f", "null", "-"
     ], check=True, capture_output=True, text=True)
     match = re.search(r'\{\s*"input_i".*?\}', result.stderr, re.DOTALL)
@@ -248,7 +248,7 @@ def main() -> None:
                     print(f"WARNING: {display_name} has no usable loudness measurement; limiting peaks only.")
                 else:
                     audio_filter = (
-                        "loudnorm=I=-18:TP=-1.5:LRA=50:"
+                        "loudnorm=I=-18:TP=-1.5:LRA=11:"
                         f"measured_I={loudness['input_i']:.2f}:"
                         f"measured_TP={loudness['input_tp']:.2f}:"
                         f"measured_LRA={loudness['input_lra']:.2f}:"
