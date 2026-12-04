@@ -580,7 +580,9 @@ jobs:
           install -m 0644 "$apk" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk"
           install -m 0644 "$idsig" "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig"
           (cd "$RUNNER_TEMP/bittergiggle-output" && sha256sum Bittergiggle-Googlebook-Android.apk Bittergiggle-Googlebook-Android.apk.idsig > SHA256SUMS.txt)
+          (cd "$RUNNER_TEMP/bittergiggle-output" && sha256sum Bittergiggle-Googlebook-Android.apk > APK-SHA256.txt)
           cat "$RUNNER_TEMP/bittergiggle-output/SHA256SUMS.txt"
+          cat "$RUNNER_TEMP/bittergiggle-output/APK-SHA256.txt"
 
       - name: Enable KVM for Android 14 APK installation test
         run: |
@@ -658,6 +660,7 @@ jobs:
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Googlebook-Android.apk
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Googlebook-Android.apk.idsig
             ${{ runner.temp }}/bittergiggle-output/SHA256SUMS.txt
+            ${{ runner.temp }}/bittergiggle-output/APK-SHA256.txt
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android-1.5.42-Documentacao-Completa.pdf
             ${{ runner.temp }}/bittergiggle-output/Bittergiggle-Android-1.5.42-Fontes-e-Midias.zip
           if-no-files-found: error
@@ -731,6 +734,7 @@ jobs:
           tag="v1.5.42"
           files=(
             "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Googlebook-Android.apk"
+            "$RUNNER_TEMP/bittergiggle-output/APK-SHA256.txt"
             "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.42-Documentacao-Completa.pdf"
             "$RUNNER_TEMP/bittergiggle-output/Bittergiggle-Android-1.5.42-Fontes-e-Midias.zip"
           )
@@ -816,6 +820,17 @@ jobs:
           else
             gh release create "$tag" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Bittergiggle for Android, Google TV, Android TV and Googlebook 1.5.42" --notes-file "$notes"
           fi
+          # Download the public Release asset again and verify its exact bytes.
+          roundtrip="$RUNNER_TEMP/release-roundtrip"
+          mkdir -p "$roundtrip"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "Bittergiggle-Googlebook-Android.apk" --dir "$roundtrip"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "APK-SHA256.txt" --dir "$roundtrip"
+          (cd "$roundtrip" && sha256sum --check APK-SHA256.txt)
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$roundtrip/Bittergiggle-Googlebook-Android.apk" > "$RUNNER_TEMP/release-roundtrip-signature.txt" 2>&1
+          grep -Fq "Signer #1 certificate SHA-256 digest: cc1b9802d33f350af2944b151a1f2dfd7f82064fb872bb5d9d6a01b4d25e7a06" "$RUNNER_TEMP/release-roundtrip-signature.txt"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$roundtrip/Bittergiggle-Googlebook-Android.apk" > "$RUNNER_TEMP/release-roundtrip-badging.txt"
+          grep -Fq "package: name='com.bittergiggle.android' versionCode='63' versionName='1.5.42'" "$RUNNER_TEMP/release-roundtrip-badging.txt"
+          echo "RELEASE_APK_ROUNDTRIP_INTEGRITY_OK"
 
       - name: Remove temporary private source and signing files
         if: always()
