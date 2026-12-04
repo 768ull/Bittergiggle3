@@ -2975,8 +2975,7 @@ public final class MainActivity extends Activity {
             try {
                 SmartMediaExporter.createSmartVideo(
                         getApplicationContext(), selectedArtwork, mirrored, includeFrame,
-                        selectedAudio, selectedSpeed,
-                        selectedFrameColor,
+                        selectedFrameColor, selectedAudio, selectedSpeed,
                         voiceEffect.pitchSemiTones, voiceEffect.tempo, voiceEffect.rate,
                         voiceEffect.dspMode, output,
                         (stage, percent) -> updateSmartExportProgress(stage, percent)
