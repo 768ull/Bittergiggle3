@@ -410,7 +410,7 @@ jobs:
           grep -Fq 'PREFERENCE_INVERT_ARTWORK_WITH_AUDIO' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'PREFERENCE_SHOW_ALIGNMENT_FRAME' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private void updateAlignmentFrameVisibility()' app/src/main/java/com/bittergiggle/android/MainActivity.java
-          grep -Fq '🔴 Moldura vermelha:' app/src/main/java/com/bittergiggle/android/MainActivity.java
+          grep -Fq 'getAlignmentFrameColorName()' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private void downloadBackgroundVideo(int action)' app/src/main/java/com/bittergiggle/android/MainActivity.java
           grep -Fq 'private void toggleAudioDirection()' app/src/main/java/com/bittergiggle/android/MainActivity.java
           test "$(grep -c 'add(all,' app/src/main/java/com/bittergiggle/android/BittergiggleVoiceEffects.java)" -eq 57
