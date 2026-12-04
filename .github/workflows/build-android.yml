@@ -280,8 +280,7 @@ jobs:
           # Do not assume AGP emitted the V4 sidecar. Create it explicitly from the
           # final APK with the same dedicated release key, and keep a separate output
           # file so apksigner never tries to overwrite its own input.
-          signed_apk="$RUNNER_TEMP/Bittergiggle-Googlebook-Android-v4.apk"
-          rm -f "$idsig" "$signed_apk"
+          rm -f "$idsig"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
             --ks "$ANDROID_KEYSTORE_FILE" \
             --ks-type PKCS12 \
@@ -293,10 +292,7 @@ jobs:
             --v2-signing-enabled true \
             --v3-signing-enabled true \
             --v4-signing-enabled true \
-            --v4-signing-output "$idsig" \
-            --out "$signed_apk" \
             "$apk"
-          mv "$signed_apk" "$apk"
           if [[ ! -s "$idsig" ]]; then
             echo "::error::apksigner did not create the required V4 sidecar: $idsig."
             ls -lah "$(dirname "$apk")" "$RUNNER_TEMP" | tail -n 40
